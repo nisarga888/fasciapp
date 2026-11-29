@@ -155,7 +155,7 @@ test("the app opens a public slug, keeps share and reviews off the main list, an
   const build = cal.match(/const BUILD="([^"]+)"/);
   const ver = sw.match(/const VERSION="fasciapp-v([^"]+)"/);
   assert.equal(build[1], ver[1]);
-  assert.equal(ver[1], "0.23.303");
+  assert.equal(ver[1], "0.23.305");
   assert.match(app, /faOpenScanPlans/);
   assert.match(app, /get\("forms"\)==="1"/);
   assert.match(index, /The reminder email goes to the address you use to log in/);
@@ -197,7 +197,7 @@ test("the app opens a public slug, keeps share and reviews off the main list, an
   assert.ok(index.indexOf(">Christina</p>") < index.indexOf("Viktoria (BBTRS® practitioner)"));
   assert.ok(index.includes("the body scan is really detailed and a very cool feature!"));
   assert.ok(index.indexOf("Viktoria (BBTRS® practitioner)") < index.indexOf(">Paul</p>"));
-  const landing = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+  const landing = fs.readFileSync(path.join(__dirname, "../landing-archive/index.html"), "utf8");
   const quotes = landing.slice(landing.indexOf('id="quotes"'), landing.indexOf("<footer>"));
   assert.ok(quotes.includes(quote));
   assert.ok(quotes.includes("those who can benefit from it."));
@@ -220,4 +220,44 @@ test("the app opens a public slug, keeps share and reviews off the main list, an
   assert.match(sql, /You cannot rate your own profile/);
   assert.match(sql, /old\.slug/);
   assert.match(sql, /hidden = false/);
+});
+
+test("the site root opens the app and the marketing page stays archived", () => {
+  const root = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+  const archived = fs.readFileSync(path.join(__dirname, "../landing-archive/index.html"), "utf8");
+  const app = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const homeDest = new Function("location", root.slice(root.indexOf("var h=location.hash"), root.indexOf("var safe=")) + "return dest;");
+  assert.equal(homeDest({search:"", hash:""}), "/app/");
+  assert.equal(homeDest({search:"?p=aisha-archer", hash:""}), "/app/?p=aisha-archer");
+  assert.equal(homeDest({search:"?ref=ig&join=1", hash:"#lab"}), "/app/?ref=ig&join=1#lab");
+  assert.equal(homeDest({search:"?code=abc", hash:"#type=recovery"}), "/app/?reset=1&code=abc#type=recovery");
+  assert.equal(homeDest({search:"", hash:"#access_token=tok&type=recovery"}), "/app/?reset=1#access_token=tok&type=recovery");
+  assert.match(root, /http-equiv="refresh" content="0;url=/);
+  assert.match(root, /location\.replace\(dest\)/);
+  assert.match(root, /Find the practitioner your body has been looking for/);
+  assert.match(root, /application\/ld\+json/);
+  assert.match(root, /google-site-verification/);
+  assert.equal(root.includes("Welcome to Fascia-Nation"), false);
+  assert.equal(/href="[^"]*landing-archive/.test(root), false);
+  assert.match(archived, /name="robots" content="noindex"/);
+  assert.match(archived, /<base href="\/">/);
+  assert.match(archived, /Fascia &amp; breath connect us all/);
+  assert.match(archived, /Welcome to Fascia-Nation/);
+  assert.match(archived, /location\.replace\("\/app\/"\)/);
+  assert.match(app, /Find your practitioner/);
+  assert.match(app, />Just looking</);
+  assert.match(app, /<b>Practitioner</);
+  assert.match(app, /<b>Fascia Lab</);
+  assert.match(app, /property="og:title"/);
+  assert.match(app, /application\/ld\+json/);
+  assert.match(app, /rel="canonical" href="https:\/\/fasciapp\.app\/app\/"/);
+  for (const file of ["../terms.html", "../privacy.html", "../live/index.html", "../404.html", "../app/manifest.json", "../manifest.webmanifest", "../sitemap.xml", "../app/index.html"]) {
+    const text = fs.readFileSync(path.join(__dirname, file), "utf8");
+    assert.equal(/href="[^"]*landing-archive/.test(text), false, file);
+  }
+  assert.match(fs.readFileSync(path.join(__dirname, "../terms.html"), "utf8"), /href="\/app\/"/);
+  assert.match(fs.readFileSync(path.join(__dirname, "../privacy.html"), "utf8"), /href="\/app\/"/);
+  assert.match(fs.readFileSync(path.join(__dirname, "../404.html"), "utf8"), /href="\/app\/">FasciApp home/);
+  assert.equal(S.isProfileSlug("landing-archive"), false);
+  assert.equal(S.redirectTarget("/landing-archive"), null);
 });

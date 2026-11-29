@@ -2,9 +2,12 @@
 
 Demo prototype – Integral Body Institute. Fascia & breath connect us all.
 
-- Landing page: `/` (index.html)
+- App home: `/` (`index.html`) sends people straight to `/app/`, keeping the query string and hash (`?ref=`, `?p=` profile links, `?join=1`, QR links, and password-reset tokens). Canonical for that screen is `https://fasciapp.app/app/`.
+- Marketing landing, archived and not linked from the site: `/landing-archive/` (`landing-archive/index.html`). It has `<meta name="robots" content="noindex">` and `<base href="/">` so its images and app links still load. It is not in the sitemap.
 - App (PWA): `/app/`
 - Custom domain: fasciapp.app (CNAME)
+
+To put the marketing page back at the root, move `landing-archive/index.html` to `index.html`, remove the `noindex` robots tag and the `<base href="/">` tag, and set its canonical and `og:url` back to `https://fasciapp.app/`. Then point the home links in `terms.html`, `privacy.html`, `live/index.html`, and `404.html` at that page again.
 
 ## BBTRS Practitioners in Training
 

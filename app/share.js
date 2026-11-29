@@ -6,7 +6,7 @@
   if (typeof module === "object" && module.exports) module.exports = api;
   if (root) root.FA_SHARE = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function(){
-const RESERVED = ["app","scan","live","assets","nl","sig","privacy","terms","index","robots","sitemap","favicon","manifest","cname","about","admin","api","static","public","vendor","ph","lab","news","assessment","trainees","join","search","map","profile","auth","scripts","tools","supabase","readme","www","mail","share","reviews","review","login","signup","account","404","sw","css","js","html","intake"];
+const RESERVED = ["app","scan","live","assets","nl","sig","privacy","terms","index","robots","sitemap","favicon","manifest","cname","about","admin","api","static","public","vendor","ph","lab","news","assessment","trainees","join","search","map","profile","auth","scripts","tools","supabase","readme","www","mail","share","reviews","review","login","signup","account","404","sw","css","js","html","intake","landing-archive"];
 const RESERVED_SET = new Set(RESERVED);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
