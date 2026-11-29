@@ -18,6 +18,20 @@ const PRESET = {
 const HEART = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 20s-7-4.4-7-9a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 4.6-7 9-7 9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
 const SHARE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="12" r="2.2"/><circle cx="17" cy="6.5" r="2.2"/><circle cx="17" cy="17.5" r="2.2"/><path d="M8.1 11.1 14.8 7.7M8.1 12.9l6.7 3.4"/></svg>';
 const ICONS = { lab: "✦", section: "✦", mood: "♡", journey: "☾", gift: "≋", toolkit: "▣", web: "↗", quote: "“", journal: "✎" };
+const CLUSTERS = [
+  { id: "gifts", title: "Breath Gifts", line: "Twelve short breaths, all free", icon: "≋", url: "https://fasciapp.app/lab/breathing/gifts" },
+  { id: "mood", title: "Mood Shift", line: "A gentle sheet for how you feel right now", icon: "♡", url: "https://fasciapp.app/lab/mood" },
+  { id: "breath", title: "Breathing practices", line: "Coherent breathing, a longer exhale, box and 4-7-8", icon: "〜", url: "https://fasciapp.app/lab/breathing" },
+  { id: "journey", title: "21-day Breath Journey", line: "21 gentle days. Day 1 is free", icon: "☾", url: "https://fasciapp.app/lab/journey" },
+  { id: "books", title: "E-books / Reading", line: "Guides and books in the Lab", icon: "✎", url: "https://fasciapp.app/lab/books" },
+  { id: "listen", title: "Listen", line: "Meditations and podcasts", icon: "♪", url: "https://fasciapp.app/lab/listen" },
+  { id: "watch", title: "Watch", line: "Videos", icon: "▶", url: "https://fasciapp.app/lab/watch" },
+  { id: "courses", title: "E-courses", line: "Online courses, at your own pace", icon: "✿", url: "https://fasciapp.app/lab/courses" },
+  { id: "live", title: "Free live sessions", line: "Free online sessions", icon: "◷", url: "https://fasciapp.app/lab/live" },
+  { id: "blog", title: "Blog", line: "Articles on body, breath and healing", icon: "✐", url: "https://fasciapp.app/lab/books/blog" },
+  { id: "quote", title: "Quote of the week", line: "One line, a new one each Monday", icon: "“", url: "https://fasciapp.app/lab/quote" }
+];
+const GROUP_TITLE = { web: "Web links", toolkit: "From practitioners", journal: "Daily Journal", saved: "Saved" };
 
 let remote = true;
 let localMode = false;
@@ -56,6 +70,53 @@ function byTitle(a, b){
   return String((a && a.title) || "").localeCompare(String((b && b.title) || ""), undefined, opt);
 }
 function sorted(rows){ return (rows || []).slice().sort(byTitle); }
+function clusterRow(c){
+  return normalize({ kind: "section", ref: c.id, title: c.title, line: c.line, url: c.url, source: "FasciApp Lab" });
+}
+function clusters(){ return sorted(CLUSTERS.map(clusterRow).filter(Boolean)); }
+function clusterOf(row){
+  row = row || {};
+  const kind = row.kind;
+  const ref = String(row.ref || "");
+  const title = String(row.title || "");
+  const url = String(row.url || "");
+  if (kind === "web") return "web";
+  if (kind === "toolkit") return "toolkit";
+  if (kind === "journal") return "journal";
+  if (kind === "quote" || ref === "quote") return "quote";
+  if (kind === "mood" || ref === "mood" || ref.indexOf("mood/") === 0) return "mood";
+  if (kind === "journey" || ref === "journey" || /^day-\d+$/.test(ref)) return "journey";
+  if (kind === "gift" || ref === "gifts" || ref.indexOf("breathing/gifts") === 0) return "gifts";
+  if (ref === "blog" || ref === "books/blog" || /\/blog(?:$|\?)/.test(url)) return "blog";
+  if (kind === "section" && ref === "breathing") return /gift/i.test(title) ? "gifts" : "breath";
+  if (ref === "breath" || ref === "breathing" || ref.indexOf("breathing/") === 0) return "breath";
+  const head = ref.split("/")[0];
+  if (head === "books" || ref === "books") return "books";
+  if (head === "listen" || ref === "listen") return "listen";
+  if (head === "watch" || ref === "watch") return "watch";
+  if (head === "courses" || ref === "courses") return "courses";
+  if (head === "live" || ref === "live") return "live";
+  if (kind === "section" && CLUSTERS.some(c => c.id === ref)) return ref;
+  return "saved";
+}
+function groupTitle(id){
+  if (GROUP_TITLE[id]) return GROUP_TITLE[id];
+  const c = CLUSTERS.find(x => x.id === id);
+  return c ? c.title : "Saved";
+}
+function groupsOf(rows){
+  const map = {};
+  (rows || []).forEach((row, i) => {
+    const id = clusterOf(row);
+    if (!map[id]) map[id] = { id, title: groupTitle(id), items: [] };
+    map[id].items.push({ row, i });
+  });
+  return Object.keys(map).map(id => {
+    const g = map[id];
+    g.items.sort((a, b) => byTitle(a.row, b.row));
+    return g;
+  }).sort(byTitle);
+}
 function normalize(item){
   item = item || {};
   const kind = String(item.kind || "").toLowerCase();
@@ -291,31 +352,28 @@ function shell(html, label){
 function top(title){
   return '<div class="ptPopTop"><b>' + esc(title) + '</b><button type="button" class="ptPopX" data-favx aria-label="Close">✕</button></div>';
 }
-function choices(){
-  const out = [preset("mood"), preset("journey"), preset("quote"), preset("journal")];
-  const moods = (typeof window !== "undefined" && window.FA_MOOD && window.FA_MOOD.MOODS) || [];
-  moods.forEach(m => out.push(normalize({ kind: "mood", ref: m.id, title: m.label, line: "Mood Shift", url: "https://fasciapp.app/lab/mood/" + m.id, source: "FasciApp Lab" })));
-  const gifts = (typeof window !== "undefined" && window.FA_GIFTS && window.FA_GIFTS.GIFTS) || [];
-  gifts.forEach(g => out.push(normalize({ kind: "gift", ref: g.slug, title: g.title, line: g.use || "Breath Gift", url: window.FA_GIFTS.giftUrl(g.slug), source: "FasciApp Lab" })));
-  if (typeof window !== "undefined" && window.FA_LAB && window.FASCIAPP_LEARN) {
-    try {
-      const cat = window.FA_LAB.catalog({
-        learn: window.FASCIAPP_LEARN || [],
-        courses: window.LAB_COURSES || [],
-        breaths: (window.FasciBreath && window.FasciBreath.PRACTICES) || {},
-        breathOrder: ["coherent", "longer", "box", "f478"]
-      });
-      (cat.items || []).forEach(row => out.push(normalize({
-        kind: "lab", ref: row.section + "/" + row.slug, title: row.title, line: row.line || row.section, url: row.url, source: "FasciApp Lab"
-      })));
-    } catch (e) {}
+function choices(){ return clusters(); }
+function showQuote(){
+  if (window.show) window.show("learn");
+  setTimeout(() => { const q = document.querySelector(".quoteCard"); if (q) q.scrollIntoView({ block: "center" }); }, 80);
+}
+function openSection(ref){
+  ref = String(ref || "");
+  if (ref === "mood") { if (window.FA_PLUS) window.FA_PLUS.openMood(""); return; }
+  if (ref === "journey") { if (window.FA_PLUS) window.FA_PLUS.openJourney(); return; }
+  if (ref === "quote") { showQuote(); return; }
+  if (ref === "gifts" || ref === "breathing/gifts") { if (window.faLabArrive) window.faLabArrive("breathing", "gifts"); return; }
+  if (ref === "breath" || ref === "breathing") {
+    if (window.show) window.show("learn");
+    setTimeout(() => { const tile = document.querySelector('[data-lt="breathing"]'); if (tile) tile.click(); }, 80);
+    return;
   }
-  const seen = new Set();
-  return sorted(out.filter(row => {
-    if (!row || seen.has(keyOf(row))) return false;
-    seen.add(keyOf(row));
-    return true;
-  }));
+  if (ref === "blog" || ref === "books/blog") { if (window.faLabArrive) window.faLabArrive("books", "blog"); return; }
+  const known = { books: "books", listen: "listen", watch: "watch", courses: "courses", live: "live" };
+  const section = known[ref] || ref.split("/")[0];
+  const slug = known[ref] ? "" : (ref.split("/")[1] || "");
+  if (window.faLabArrive && section) window.faLabArrive(section, slug, { gift: ref.split("/")[2] || "" });
+  else if (window.show) window.show("learn");
 }
 function openItem(row){
   close();
@@ -332,15 +390,10 @@ function openItem(row){
     else window.FA_GIFTS.open(row.ref);
     return;
   }
-  if (row.kind === "quote") {
-    if (window.show) window.show("learn");
-    setTimeout(() => { const q = document.querySelector(".quoteCard"); if (q) q.scrollIntoView({ block: "center" }); }, 80);
-    return;
-  }
+  if (row.kind === "quote") { showQuote(); return; }
+  if (row.kind === "section") { openSection(row.ref); return; }
   const parts = String(row.ref || "").split("/");
-  const section = row.kind === "section" ? row.ref : parts[0];
-  const slug = row.kind === "section" ? "" : (parts[1] || "");
-  if (window.faLabArrive) window.faLabArrive(section, slug, { gift: parts[2] || "" });
+  if (window.faLabArrive) window.faLabArrive(parts[0], parts[1] || "", { gift: parts[2] || "" });
   else if (row.url) window.open(row.url, "_blank", "noopener");
 }
 async function open(){
@@ -350,7 +403,10 @@ async function open(){
   let rows = [];
   try { rows = await list(); } catch (e) { rows = sorted(readLocal(act.id)); localMode = true; }
   const note = localMode ? '<p class="plusFine">Saved on this phone for now. They move to your account once the favourites table is live.</p>' : "";
-  const cards = rows.length ? rows.map((r, i) => '<article class="favRow"><span class="favIc" aria-hidden="true">' + (ICONS[r.kind] || "✦") + '</span><div class="myLabTx"><b>' + esc(r.title) + "</b><small>" + esc(r.source) + "</small></div><div class=\"myLabActs\"><button type=\"button\" data-open=\"" + i + "\">Open</button><button type=\"button\" data-remove=\"" + i + "\">Remove</button></div></article>").join("") : '<p class="plusUse">Nothing saved yet. Add a link, or tap the heart on a Lab item.</p>';
+  const cards = rows.length ? groupsOf(rows).map(g => '<details class="favGroup" open><summary>' + esc(g.title) + "</summary>" + g.items.map(({ row: r, i }) => {
+    const icon = (CLUSTERS.find(c => c.id === r.ref) || {}).icon || ICONS[r.kind] || "✦";
+    return '<article class="favRow"><span class="favIc" aria-hidden="true">' + esc(icon) + '</span><div class="myLabTx"><b>' + esc(r.title) + "</b><small>" + esc(r.source) + "</small></div><div class=\"myLabActs\"><button type=\"button\" data-open=\"" + i + "\">Open</button><button type=\"button\" data-remove=\"" + i + "\">Remove</button></div></article>";
+  }).join("") + "</details>").join("") : '<p class="plusUse">Nothing saved yet. Add a link, or tap the heart on a Lab item.</p>';
   shell(top("My Favourites") + '<button type="button" class="gold" id="favAdd">+ Add a link</button>' + note + '<div class="favList">' + cards + "</div>", "My Favourites");
   const add = rootEl.querySelector("#favAdd");
   if (add) add.onclick = () => openAdd();
@@ -365,7 +421,10 @@ async function open(){
 function openAdd(){
   if (typeof document === "undefined") return;
   const items = choices();
-  const picks = items.map((r, i) => '<button type="button" data-pick="' + i + '"><b>' + esc(r.title) + "</b><small>" + esc(r.line || r.source) + "</small></button>").join("");
+  const picks = items.map((r, i) => {
+    const icon = (CLUSTERS.find(c => c.id === r.ref) || {}).icon || "✦";
+    return '<button type="button" class="favCluster" data-pick="' + i + '"><span class="favIc" aria-hidden="true">' + esc(icon) + '</span><span><b>' + esc(r.title) + "</b><small>" + esc(r.line || r.source) + "</small></span></button>";
+  }).join("");
   shell(top("Add a link") + '<label class="plusNote">Paste a web address<input id="favUrl" inputmode="url" placeholder="https://" autocomplete="off"></label><label class="plusNote">Title, if you want one<input id="favTitle" maxlength="160" autocomplete="off"></label><h3 class="lsec">Or pick from FasciApp</h3><div class="favPick">' + picks + '</div><button type="button" class="gold" id="favSaveLink">Add to Favourites</button>', "Add a link");
   rootEl.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => {
     picked = items[Number(b.getAttribute("data-pick"))] || null;
@@ -376,7 +435,7 @@ function openAdd(){
     const typed = (rootEl.querySelector("#favUrl") || {}).value || "";
     const title = (rootEl.querySelector("#favTitle") || {}).value || "";
     const row = String(typed).trim() ? webItem(typed, title) : picked;
-    if (!row) { toast(String(typed).trim() ? "Use a link starting with https://" : "Paste a link or pick a Lab item"); return; }
+    if (!row) { toast(String(typed).trim() ? "Use a link starting with https://" : "Paste a link or pick a section"); return; }
     const ok = await save(row);
     if (ok) open();
   };
@@ -420,5 +479,5 @@ if (typeof document !== "undefined") {
   else go();
 }
 
-return { httpUrl, isMissing, normalize, webItem, preset, heart, marks, has, keyOf, titleKey, byTitle, sorted, choices, save, list, open, openAdd, afterAuth, KINDS };
+return { httpUrl, isMissing, normalize, webItem, preset, heart, marks, has, keyOf, titleKey, byTitle, sorted, clusters, clusterOf, groupsOf, choices, save, list, open, openAdd, afterAuth, KINDS, CLUSTERS };
 });
