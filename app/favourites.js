@@ -44,6 +44,18 @@ function preset(id, extra){
   return Object.assign({}, PRESET[id] || {}, extra || {});
 }
 function keyOf(row){ return String(row && row.kind || "") + "\n" + String(row && row.ref || ""); }
+function titleKey(title){
+  const s = String(title || "").replace(/\s+/g, " ").trim();
+  const rest = s.replace(/^[^\p{L}]+/u, "");
+  return rest || s;
+}
+function byTitle(a, b){
+  const opt = { sensitivity: "base", numeric: true };
+  const c = titleKey(a && a.title).localeCompare(titleKey(b && b.title), undefined, opt);
+  if (c) return c;
+  return String((a && a.title) || "").localeCompare(String((b && b.title) || ""), undefined, opt);
+}
+function sorted(rows){ return (rows || []).slice().sort(byTitle); }
 function normalize(item){
   item = item || {};
   const kind = String(item.kind || "").toLowerCase();
@@ -163,20 +175,22 @@ async function list(){
         const again = await act.client.from("user_favourites").select("id,kind,ref,title,source,url,created_at").eq("user_id", act.id).order("created_at", { ascending: false });
         if (!again.error) {
           writeLocal(act.id, []);
-          const done = (again.data || []).map(normalize).filter(Boolean);
+          const done = sorted((again.data || []).map(normalize).filter(Boolean));
           fillCache(done);
           return done;
         }
       } else if (local.length) writeLocal(act.id, []);
-      fillCache(rows);
-      return rows;
+      const saved = sorted(rows);
+      fillCache(saved);
+      return saved;
     }
-    if (!isMissing(r.error)) { fillCache(local); return local; }
+    if (!isMissing(r.error)) { const saved = sorted(local); fillCache(saved); return saved; }
     remote = false;
   }
   localMode = true;
-  fillCache(local);
-  return local;
+  const saved = sorted(local);
+  fillCache(saved);
+  return saved;
 }
 async function insert(row, quiet){
   const act = await actor();
@@ -297,11 +311,11 @@ function choices(){
     } catch (e) {}
   }
   const seen = new Set();
-  return out.filter(row => {
+  return sorted(out.filter(row => {
     if (!row || seen.has(keyOf(row))) return false;
     seen.add(keyOf(row));
     return true;
-  });
+  }));
 }
 function openItem(row){
   close();
@@ -334,7 +348,7 @@ async function open(){
   const act = await actor();
   if (!act.id) { await promptSignIn(preset("journal")); return; }
   let rows = [];
-  try { rows = await list(); } catch (e) { rows = readLocal(act.id); localMode = true; }
+  try { rows = await list(); } catch (e) { rows = sorted(readLocal(act.id)); localMode = true; }
   const note = localMode ? '<p class="plusFine">Saved on this phone for now. They move to your account once the favourites table is live.</p>' : "";
   const cards = rows.length ? rows.map((r, i) => '<article class="favRow"><span class="favIc" aria-hidden="true">' + (ICONS[r.kind] || "✦") + '</span><div class="myLabTx"><b>' + esc(r.title) + "</b><small>" + esc(r.source) + "</small></div><div class=\"myLabActs\"><button type=\"button\" data-open=\"" + i + "\">Open</button><button type=\"button\" data-remove=\"" + i + "\">Remove</button></div></article>").join("") : '<p class="plusUse">Nothing saved yet. Add a link, or tap the heart on a Lab item.</p>';
   shell(top("My Favourites") + '<button type="button" class="gold" id="favAdd">+ Add a link</button>' + note + '<div class="favList">' + cards + "</div>", "My Favourites");
@@ -406,5 +420,5 @@ if (typeof document !== "undefined") {
   else go();
 }
 
-return { httpUrl, isMissing, normalize, webItem, preset, heart, marks, has, keyOf, choices, save, list, open, openAdd, afterAuth, KINDS };
+return { httpUrl, isMissing, normalize, webItem, preset, heart, marks, has, keyOf, titleKey, byTitle, sorted, choices, save, list, open, openAdd, afterAuth, KINDS };
 });
