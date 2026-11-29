@@ -30,9 +30,14 @@ function resourceUrl(slug, id){
   const base = toolkitUrl(slug);
   return id ? base + "?r=" + encodeURIComponent(id) : base;
 }
-function who(){ try { return window.faMe ? faMe() : null; } catch (e) { return null; } }
-function signed(){ try { return !!(window.faSignedIn && faSignedIn()); } catch (e) { return false; } }
 function sb(){ return window.faSb || null; }
+async function actor(){
+  const session = window.DB && DB.session ? await DB.session().catch(() => null) : null;
+  const id = (session && session.user_id) || "";
+  if (id && window.faAdopt) faAdopt(session);
+  const on = !!id || !!(window.faSignedIn && faSignedIn());
+  return { client: sb(), id, on };
+}
 function toast(msg){ if (window.showToast) showToast(msg); }
 
 let root = null;
@@ -69,10 +74,9 @@ async function youtubeMeta(url){
 }
 
 async function mine(){
-  const client = sb();
-  const me = who();
-  if (!client || !me) return [];
-  const r = await client.from("practitioner_lab_resources").select("id,kind,url,title,description,thumb,visible_to_clients,sort_order,created_at").eq("user_id", me.user_id).order("sort_order", { ascending: true }).order("created_at", { ascending: true });
+  const act = await actor();
+  if (!act.client || !act.id) return [];
+  const r = await act.client.from("practitioner_lab_resources").select("id,kind,url,title,description,thumb,visible_to_clients,sort_order,created_at").eq("user_id", act.id).order("sort_order", { ascending: true }).order("created_at", { ascending: true });
   if (r.error) throw new Error(r.error.message);
   return r.data || [];
 }
@@ -202,7 +206,8 @@ async function shareResource(row){
 
 async function openEditor(){
   if (typeof document === "undefined") return;
-  if (!signed()) {
+  const act = await actor();
+  if (!act.on) {
     shell(top("My Toolkit") + '<p class="plusUse">My Toolkit is part of your practitioner profile. Sign in to add videos, courses and links.</p><button type="button" class="gold" id="myLabAuth">Create a free account</button>', "My Toolkit");
     const b = root.querySelector("#myLabAuth");
     if (b) b.onclick = () => { if (window.faAuthFor) faAuthFor(false, "lab"); };
@@ -278,15 +283,14 @@ function openForm(row, rows){
       visible_to_clients: !!root.querySelector("#mlVis").checked,
       updated_at: new Date().toISOString()
     };
-    const client = sb();
-    const me = who();
-    if (!client || !me) { toast("Sign in to save"); return; }
+    const act = await actor();
+    if (!act.client || !act.id) { toast("Sign in to save"); return; }
     let r;
-    if (row) r = await client.from("practitioner_lab_resources").update(payload).eq("id", row.id);
+    if (row) r = await act.client.from("practitioner_lab_resources").update(payload).eq("id", row.id).eq("user_id", act.id);
     else {
       const same = (rows || []).filter(x => x.kind === payload.kind);
       const order = same.reduce((n, x) => Math.max(n, Number(x.sort_order) || 0), 0) + 1;
-      r = await client.from("practitioner_lab_resources").insert({ ...payload, user_id: me.user_id, sort_order: order });
+      r = await act.client.from("practitioner_lab_resources").insert({ ...payload, user_id: act.id, sort_order: order });
     }
     if (r.error) { toast("Could not save that resource"); return; }
     toast("Saved");
@@ -294,16 +298,16 @@ function openForm(row, rows){
   };
 }
 async function setVisible(id, on){
-  const client = sb();
-  if (!client) return;
-  const r = await client.from("practitioner_lab_resources").update({ visible_to_clients: !!on, updated_at: new Date().toISOString() }).eq("id", id);
+  const act = await actor();
+  if (!act.client || !act.id) return;
+  const r = await act.client.from("practitioner_lab_resources").update({ visible_to_clients: !!on, updated_at: new Date().toISOString() }).eq("id", id).eq("user_id", act.id);
   if (r.error) toast("Could not update that");
 }
 async function removeRow(id){
   if (typeof confirm === "function" && !confirm("Delete this resource?")) return;
-  const client = sb();
-  if (!client) return;
-  const r = await client.from("practitioner_lab_resources").delete().eq("id", id);
+  const act = await actor();
+  if (!act.client || !act.id) return;
+  const r = await act.client.from("practitioner_lab_resources").delete().eq("id", id).eq("user_id", act.id);
   if (r.error) { toast("Could not delete that"); return; }
   openEditor();
 }
@@ -315,15 +319,15 @@ async function move(rows, id, dir){
   const j = i + dir;
   if (j < 0 || j >= mates.length) return;
   const other = mates[j];
-  const client = sb();
-  if (!client) return;
+  const act = await actor();
+  if (!act.client || !act.id) return;
   const a = Number(row.sort_order) || 0;
   const b = Number(other.sort_order) || 0;
   const now = new Date().toISOString();
   const nextA = a === b ? a + dir : b;
   const nextB = a === b ? a : a;
-  const r1 = await client.from("practitioner_lab_resources").update({ sort_order: nextA, updated_at: now }).eq("id", row.id);
-  const r2 = await client.from("practitioner_lab_resources").update({ sort_order: nextB, updated_at: now }).eq("id", other.id);
+  const r1 = await act.client.from("practitioner_lab_resources").update({ sort_order: nextA, updated_at: now }).eq("id", row.id).eq("user_id", act.id);
+  const r2 = await act.client.from("practitioner_lab_resources").update({ sort_order: nextB, updated_at: now }).eq("id", other.id).eq("user_id", act.id);
   if (r1.error || r2.error) { toast("Could not reorder"); return; }
   openEditor();
 }

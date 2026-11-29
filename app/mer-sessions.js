@@ -25,7 +25,7 @@ async function userId(){
   if (uid) return uid;
   const c = sb();
   if (!c) return "";
-  try{const {data}=await c.auth.getSession(); uid=(data&&data.session&&data.session.user&&data.session.user.id)||"";}catch(e){uid="";}
+  try{const s=window.faProfileSession?await window.faProfileSession(c):null; uid=(s&&s.user_id)||"";}catch(e){uid="";}
   return uid;
 }
 function lsKey(id, key){return "fa_mersess:"+id+":"+key;}
@@ -50,7 +50,7 @@ async function load(key, modality){
   const id = await userId();
   const c = sb();
   if (c && id && tableOk!==false){
-    const {data,error}=await c.from("client_mer_sessions").select("belt,modality,completed_at").eq("client_key",key);
+    const {data,error}=await c.from("client_mer_sessions").select("belt,modality,completed_at").eq("practitioner_id",id).eq("client_key",key);
     if (!error){ tableOk=true; if(id) writeLocal(id,key,data||[]); return beltsOf(data, mod); }
     if (!missingTable(error)) throw error;
     tableOk=false;
@@ -86,7 +86,7 @@ async function undo(key, belt, modality){
   const id = await userId();
   const c = sb();
   if (c && id && tableOk!==false){
-    const {error}=await c.from("client_mer_sessions").delete().eq("client_key",key).eq("belt",belt).eq("modality",mod);
+    const {error}=await c.from("client_mer_sessions").delete().eq("practitioner_id",id).eq("client_key",key).eq("belt",belt).eq("modality",mod);
     if (!error){ tableOk=true; return load(key, mod); }
     if (!missingTable(error)) throw error;
     tableOk=false;

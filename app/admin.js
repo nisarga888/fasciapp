@@ -43,7 +43,7 @@ async function render(){const prof=q("#profile");let C=q("#admSv");
  if(!adm()||!prof){if(C)C.remove();return}
  if(!C){C=document.createElement("div");C.id="admSv";C.className="scPlans admPr";prof.appendChild(C)}
  if(busy)return;busy=true;draw(C,"Loading…");
- try{const {data,error}=await cli().from("supervision_signups").select("*").order("created_at",{ascending:false});if(error)throw error;rows=data;draw(C)}
+ try{if(window.faProfileSession)await faProfileSession(cli());const {data,error}=await cli().from("supervision_signups").select("*").order("created_at",{ascending:false});if(error)throw error;rows=data;draw(C)}
  catch(e){draw(C,"Couldn't load sign-ups ("+(e.message||e)+"). Has supervision-signups.sql been run?")}busy=false}
 const prev=window.faProfShown;window.faProfShown=function(){try{prev&&prev.apply(this,arguments)}catch(e){}setTimeout(render,600)};
 })();

@@ -309,9 +309,8 @@
     me = null;
     previewNote = "";
     try {
-      const {data} = await client().auth.getSession();
-      const u = data.session && data.session.user;
-      if (u) me = {user_id: u.id, email: u.email || ""};
+      const s = window.faProfileSession ? await faProfileSession(client()) : null;
+      if (s && s.user_id) me = {user_id: s.user_id, email: s.email || ""};
     } catch (e) { me = null; }
     let rows = null, err = null;
     try {

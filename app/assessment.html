@@ -167,7 +167,7 @@ body:not(.imp) .unI,body.imp .unM{display:none}
 <div class="done" id="done"><h2>Assessment saved ✓</h2><p style="color:var(--mut)">Stored privately in your account.</p><button onclick="location.reload()" style="max-width:280px;margin-top:20px">New assessment</button></div>
 <div class="bar" id="bar"><div class="draftActs" id="draftActs" hidden><button type="button" class="later" id="saveLater">Save &amp; finish later</button><button type="button" id="nextStep">Next</button></div><div><button id="go">Save &amp; next: Breathwork →</button><div class="msg" id="msg"></div></div></div>
 <script>try{localStorage.setItem("faScanSeen","1")}catch(e){}</script><script src="config.js?v=0.23.133"></script><script src="track.js?v=0.23.133"></script>
-<script src="gifts.js?v=0.23.191"></script><script src="vendor/supabase-js-2.118.0.min.js"></script>
+<script src="gifts.js?v=0.23.191"></script><script src="vendor/supabase-js-2.118.0.min.js"></script><script src="session.js?v=0.23.297"></script>
 <script>
 (function(){
 const C=window.FASCIAPP_CONFIG,sb=supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,storage:localStorage,storageKey:"fasciapp-auth"}});
@@ -198,25 +198,7 @@ async function loadRec(){if(!user||!user.id){msg("Please sign in to FasciApp fir
  $("#del").hidden=false;
  for(const v of ["front","side","back"])if(data["photo_"+v]){const r=await sb.storage.from("assessment-photos").createSignedUrl(data["photo_"+v],3600);if(r.data)setImg(v,r.data.signedUrl)}}
 let user=null;
-async function profileUser(){
- let early="";
- try{
-  const raw=localStorage.getItem("fasciapp-auth");
-  const saved=raw?JSON.parse(raw):null;
-  early=saved&&(saved.refresh_token||(saved.currentSession&&saved.currentSession.refresh_token))||"";
- }catch(e){}
- let {data}=await sb.auth.getSession();
- let u=data.session&&data.session.user;
- if(!u||!u.id){
-  try{
-   const raw=localStorage.getItem("fasciapp-auth");
-   const saved=raw?JSON.parse(raw):null;
-   const token=(saved&&(saved.refresh_token||(saved.currentSession&&saved.currentSession.refresh_token)))||early;
-   if(token){const ref=await sb.auth.refreshSession({refresh_token:token});u=ref.data&&ref.data.session&&ref.data.session.user}
-  }catch(e){}
- }
- return u&&u.id?u:null;
-}
+async function profileUser(){const s=window.faProfileSession?await faProfileSession(sb):null;return s&&s.user_id?{id:s.user_id,email:s.email||""}:null}
 profileUser().then(u=>{user=u;if(!user){location.replace("./?scan=trial");return}$("#who").innerHTML=user?'Signed in as <b>'+user.email+'</b>':'Please <a style="color:var(--gold)" href="./">sign in to FasciApp</a> to save.';if(EID)loadRec();else{scanGate();startSteps()}});
 const ev=(n,p)=>{try{window.FA_ev&&FA_ev(n,{props:p||{},source:"scan"})}catch(e){}};
 async function scanGate(){try{const {data,error}=await sb.rpc("fa_scan_status");if(error||!data)return;
