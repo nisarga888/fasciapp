@@ -155,7 +155,7 @@ test("the app opens a public slug, keeps share and reviews off the main list, an
   const build = cal.match(/const BUILD="([^"]+)"/);
   const ver = sw.match(/const VERSION="fasciapp-v([^"]+)"/);
   assert.equal(build[1], ver[1]);
-  assert.equal(ver[1], "0.23.298");
+  assert.equal(ver[1], "0.23.299");
   assert.match(app, /faOpenScanPlans/);
   assert.match(app, /get\("forms"\)==="1"/);
   assert.match(index, /The reminder email goes to the address you use to log in/);
@@ -188,13 +188,13 @@ test("the app opens a public slug, keeps share and reviews off the main list, an
   assert.ok(index.includes(quote));
   assert.ok(index.includes("Viktoria (BBTRS® practitioner)"));
   assert.equal((index.match(/class="faHomeQuote"/g) || []).length, 8);
-  assert.match(index, /Show quote 1 of 8, Viktoria/);
+  assert.match(index, /Show quote 1 of 8, Christina/);
   assert.equal(index.includes("Paul, Netherlands"), false);
   assert.ok(index.includes("found a great MER® practitioner in the Netherlands"));
   assert.ok(index.includes("find great practitioners all over the world"));
   assert.ok(index.indexOf(">Steve</p>") < index.indexOf("found a great MER® practitioner in the Netherlands"));
   assert.ok(index.indexOf("found a great MER® practitioner in the Netherlands") < index.indexOf(">Anna</p>"));
-  assert.ok(index.indexOf(">Anna</p>") < index.indexOf(">Christina</p>"));
+  assert.ok(index.indexOf(">Christina</p>") < index.indexOf("Viktoria (BBTRS® practitioner)"));
   assert.ok(index.includes("the body scan is really detailed and a very cool feature!"));
   assert.ok(index.indexOf("Viktoria (BBTRS® practitioner)") < index.indexOf(">Paul</p>"));
   const landing = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
@@ -206,6 +206,7 @@ test("the app opens a public slug, keeps share and reviews off the main list, an
   assert.ok(index.includes("sessions…"));
   assert.ok(index.includes(">Read more<"));
   assert.ok(quotes.includes("Viktoria (BBTRS® practitioner)"));
+  assert.ok(quotes.indexOf(">Christina</p>") < quotes.indexOf("Viktoria (BBTRS® practitioner)"));
   assert.ok(quotes.indexOf("Viktoria (BBTRS® practitioner)") < quotes.indexOf(">Paul</p>"));
   assert.ok(quotes.includes("the body scan is really detailed and a very cool feature!"));
   assert.ok(quotes.includes(">Christina</p>"));
