@@ -66,13 +66,6 @@
     if (el) el.textContent = text;
   }
 
-  function journalBox(mood, on){
-    return '<label class="plusNote">How do you feel now?<textarea maxlength="500" rows="3" data-note placeholder="Leave a line about this moment…"></textarea></label>'
-      + '<button type="button" class="gold" data-save="' + esc(mood) + '">' + (on ? "Save this note" : "Create a free account to save") + "</button>"
-      + '<p class="ptPopErr" id="moodSaveMsg"></p>'
-      + (on ? "" : '<p class="plusFine">The note stays on this phone until you have an account. Nothing is sent.</p>');
-  }
-
   async function openMood(id){
     const on = (await account()).on;
     const M = window.FA_MOOD;
@@ -99,13 +92,10 @@
       top(m.label)
       + '<p class="plusUse">' + esc(M.NOTE) + "</p>"
       + M.cardHtml(card)
-      + '<div class="lgrid">' + practices + "</div>"
-      + journalBox(id, on),
+      + '<div class="lgrid">' + practices + "</div>",
       m.label
     );
     root.querySelectorAll("[data-kind]").forEach(b => b.addEventListener("click", () => openPractice({ kind: b.getAttribute("data-kind"), id: b.getAttribute("data-id") })));
-    const save = root.querySelector("[data-save]");
-    if (save) save.onclick = () => saveNote(id, (root.querySelector("[data-note]") || {}).value);
   }
 
   function windHtml(on){
