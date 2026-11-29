@@ -273,10 +273,17 @@
     if (root) { root.remove(); root = null; }
   }
 
-  function openIntro(id) {
+  async function allowPractice(id) {
+    if (!isLocked(id)) return true;
+    const s = window.DB && DB.session ? await DB.session().catch(() => null) : null;
+    if (s && s.user_id) { if (window.faAdopt) faAdopt(s); return true; }
+    showUnlock(id);
+    return false;
+  }
+  async function openIntro(id) {
     const p = PRACTICES[id];
     if (!p) return;
-    if (isLocked(id)) { showUnlock(id); return; }
+    if (!(await allowPractice(id))) return;
     stop(false);
     muteAudio(true);
     currentId = id;
@@ -326,10 +333,10 @@
     </div>`;
   }
 
-  function openPlayer(id) {
+  async function openPlayer(id) {
     const p = PRACTICES[id];
     if (!p) return;
-    if (isLocked(id)) { showUnlock(id); return; }
+    if (!(await allowPractice(id))) return;
     reduce = prefersReduce();
     elapsedBefore = 0; startedAt = 0; running = false;
     currentId = id;

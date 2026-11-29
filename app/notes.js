@@ -45,7 +45,7 @@ async function userId(){
   if (uid) return uid;
   const c = sb();
   if (!c) return "";
-  try{const {data}=await c.auth.getSession(); uid=(data&&data.session&&data.session.user&&data.session.user.id)||"";}catch(e){uid="";}
+  try{const s=window.faProfileSession?await window.faProfileSession(c):null; uid=(s&&s.user_id)||"";}catch(e){uid="";}
   return uid;
 }
 function lsKey(id, key){return "fa_pnotes:"+id+":"+key;}
@@ -65,7 +65,7 @@ async function fetchNotes(key){
   const id = await userId();
   const c = sb();
   if (c && id && tableOk!==false){
-    const {data,error}=await c.from("client_notes").select("id,client_key,client_name,session_date,session_label,training,body,created_at,updated_at").eq("client_key",key).order("session_date",{ascending:false}).order("created_at",{ascending:false});
+    const {data,error}=await c.from("client_notes").select("id,client_key,client_name,session_date,session_label,training,body,created_at,updated_at").eq("practitioner_id",id).eq("client_key",key).order("session_date",{ascending:false}).order("created_at",{ascending:false});
     if(!error){tableOk=true; if(id) writeLocal(id,key,data||[]); return data||[];}
     if(!missingTable(error)) throw error;
     tableOk=false;
@@ -93,7 +93,7 @@ async function updateNote(key, id, body){
   const uidNow = await userId();
   const c = sb();
   if (c && uidNow && tableOk!==false && String(id).indexOf("local-")!==0){
-    const {error}=await c.from("client_notes").update(patch).eq("id",id);
+    const {error}=await c.from("client_notes").update(patch).eq("id",id).eq("practitioner_id",uidNow);
     if(!error) return;
     if(!missingTable(error)) throw error;
     tableOk=false;
@@ -105,7 +105,7 @@ async function deleteNote(key, id){
   const uidNow = await userId();
   const c = sb();
   if (c && uidNow && tableOk!==false && String(id).indexOf("local-")!==0){
-    const {error}=await c.from("client_notes").delete().eq("id",id);
+    const {error}=await c.from("client_notes").delete().eq("id",id).eq("practitioner_id",uidNow);
     if(!error) return;
     if(!missingTable(error)) throw error;
     tableOk=false;
@@ -116,7 +116,7 @@ async function renameClient(oldKey, newKey, newName){
   const uidNow = await userId();
   const c = sb();
   if (c && uidNow && tableOk!==false){
-    const {error}=await c.from("client_notes").update({client_key:newKey, client_name:newName}).eq("client_key",oldKey);
+    const {error}=await c.from("client_notes").update({client_key:newKey, client_name:newName}).eq("practitioner_id",uidNow).eq("client_key",oldKey);
     if(error && !missingTable(error)) throw error;
     if(error && missingTable(error)) tableOk=false;
   }

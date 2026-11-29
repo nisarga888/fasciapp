@@ -246,9 +246,9 @@
       if (error) throw error;
       resetMode = false;
       history.replaceState({}, "", location.pathname + "?list=1");
-      const {data} = await client().auth.getSession();
+      const s = window.faProfileSession ? await faProfileSession(client()) : null;
       m.textContent = "Password updated.";
-      await enterApp(data.session);
+      await enterApp(s && s.user_id ? {user:{id:s.user_id,email:s.email||""}} : null);
     } catch (err) { m.textContent = friendly(err); }
   };
   $("#profForm").onsubmit = async e => {

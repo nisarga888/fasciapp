@@ -4,7 +4,12 @@
   function esc(s){ return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
   function sb(){ return window.faSb || null; }
   function signed(){ try { return !!(window.faSignedIn && faSignedIn()); } catch (e) { return false; } }
-  function me(){ try { return window.faMe ? faMe() : null; } catch (e) { return null; } }
+  async function account(){
+    const session = window.DB && DB.session ? await DB.session().catch(() => null) : null;
+    const id = (session && session.user_id) || "";
+    if (id && window.faAdopt) faAdopt(session);
+    return { client: window.faSb || null, id, email: (session && session.email) || "", on: !!id || signed() };
+  }
 
   function sheet(html, label){
     const old = document.getElementById("plusRoot");
@@ -41,18 +46,17 @@
   async function saveNote(mood, body){
     body = String(body || "").trim().slice(0, 500);
     if (!body) return;
-    const who = me();
-    if (!signed() || !who || !sb()) {
+    const act = await account();
+    if (!act.id || !act.client) {
+      if (act.on) { setMoodMsg("Still connecting your account. Please try once more."); return; }
       try { sessionStorage.setItem("faMoodDraft", JSON.stringify({ mood, body })); } catch (e) {}
+      const open = document.getElementById("plusRoot");
+      if (open) open.remove();
       if (window.faAuthFor) faAuthFor(true, "lab");
       return;
     }
-    if (!who.user_id) {
-      setMoodMsg("Sign in again, then save.");
-      return;
-    }
     const day = window.FA_JOURNAL ? FA_JOURNAL.localDay() : null;
-    const r = await sb().from("mood_notes").insert({ user_id: who.user_id, mood, body, day });
+    const r = await act.client.from("mood_notes").insert({ user_id: act.id, mood, body, day });
     const err = r.error ? r.error.message : "";
     setMoodMsg(err ? "Could not save. " + err : "Saved");
     if (window.showToast) showToast(err ? "Could not save that note" : "Saved");
@@ -62,14 +66,15 @@
     if (el) el.textContent = text;
   }
 
-  function journalBox(mood){
+  function journalBox(mood, on){
     return '<label class="plusNote">How do you feel now?<textarea maxlength="500" rows="3" data-note placeholder="Leave a line about this moment…"></textarea></label>'
-      + '<button type="button" class="gold" data-save="' + esc(mood) + '">' + (signed() ? "Save this note" : "Create a free account to save") + "</button>"
+      + '<button type="button" class="gold" data-save="' + esc(mood) + '">' + (on ? "Save this note" : "Create a free account to save") + "</button>"
       + '<p class="ptPopErr" id="moodSaveMsg"></p>'
-      + (signed() ? "" : '<p class="plusFine">The note stays on this phone until you have an account. Nothing is sent.</p>');
+      + (on ? "" : '<p class="plusFine">The note stays on this phone until you have an account. Nothing is sent.</p>');
   }
 
-  function openMood(id){
+  async function openMood(id){
+    const on = (await account()).on;
     const M = window.FA_MOOD;
     if (!M) return;
     if (!id) {
@@ -77,7 +82,7 @@
         const bg = ["#463c6e", "#16695f", "#6e373c", "#19465f", "#96693a", "#3c5032"][i % 6];
         return '<button type="button" class="ltile moodTile" style="--tb:' + bg + '" data-feel="' + m.id + '"><span class="ltTx"><b>' + esc(m.label) + "</b></span></button>";
       }).join("");
-      const wind = M.isEvening(new Date()) ? windHtml() : "";
+      const wind = M.isEvening(new Date()) ? windHtml(on) : "";
       const root = sheet(top("Mood Shift") + wind + '<p class="ptPopSub">How do you feel right now?</p><div class="labTiles">' + chips + "</div>", "Mood Shift");
       root.querySelectorAll("[data-feel]").forEach(b => b.addEventListener("click", () => openMood(b.getAttribute("data-feel"))));
       const breath = root.querySelector("#windBreath");
@@ -95,7 +100,7 @@
       + '<p class="plusUse">' + esc(M.NOTE) + "</p>"
       + M.cardHtml(card)
       + '<div class="lgrid">' + practices + "</div>"
-      + journalBox(id),
+      + journalBox(id, on),
       m.label
     );
     root.querySelectorAll("[data-kind]").forEach(b => b.addEventListener("click", () => openPractice({ kind: b.getAttribute("data-kind"), id: b.getAttribute("data-id") })));
@@ -103,11 +108,11 @@
     if (save) save.onclick = () => saveNote(id, (root.querySelector("[data-note]") || {}).value);
   }
 
-  function windHtml(){
+  function windHtml(on){
     return '<section class="card moodHome wind"><p class="moodK">Evening Wind-down</p><h2>A quieter close to the day</h2>'
       + '<button type="button" class="lcard" id="windBreath"><div class="lbody"><span class="ltag free">Free</span><b>4-7-8 Breathing</b><small class="muted">In through the nose, out through the mouth. A longer exhale for the nightstand.</small></div></button>'
       + '<label class="plusNote">Close your day<textarea maxlength="500" rows="3" id="windNote" placeholder="What can you set down until morning?"></textarea></label>'
-      + '<button type="button" class="gold" id="windSave">' + (signed() ? "Save this note" : "Create a free account to save") + "</button>"
+      + '<button type="button" class="gold" id="windSave">' + (on ? "Save this note" : "Create a free account to save") + "</button>"
       + '<p class="ptPopErr" id="moodSaveMsg"></p></section>';
   }
 
@@ -147,12 +152,12 @@
   }
 
   async function journeyState(){
-    const client = sb();
-    const who = me();
-    if (!client || !who) return { access: false, done: [], reminder: false, buddy: null };
-    const email = String(who.email || "").toLowerCase();
+    const act = await account();
+    const client = act.client;
+    if (!client || !act.id) return { access: false, done: [], reminder: false, buddy: null };
+    const email = String(act.email || "").toLowerCase();
     const acc = await client.from("journey_access").select("email").eq("email", email).maybeSingle();
-    const prog = await client.from("journey_progress").select("done,reminder").eq("user_id", who.user_id).maybeSingle();
+    const prog = await client.from("journey_progress").select("done,reminder").eq("user_id", act.id).maybeSingle();
     const buddy = await client.rpc("fa_journey_buddy");
     const row = buddy.data && buddy.data[0];
     return {
@@ -163,17 +168,17 @@
     };
   }
   async function saveProgress(done, reminder){
-    const client = sb();
-    const who = me();
-    if (!client || !who) return;
-    await client.from("journey_progress").upsert({ user_id: who.user_id, done, reminder: !!reminder }, { onConflict: "user_id" });
+    const act = await account();
+    if (!act.client || !act.id) return;
+    await act.client.from("journey_progress").upsert({ user_id: act.id, done, reminder: !!reminder }, { onConflict: "user_id" });
   }
 
   async function openJourney(opts){
     opts = opts || {};
+    const on = (await account()).on;
     const J = window.FA_JOURNEY;
     if (!J) return;
-    if (opts.buddy && signed()) {
+    if (opts.buddy && on) {
       const client = sb();
       if (client) {
         const r = await client.rpc("fa_journey_accept", { p_code: String(opts.buddy).toLowerCase() });
@@ -187,13 +192,13 @@
       const open = d.free || st.access;
       const mark = st.done.indexOf(d.n) >= 0;
       return '<div class="lcard dayRow' + (open ? "" : " locked") + '"><button type="button" class="lbody" data-day="' + d.n + '" ' + (open ? "" : "disabled") + '><b>Day ' + d.n + " · " + esc(d.title) + "</b><small class=\"muted\">" + esc(d.week) + (d.free ? " · free" : " · in the programme") + "</small></button>"
-        + (signed() && open ? '<label class="dayDone"><input type="checkbox" data-done="' + d.n + '"' + (mark ? " checked" : "") + "> Done</label>" : "")
+        + (on && open ? '<label class="dayDone"><input type="checkbox" data-done="' + d.n + '"' + (mark ? " checked" : "") + "> Done</label>" : "")
         + "</div>";
     }).join("");
     const buddy = st.buddy ? '<div class="card"><b>Breath Buddy</b><p>You’re walking this together. Your buddy is on day ' + Number(st.buddy.day) + " · streak " + Number(st.buddy.streak) + '.</p><button type="button" class="ghost sm" id="buddyEnd">End sharing</button></div>'
       : '<div class="card"><b>Breath Buddy</b><p>A buddy sees only your day number and streak, and needs their own access. Either of you can end it.</p><button type="button" class="outline" id="buddyInvite">Invite a breath buddy</button></div>';
     const bought = opts.bought ? '<div class="plusBought"><b>After your purchase</b><p>Create an account or sign in with the email you used at Payhip. Daily reminders start soon — nothing is sent yet.</p>'
-      + (signed() ? "" : '<button type="button" class="gold" id="journeyAuth">Create account or sign in</button>') + "</div>" : "";
+      + (on ? "" : '<button type="button" class="gold" id="journeyAuth">Create account or sign in</button>') + "</div>" : "";
     const root = sheet(
       top("21-day Breath Journey")
       + bought
@@ -202,7 +207,7 @@
       + '<p class="plusPrice">' + esc(J.priceLine(Date.now())) + "</p>"
       + '<a class="gold big1 lcGo" href="' + esc(J.CHECKOUT_URL) + '" target="_blank" rel="noopener">Get all 21 days</a>'
       + '<p class="plusFine">You are on day ' + stat.day + " · streak " + stat.streak + ".</p>"
-      + (signed() && st.access ? '<label class="dayDone"><input type="checkbox" id="journeyRem"' + (st.reminder ? " checked" : "") + "> Email me a daily reminder when they start</label><p class=\"plusFine\">Reminders start soon. Nothing is sent yet.</p>" : "")
+      + (on && st.access ? '<label class="dayDone"><input type="checkbox" id="journeyRem"' + (st.reminder ? " checked" : "") + "> Email me a daily reminder when they start</label><p class=\"plusFine\">Reminders start soon. Nothing is sent yet.</p>" : "")
       + buddy
       + '<div class="lgrid dayList">' + days + "</div>",
       "21-day Breath Journey"
@@ -278,7 +283,7 @@
   window.faGiftShare = async function(g){
     let from = "";
     try {
-      if (signed() && window.DB && DB.mine && window.FA_SHARE) {
+      if ((await account()).on && window.DB && DB.mine && window.FA_SHARE) {
         const p = await DB.mine();
         if (p && p.name) from = FA_SHARE.publicName(p.name);
       }
