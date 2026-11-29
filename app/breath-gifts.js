@@ -108,8 +108,9 @@ function open(slug, opts){
   const g = bySlug(slug);
   if (!g || typeof document === "undefined") return null;
   const note = giftNote(opts.from);
+  const tools = (typeof window !== "undefined" && window.FA_KEEP) ? '<span class="sheetMarks">' + FA_KEEP.marks({ kind: "gift", ref: g.slug, title: g.title, line: g.use || "", url: giftUrl(g.slug, opts.from), source: "FasciApp Lab" }, "inline") + "</span>" : "";
   shell(
-    '<div class="plusTop"><button type="button" class="plusX" data-plus-x aria-label="Close">✕</button></div>'
+    '<div class="plusTop">' + tools + '<button type="button" class="plusX" data-plus-x aria-label="Close">✕</button></div>'
     + '<div class="giftPlayerArt" id="giftStage"><span class="breathUseTag">' + esc(g.tag) + "</span>" + motif(g.slug) + "</div>"
     + '<p class="plusEyebrow">' + esc(note) + "</p>"
     + '<h2 class="plusH">' + esc(g.title) + "</h2>"
@@ -193,8 +194,9 @@ function openPack(slug){
     const g = bySlug(id);
     return g ? cardHtml(g) : "";
   }).join("");
+  const tools = (typeof window !== "undefined" && window.FA_KEEP) ? '<span class="sheetMarks">' + FA_KEEP.marks({ kind: "gift", ref: p.slug, title: p.title, line: p.line || "", url: "https://fasciapp.app/lab/breathing/gifts/" + p.slug, source: "FasciApp Lab" }, "inline") + "</span>" : "";
   shell(
-    '<div class="ptPopTop"><button type="button" class="ptPopX" data-plus-x aria-label="Close">✕</button></div>'
+    '<div class="ptPopTop"><b>' + esc(p.title) + "</b>" + tools + '<button type="button" class="ptPopX" data-plus-x aria-label="Close">✕</button></div>'
     + '<p class="plusEyebrow">A breath gift for you</p><h2 class="plusH">' + esc(p.title) + '</h2><p class="plusUse">' + esc(p.line) + '</p><div class="giftGrid">' + cards + "</div>",
     p.title
   );
@@ -202,7 +204,9 @@ function openPack(slug){
   return p;
 }
 function cardHtml(g){
+  const badge = (typeof window !== "undefined" && window.FA_KEEP) ? FA_KEEP.marks({ kind: "gift", ref: g.slug, title: g.title, line: g.use || "", url: giftUrl(g.slug), source: "FasciApp Lab" }) : "";
   return '<button type="button" class="giftCard" data-gift="' + esc(g.slug) + '" data-lab-id="breathing/gifts/' + esc(g.slug) + '">'
+    + badge
     + '<span class="giftArt">' + motif(g.slug) + '<span class="breathUseTag">' + esc(g.tag) + "</span></span>"
     + "<b>" + esc(g.title) + "</b><small>" + esc(g.timing) + "</small><small>" + esc(g.path) + "</small></button>";
 }

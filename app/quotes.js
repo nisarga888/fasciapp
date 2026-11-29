@@ -19,8 +19,9 @@ window.FASCIAPP_QUOTES = [
   const prev=[];for(let k=1;k<Q.length;k++){const p=Q[(i-k+Q.length*2)%Q.length];prev.push(`<li><p>“${esc(p.text)}”</p><span>${esc(p.by)}</span></li>`)}
   const lab=document.getElementById("learn");if(!lab)return;let s=lab.querySelector(".quoteSlot");
   if(!s){s=document.createElement("div");s.className="quoteSlot";const h=lab.querySelector("#learnH")||lab.querySelector("h2");h?h.before(s):lab.prepend(s)}
-  s.innerHTML=`<button type="button" class="quoteCard" aria-expanded="false"><small>Quote of the week</small><p>“${esc(q.text)}”</p><span>${esc(q.by)}</span><em>Earlier quotes ▾</em></button><ul class="quotePrev" hidden>${prev.join("")}</ul>`;
+  const tools=window.FA_KEEP?'<span class="sheetMarks quoteMarks">'+FA_KEEP.marks(FA_KEEP.preset("quote"),"inline")+"</span>":"";
+  s.innerHTML=`<button type="button" class="quoteCard" aria-expanded="false">${tools}<small>Quote of the week</small><p>“${esc(q.text)}”</p><span>${esc(q.by)}</span><em>Earlier quotes ▾</em></button><ul class="quotePrev" hidden>${prev.join("")}</ul>`;
   const b=s.querySelector(".quoteCard"),l=s.querySelector(".quotePrev");
-  b.onclick=()=>{const o=l.hidden;l.hidden=!o;b.setAttribute("aria-expanded",o);b.querySelector("em").textContent=o?"Hide earlier quotes ▴":"Earlier quotes ▾"}}
+  b.onclick=ev=>{if(ev.target.closest(".lshare,.lheart,[data-keep],[data-keep-share]"))return;const o=l.hidden;l.hidden=!o;b.setAttribute("aria-expanded",o);b.querySelector("em").textContent=o?"Hide earlier quotes ▴":"Earlier quotes ▾"}}
  document.readyState==="loading"?document.addEventListener("DOMContentLoaded",render):render();
 })();

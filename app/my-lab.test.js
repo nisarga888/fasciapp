@@ -37,9 +37,14 @@ test("My Toolkit links stay on the practitioner slug and only accept http(s)", (
   assert.match(profile, /data-toolkit-share/);
   assert.match(profile, /My Toolkit/);
   assert.match(profile, /"mylab"/);
-  assert.match(profile, /My Space/);
-  assert.match(profile, /Planned/);
-  assert.equal(/data-fap="myspace"/.test(profile), false);
+  assert.match(profile, /My Favourites/);
+  assert.match(profile, /"favs"/);
+  assert.match(profile, /My Journal/);
+  assert.match(profile, /"journal"/);
+  assert.match(profile, /dataset\.listed==="1"/);
+  assert.match(profile, /My Scans/);
+  assert.equal(/My Space/.test(profile), false);
+  assert.equal(/mySpaceSoon/.test(profile), false);
   const sql = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261127160000_practitioner_lab.sql"), "utf8");
   assert.match(sql, /visible_to_clients = true/);
   assert.match(sql, /consent is true/);
@@ -81,5 +86,5 @@ test("Toolkit cards keep their stored order and show a fitting icon when there i
   assert.match(editor, /data-share-edit/);
   assert.match(editor, />Edit</);
   assert.match(editor, />Delete</);
-  assert.match(src, /thumbHtml\(r, false\)|rowCard\(r, false\)/);
+  assert.match(src, /thumbHtml\(r, false\)|rowCard\(r, false/);
 });

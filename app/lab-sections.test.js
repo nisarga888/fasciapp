@@ -98,8 +98,12 @@ test("new Lab paths redirect and the build does not add My space", () => {
   const plus = fs.readFileSync(path.join(__dirname, "lab-plus.js"), "utf8");
   assert.equal(/My space|Client space|recommend to client/i.test(plus), false);
   assert.match(plus, /data-journal/);
+  assert.match(plus, /section === "journal"/);
   assert.match(plus, /mood, body, day/);
   assert.equal(/onHome|getElementById\("map"\)|labJourney/.test(plus), false);
-  assert.match(plus, /Daily Journal/);
+  assert.equal(/journalTile/.test(plus), false);
+  assert.equal(/Breath Buddy|buddyInvite|Invite a breath buddy/.test(plus), false);
+  assert.match(plus, /plusPrice/);
+  assert.match(plus, /priceLine/);
   assert.match(plus, /card moodHome/);
 });

@@ -240,8 +240,9 @@
           const p = PRACTICES[id];
           const icon = p.art || (p.viz === "wave" ? "wave" : p.viz === "box" ? "box" : "ball");
           const share = window.FA_LAB ? FA_LAB.shareBtn("item:breathing/" + id, "Share " + p.title) : "";
+          const keep = window.FA_KEEP ? FA_KEEP.heart({ kind: "lab", ref: "breathing/" + id, title: p.title, line: p.line || "", url: "https://fasciapp.app/lab/breathing/" + id, source: "FasciApp Lab" }) : "";
           return `<button type="button" class="breathCaroCard" role="listitem" data-breath-open="${esc(id)}" data-lab-id="breathing/${esc(id)}" aria-label="${esc(p.title)}: ${esc(p.tag||"")}">
-            ${share}${window.FA_isNew&&FA_isNew("breath:"+id)?FA_NEW_TAG:""}<div class="breathCaroArt ${icon}" aria-hidden="true">${p.tag?`<span class="breathUseTag">${esc(p.tag)}</span>`:""}${isLocked(id)?`<span class="breathLock">${LOCKI}</span>`:""}</div>
+            ${share}${keep}${window.FA_isNew&&FA_isNew("breath:"+id)?FA_NEW_TAG:""}<div class="breathCaroArt ${icon}" aria-hidden="true">${p.tag?`<span class="breathUseTag">${esc(p.tag)}</span>`:""}${isLocked(id)?`<span class="breathLock">${LOCKI}</span>`:""}</div>
             <span class="breathTags">${FREE[id]?'<span class="ltag free">Free</span>':`<span class="ltag lk">${isLocked(id)?LOCKI+' ':''}Members</span>`}</span>
             <b>${esc(p.title)}${p.tag?` <span class="breathFor">· ${esc(p.tag.toLowerCase())}</span>`:""}</b>
             <small>${esc(p.line)}</small>
@@ -252,6 +253,7 @@
     box.prepend(wrap);
     if (window.FA_PLUS) FA_PLUS.onBreath();
     wrap.onclick = e => {
+      if (e.target.closest(".lshare,.lheart,[data-keep],[data-lab-share]")) return;
       const b = e.target.closest("[data-breath-open]");
       if (b) openIntro(b.getAttribute("data-breath-open"));
     };
@@ -294,6 +296,7 @@
           <div class="breathTop">
             <button type="button" class="breathBack" data-breath-close="1" aria-label="Close">←</button>
             <b>${esc(p.title)}${p.tag?` <span class="breathFor">· ${esc(p.tag.toLowerCase())}</span>`:""}</b>
+            <span class="sheetMarks">${window.FA_KEEP?FA_KEEP.marks({kind:"lab",ref:"breathing/"+id,title:p.title,line:p.line||"",url:"https://fasciapp.app/lab/breathing/"+id,source:"FasciApp Lab",shareKey:"item:breathing/"+id},"inline"):""}</span>
             <button type="button" class="breathX" data-breath-close="1" aria-label="Close">✕</button>
           </div>
           <div class="breathIntroHead">${p.tag?`<span class="breathUseTag">${esc(p.tag)}</span>`:""}<p class="breathIntroLine">${esc(p.line)}</p><p class="breathPath">${esc(p.path||"Breathe through the nose")}</p></div>

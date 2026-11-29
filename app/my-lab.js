@@ -151,9 +151,12 @@ function thumbHtml(r){
   if (thumb) return '<img class="myLabThumb" src="' + esc(thumb) + '" alt="">';
   return '<span class="myLabThumb ph" aria-hidden="true">' + iconSvg(iconKind(r)) + "</span>";
 }
-function rowCard(r, editor){
+function rowCard(r, editor, person){
   const art = thumbHtml(r);
   const link = httpUrl(r.url);
+  const save = !editor && person && typeof window !== "undefined" && window.FA_KEEP ? FA_KEEP.heart({
+    kind: "toolkit", ref: String(r.id || ""), title: r.title, line: r.description || "", url: link, source: "from " + personTitle(person)
+  }) : "";
   if (editor) {
     return '<article class="myLabRow" data-id="' + esc(r.id) + '">' + art
       + '<div class="myLabTx"><b>' + esc(r.title) + "</b><small>" + esc(r.description || link) + "</small></div>"
@@ -162,7 +165,7 @@ function rowCard(r, editor){
   }
   return '<article class="myLabRow" id="labres-' + esc(r.id) + '">' + art
     + '<div class="myLabTx"><b>' + esc(r.title) + "</b>" + (r.description ? "<small>" + esc(r.description) + "</small>" : "") + "</div>"
-    + '<div class="myLabActs"><a class="gold" href="' + esc(link) + '" target="_blank" rel="noopener">Open</a><button type="button" class="toolkitShare sm" data-share-res="' + esc(r.id) + '" aria-label="Share ' + esc(r.title) + '">' + SHARE_ICON + "</button></div></article>";
+    + '<div class="myLabActs">' + save + '<a class="gold" href="' + esc(link) + '" target="_blank" rel="noopener">Open</a><button type="button" class="toolkitShare sm" data-share-res="' + esc(r.id) + '" aria-label="Share ' + esc(r.title) + '">' + SHARE_ICON + "</button></div></article>";
 }
 
 const HINT = "Switch on at least one item to share";
@@ -378,7 +381,7 @@ async function openPublic(key, focusId){
     + '<div><b>' + esc(personTitle(person)) + "</b><small>" + esc(personPlace(person)) + "</small></div>"
     + '<button type="button" class="gold" id="myLabContact">Contact</button>'
     + '<button type="button" class="outline" id="myLabShare">Share my Toolkit</button></header>';
-  const body = rows.length ? groupRows(rows).filter(g => g.rows.length).map(g => '<h3 class="lsec">' + esc(g.title) + "</h3>" + g.rows.map(r => rowCard(r, false)).join("")).join("") : '<p class="plusUse">Nothing shared here yet.</p>';
+  const body = rows.length ? groupRows(rows).filter(g => g.rows.length).map(g => '<h3 class="lsec">' + esc(g.title) + "</h3>" + g.rows.map(r => rowCard(r, false, person)).join("")).join("") : '<p class="plusUse">Nothing shared here yet.</p>';
   const pageTitle = personTitle(person) + "'s Toolkit";
   shell(top(pageTitle) + head + body, pageTitle);
   const contact = root.querySelector("#myLabContact");

@@ -1316,3 +1316,35 @@ body.modInfoOpen>main{overflow:hidden}
 .wxKept{color:#d9d3ca}
 .wxDayIn{margin:8px 0 0;color:#9fb3b5;font-size:13px;line-height:1.4}
 .wx .wxInLink{display:inline;width:auto;margin:0;padding:0 0 0 4px;border:0;background:none;color:#C99E67;font-size:13px;font-weight:650;text-decoration:underline;text-underline-offset:2px;box-shadow:none}
+/* v0.23.304 My Favourites, profile sections, Lab share and save */
+.lheart{position:absolute;top:8px;right:8px;z-index:6;width:32px;height:32px;border-radius:50%;border:1px solid #C99E67;background:#02191eee;color:#C99E67;display:grid;place-items:center;padding:0;cursor:pointer}
+.lheart svg{display:block;pointer-events:none}
+.lheart.on{background:#C99E67;color:#02191E}
+.lheart.on svg path{fill:#02191E;stroke:#02191E}
+.labMarks{position:absolute;top:8px;right:8px;z-index:6;display:flex;gap:6px;pointer-events:none}
+.labMarks .lshare,.labMarks .lheart{position:static;pointer-events:auto}
+.sheetMarks{display:flex;gap:6px;flex:none;align-items:center}
+.sheetMarks .lshare,.sheetMarks .lheart,.breathTop .sheetMarks .lshare,.breathTop .sheetMarks .lheart,.vtop .lshare,.vtop .lheart,.plusTop .lshare,.plusTop .lheart{position:static}
+.lcard:has(.lheart) .ltag.new,.breathCaroCard:has(.lheart) .ltag.new{right:46px}
+.quoteCard{position:relative}
+.quoteMarks{float:right;margin:0 0 4px 8px}
+.giftCard{position:relative}
+.plusTop{display:flex;justify-content:flex-end;align-items:center;gap:8px}
+.faHead{display:flex;align-items:center;gap:12px;width:100%;margin:2px 0 14px}
+.faHeadAv{width:64px;height:64px;flex:none;border-radius:50%;overflow:hidden;border:2px solid #C99E67;background:#0e4a50;padding:0;color:#F6DFA9;font:400 24px Georgia,serif;cursor:pointer}
+.faHeadAv img{width:100%;height:100%;object-fit:cover;display:block}
+.faHeadTx{flex:1;min-width:0;text-align:left}
+.faHeadTx b{display:block;font-family:Georgia,serif;font-weight:400;font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.faHeadTx small{display:block;color:#9fb3b5;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.faT[data-fap=journal]{background:linear-gradient(165deg,#f6ead4 0%,#e7d3ae 42%,#c99e67 100%)!important;color:#02191E}
+.faT[data-fap=journal] .faTt b,.faT[data-fap=journal] .faTt small,.faT[data-fap=journal] .ltIc{color:#02191E}
+.faT[data-fap=favs]{background:radial-gradient(circle at 72% 18%,#6a4452,#241820 78%)}
+#profView.faClean>.faHead,#profView.faClean .faHead{flex:0 0 100%}
+.favList{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.favRow{display:grid;grid-template-columns:40px 1fr;gap:8px 10px;padding:10px;border:1px solid #C99E6744;border-radius:14px;background:#0a2a30}
+.favIc{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#0e4a50;color:#C99E67;font-size:18px}
+.favPick{display:flex;flex-direction:column;gap:6px;max-height:42vh;overflow:auto;margin:0 0 12px}
+.favPick button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;width:100%;border:1px solid #C99E6744;background:#0a2a30;color:#F3EDE4;border-radius:12px;padding:8px 10px;font:inherit;cursor:pointer}
+.favPick button.on{border-color:#C99E67;background:#C99E6722}
+.favPick small{color:#9fb3b5}
+.myLabActs .lheart{position:static}

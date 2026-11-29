@@ -446,8 +446,9 @@ function markup(state){
   const back = state.view === "today" ? "" : '<button type="button" class="ptPopX wxBack" data-wx-back aria-label="Back">←</button>';
   const streak = n > 0 ? '<span class="wxStreak">' + esc(streakLabel(n)) + "</span>" : "";
   const title = state.view === "map" ? "Where do you feel it?" : state.view === "week" ? "This week" : state.view === "month" ? "This month" : "Daily Journal";
+  const tools = (typeof window !== "undefined" && window.FA_KEEP) ? '<span class="sheetMarks">' + FA_KEEP.marks(FA_KEEP.preset("journal"), "inline") + "</span>" : "";
   return '<div class="ptPopDim" data-jx></div><div class="ptPopBox" role="dialog" aria-modal="true" aria-label="Daily Journal">'
-    + '<div class="ptPopTop">' + back + "<b>" + esc(title) + "</b>" + streak + '<button type="button" class="ptPopX" data-jx aria-label="Close">✕</button></div>'
+    + '<div class="ptPopTop">' + back + "<b>" + esc(title) + "</b>" + streak + tools + '<button type="button" class="ptPopX" data-jx aria-label="Close">✕</button></div>'
     + viewHtml(state) + "</div>";
 }
 function viewHtml(state){
