@@ -55,7 +55,9 @@ test("screens use the profile session helper for auth", () => {
   const app = read("app.js");
   assert.match(data, /faProfileSession\(sb\)/);
   assert.equal(data.includes("refreshSession"), false);
-  assert.match(journal, /DB\.session\(\)/);
+  assert.match(journal, /faProfileSession/);
+  assert.equal(journal.includes("getSession"), false);
+  assert.equal(journal.includes("refreshSession"), false);
   assert.match(mood, /DB\.session\(\)/);
   assert.match(toolkit, /DB\.session\(\)/);
   assert.match(notes, /faProfileSession/);
