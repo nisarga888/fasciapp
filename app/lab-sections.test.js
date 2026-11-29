@@ -107,3 +107,33 @@ test("new Lab paths redirect and the build does not add My space", () => {
   assert.match(plus, /priceLine/);
   assert.match(plus, /card moodHome/);
 });
+
+test("the Lab home grid ends with the journey, then online courses, in one matte wash", () => {
+  const app = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
+  const plus = fs.readFileSync(path.join(__dirname, "lab-plus.js"), "utf8");
+  const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const block = app.slice(app.indexOf("const LAB_TILES=["), app.indexOf("function labGroupOf"));
+  const keys = [...block.matchAll(/\{k:"([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(keys, ["breathing", "listen", "watch", "live", "books", "courses"]);
+  const on = plus.slice(plus.indexOf("function onLab"), plus.indexOf("function openGifts"));
+  assert.ok(on.indexOf("afterbegin") < on.indexOf("beforebegin"));
+  assert.match(on, /data-mood/);
+  assert.match(on, /data-journey/);
+  assert.match(on, /21-day Breath Journey/);
+  assert.match(on, /21 gentle days/);
+  assert.match(on, /esc\(price\)/);
+  assert.match(on, /Mood Shift/);
+  assert.match(on, /How do you feel right now\?/);
+  assert.match(on, /\[data-lt="courses"\]/);
+  assert.equal(on.includes("labFeature"), false);
+  assert.match(css, /#labTiles > \.ltile\{background:linear-gradient\(165deg, var\(--tb1, var\(--tb\)\) 0%, var\(--tb2, var\(--tb\)\) 100%\);color:#F3EDE4\}/);
+  assert.match(css, /\.ltile\{[^}]*background:var\(--tb\)/);
+  const washes = [...block.matchAll(/wash:"(#[0-9a-f]{6})"/g)].map(m => m[1]);
+  const washBefore = marker => {
+    const at = on.indexOf(marker);
+    return on.slice(on.lastIndexOf("--tb1:", at), at).match(/--tb1:(#[0-9a-f]{6})/)[1];
+  };
+  const order = [washBefore("data-mood>"), ...washes.slice(0, -1), washBefore("data-journey>"), washes[washes.length - 1]];
+  assert.deepEqual(order, ["#214650", "#29604c", "#55614c", "#6f5634", "#77404d", "#613c67", "#3e3465", "#3b5368"]);
+  assert.equal(new Set(order).size, order.length);
+});

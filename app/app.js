@@ -689,18 +689,18 @@ const LAB_COURSES=[
  {k:"c4",t:"Home-Practice Breathwork Journey",by:"Giten Tonkov",dur:"7 sessions · 30–45 min each",price:"$129",bg:"#2f5d7a",img:"lab/course-bbtrs-home.jpg",url:"https://members.biodynamicbreath.com/courses/offers/975170e6-7522-4b82-b9ba-6ee63d8106e7"}];
 try{window.LAB_COURSES=LAB_COURSES}catch(e){}
 const LAB_TILES=[
- {k:"courses",ic:"✿",t:"Online courses",s:"Learn at your own pace",bg:"#16695f"},
- {k:"breathing",ic:"≋",t:"Breath Gifts",s:"Practices and short breaths",bg:"#96693a"},
- {k:"listen",ic:"♪",t:"Listen",s:"Meditations",bg:"#463c6e"},
- {k:"watch",ic:"▶",t:"Watch",s:"Videos",bg:"#19465f"},
- {k:"live",ic:"◷",t:"Live",s:"Free sessions",bg:"#6e373c"},
- {k:"books",ic:"✎",t:"Books",s:"Reading",bg:"#3c5032"}];
+ {k:"breathing",ic:"≋",t:"Breath Gifts",s:"Practices and short breaths",bg:"#15372c",wash:"#29604c"},
+ {k:"listen",ic:"♪",t:"Listen",s:"Meditations",bg:"#354030",wash:"#55614c"},
+ {k:"watch",ic:"▶",t:"Watch",s:"Videos",bg:"#402e1c",wash:"#6f5634"},
+ {k:"live",ic:"◷",t:"Live",s:"Free sessions",bg:"#48232d",wash:"#77404d"},
+ {k:"books",ic:"✎",t:"Books",s:"Reading",bg:"#351d39",wash:"#613c67"},
+ {k:"courses",ic:"✿",t:"Online courses",s:"Learn at your own pace",bg:"#1d2d3a",wash:"#3b5368"}];
 function labGroupOf(sec){return sec==="Breathing practices"?"breathing":sec==="Listen"?"listen":sec==="Books"?"books":sec==="Free live sessions"?"live":/videos|anatomy/i.test(sec)?"watch":"more"}
 function labTiles(){const box=$("#learnList");if(!box)return;
  [...box.children].forEach(el=>{if(el.id==="labTiles"||el.id==="labBackBar"||el.id==="labCourses")return;let sec=el.id==="breathLabSec"?"Breathing practices":el.dataset.sec;if(!sec){const pv=el.previousElementSibling;sec=pv&&pv.dataset.sec}el.dataset.lg=labGroupOf(sec||"")});
  const old=$("#labTiles");if(old)old.remove();const oc0=$("#labCourses");if(oc0)oc0.remove();const ob=$("#labBackBar");if(ob)ob.remove();
  const t=document.createElement("div");t.id="labTiles";t.className="labTiles";
- t.innerHTML=LAB_TILES.map(x=>{const item={kind:"section",ref:x.k,title:x.t,line:x.s,url:"https://fasciapp.app/lab/"+x.k,source:"FasciApp Lab",shareKey:"sec:"+x.k};const badge=window.FA_KEEP?FA_KEEP.marks(item):"";return `<button type="button" class="ltile" style="--tb:${x.bg}" data-lt="${x.k}" aria-label="${esc(x.t)}: ${esc(x.s)}">${badge}<span class="ltIc" aria-hidden="true">${x.ic}</span><span class="ltTx"><b>${esc(x.t)}</b><small>${esc(x.s)}</small></span></button>`}).join("");
+ t.innerHTML=LAB_TILES.map(x=>{const item={kind:"section",ref:x.k,title:x.t,line:x.s,url:"https://fasciapp.app/lab/"+x.k,source:"FasciApp Lab",shareKey:"sec:"+x.k};const badge=window.FA_KEEP?FA_KEEP.marks(item):"";return `<button type="button" class="ltile" style="--tb:${x.bg};--tb1:${x.wash||x.bg};--tb2:${x.bg}" data-lt="${x.k}" aria-label="${esc(x.t)}: ${esc(x.s)}">${badge}<span class="ltIc" aria-hidden="true">${x.ic}</span><span class="ltTx"><b>${esc(x.t)}</b><small>${esc(x.s)}</small></span></button>`}).join("");
  const cs=document.createElement("div");cs.id="labCourses";cs.className="labTiles";cs.dataset.lg="courses";
  cs.innerHTML=LAB_COURSES.map(x=>{const meta=faLabByTitle("courses",x.t);const share=meta&&window.FA_LAB?FA_LAB.shareBtn("item:"+meta.section+"/"+meta.slug,"Share "+x.t):"";const keep=meta&&window.FA_KEEP?FA_KEEP.heart(faKeepLab(meta)):"";return `<button type="button" class="ltile lcTile" style="--tb:${x.bg}" data-lc="${x.k}" ${meta?`data-lab-id="${esc(meta.section+"/"+meta.slug)}"`:""} aria-label="${esc(x.t)}, ${esc(x.by)}, ${esc(x.dur)}${x.price?", "+esc(x.price):""}">${share}${keep}<img class="ltImg" src="${x.img}" alt="" loading="lazy"><span class="ltTx"><small class="ltKind">Online course</small><b>${esc(x.t)}</b><small>${esc(x.by)}</small><small>${esc(x.dur)}</small>${x.price?`<span class="ltPrice">${esc(x.price)}</span>`:""}</span></button>`}).join("")+`<div class="ltile soon" aria-label="Online course coming soon"><span class="ltLock">${LOCK}</span><small>Coming soon</small></div>`;
  const oc=$("#labCourses");if(oc)oc.remove();box.append(cs);
