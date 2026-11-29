@@ -755,6 +755,7 @@ body.peOpen{overflow:hidden}
 .labBanner>span:not(.labNew){display:inline;color:#F3EDE4;font-size:13px;line-height:inherit;margin-left:6px}
 .labTiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0 8px}
 .ltile{position:relative;aspect-ratio:1/0.82;border:0;border-radius:18px;background:var(--tb);color:#fff;text-align:left;padding:14px;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;box-shadow:0 4px 14px #0004;cursor:pointer;transition:transform .12s}
+#labTiles > .ltile{background:linear-gradient(165deg, var(--tb1, var(--tb)) 0%, var(--tb2, var(--tb)) 100%);color:#F3EDE4}
 .ltile:active{transform:scale(.97)}
 .ltIc{position:absolute;top:12px;left:14px;font-size:24px;line-height:1;opacity:.95}
 .ltImg{position:absolute;top:10px;right:10px;width:44%;aspect-ratio:1;border-radius:50%;object-fit:cover;border:2px solid #fff3}

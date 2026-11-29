@@ -124,16 +124,16 @@
   }
   function onLab(){
     const tiles = $("labTiles");
-    if (!tiles || $("labFeature") || !window.FA_JOURNEY) return;
-    const box = document.createElement("div");
-    box.id = "labFeature";
+    if (!tiles || tiles.querySelector("[data-journey]") || !window.FA_JOURNEY) return;
     const price = FA_JOURNEY.priceShort(Date.now());
-    box.className = "labTiles";
     const journeyMarks = window.FA_KEEP ? FA_KEEP.marks(FA_KEEP.preset("journey")) : "";
     const moodMarks = window.FA_KEEP ? FA_KEEP.marks(FA_KEEP.preset("mood")) : "";
-    box.innerHTML = '<button type="button" class="ltile" style="--tb:#16695f" data-journey>' + journeyMarks + '<span class="ltIc" aria-hidden="true">☾</span><span class="ltTx"><b>21-day Breath Journey</b><small>21 gentle days</small><small>' + esc(price) + "</small></span></button>"
-      + '<button type="button" class="ltile" style="--tb:#463c6e" data-mood>' + moodMarks + '<span class="ltIc" aria-hidden="true">♡</span><span class="ltTx"><b>Mood Shift</b><small>How do you feel right now?</small></span></button>';
-    tiles.parentNode.insertBefore(box, tiles);
+    const mood = '<button type="button" class="ltile" style="--tb:#112a31;--tb1:#214650;--tb2:#112a31" data-mood>' + moodMarks + '<span class="ltIc" aria-hidden="true">♡</span><span class="ltTx"><b>Mood Shift</b><small>How do you feel right now?</small></span></button>';
+    const journey = '<button type="button" class="ltile" style="--tb:#1e1839;--tb1:#3e3465;--tb2:#1e1839" data-journey>' + journeyMarks + '<span class="ltIc" aria-hidden="true">☾</span><span class="ltTx"><b>21-day Breath Journey</b><small>21 gentle days</small><small>' + esc(price) + "</small></span></button>";
+    tiles.insertAdjacentHTML("afterbegin", mood);
+    const courses = tiles.querySelector('[data-lt="courses"]');
+    if (courses) courses.insertAdjacentHTML("beforebegin", journey);
+    else tiles.insertAdjacentHTML("beforeend", journey);
   }
 
   function openGifts(slug, from){
