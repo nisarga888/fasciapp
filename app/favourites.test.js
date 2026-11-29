@@ -51,12 +51,37 @@ test("the picker and the saved list are A to Z, skipping a leading number", () =
   assert.ok(got.indexOf("Apple") < got.indexOf("4-7-8 Breathing"));
   assert.ok(got.indexOf("4-7-8 Breathing") < got.indexOf("calm"));
   assert.ok(got.indexOf("calm") < got.indexOf("zebra"));
-  const pick = FAV.choices().map(r => r.title);
-  const ordered = pick.slice().sort((a, b) => FAV.byTitle({ title: a }, { title: b }));
-  assert.deepEqual(pick, ordered);
+  const pick = FAV.choices();
+  assert.equal(pick.length, 11);
+  assert.deepEqual(pick.map(r => r.kind), pick.map(() => "section"));
+  const names = pick.map(r => r.title);
+  const ordered = names.slice().sort((a, b) => FAV.byTitle({ title: a }, { title: b }));
+  assert.deepEqual(names, ordered);
+  assert.equal(names.includes("Box breathing"), false);
+  assert.equal(names.includes("Box Breathing · 4-4-4-4"), false);
+  ["Breath Gifts", "Mood Shift", "Breathing practices", "21-day Breath Journey", "E-books / Reading", "Listen", "Watch", "E-courses", "Free live sessions", "Blog", "Quote of the week"].forEach(name => {
+    assert.equal(names.includes(name), true, name);
+  });
+  assert.equal(FAV.clusterOf({ kind: "web", ref: "https://a.example", title: "A" }), "web");
+  assert.equal(FAV.clusterOf({ kind: "toolkit", ref: "abc", title: "Calendar 2027" }), "toolkit");
+  assert.equal(FAV.clusterOf({ kind: "gift", ref: "box-4", title: "Box Breathing · 4-4-4-4" }), "gifts");
+  assert.equal(FAV.clusterOf({ kind: "lab", ref: "breathing/box", title: "Box breathing" }), "breath");
+  assert.equal(FAV.clusterOf({ kind: "mood", ref: "tired", title: "Tired" }), "mood");
+  assert.equal(FAV.clusterOf({ kind: "lab", ref: "watch/intro", title: "Intro" }), "watch");
+  assert.equal(FAV.clusterOf({ kind: "lab", ref: "books/blog", title: "Blog", url: "https://fasciapp.app/lab/books/blog" }), "blog");
+  assert.equal(FAV.clusterOf({ kind: "lab", ref: "books/feel-to-heal", title: "Feel to Heal" }), "books");
+  assert.equal(FAV.clusterOf({ kind: "section", ref: "gifts", title: "Breath Gifts" }), "gifts");
+  const groups = FAV.groupsOf([
+    { kind: "web", ref: "https://z.example", title: "Zebra link", source: "web" },
+    { kind: "gift", ref: "box-4", title: "Box Breathing · 4-4-4-4", source: "FasciApp Lab" },
+    { kind: "toolkit", ref: "1", title: "Private sessions", source: "from Aisha" },
+    { kind: "section", ref: "listen", title: "Listen", source: "FasciApp Lab" }
+  ]);
+  assert.deepEqual(groups.map(g => g.title), ["Breath Gifts", "From practitioners", "Listen", "Web links"].sort((a, b) => FAV.byTitle({ title: a }, { title: b })));
   const src = fs.readFileSync(path.join(__dirname, "favourites.js"), "utf8");
   assert.match(src, /sorted\(readLocal/);
-  assert.match(src, /return saved/);
+  assert.match(src, /Paste a web address/);
+  assert.match(src, /favGroup/);
 });
 
 test("old Lab links for the journal and the quote still open, and the journey card drops Breath Buddy", () => {
