@@ -480,6 +480,10 @@ body.labOpen #labDim{opacity:1}body.labOpen #labSheet{transform:none;visibility:
 .gateBox{width:100%;max-width:480px;background:linear-gradient(180deg,#0a2a30,#02191E 70%);border-top:1px solid #C99E6788;border-radius:22px 22px 0 0;padding:22px 20px calc(18px + env(safe-area-inset-bottom));color:#F3EDE4;display:grid;gap:10px;text-align:center}
 .gateBox h3{margin:0;color:#C99E67;font-weight:400;font-size:22px}.gateBox p{margin:0 0 6px;color:#9fb3b5;font-size:14px;line-height:1.45}
 .gateBox .later{border:0;background:none;color:#C99E67;padding:8px;font:inherit}
+.gateWho{display:flex;flex-direction:column;align-items:center;gap:8px;margin:0 0 2px}
+.gateWho[hidden]{display:none}
+.gateWho .av{width:72px;height:72px;font-size:22px}
+.gateWho b{color:#F3EDE4;font-size:16px;font-weight:600;line-height:1.3}
 .row.flash{outline:2px solid #C99E67;outline-offset:4px;border-radius:12px;transition:outline-color 1s}
 body:not(.authed) #map .newsSlot{display:none}
 /* v0.23.81: Join as a practitioner buttons */
@@ -545,6 +549,10 @@ body:not(.authed) #map .newsSlot{display:none}
 .ptLock{margin-top:12px;border:1px dashed #C99E6788;border-radius:14px;padding:12px;background:#02191E88}
 .ptLock p{margin:0 0 10px;font-size:13px;color:#9fb3b5;line-height:1.4}.ptLock p b{color:#F3EDE4}
 .ptLock .cbs{margin:0 0 10px;opacity:.6}
+.ptLockQuiet{border:0;padding:0;background:none}
+.ptLockQuiet .cbs{opacity:1;margin:0}
+.ptContactHint{display:block;width:100%;margin:8px 0 0;padding:2px 0 0;border:0;background:none;color:#C99E67;font:inherit;font-size:12.5px;line-height:1.4;text-align:center;cursor:pointer}
+.ptSheet.selfPrev .ptContactHint{cursor:default}
 .ptLogin{width:100%;border:0;padding:12px;font:600 15px/1 var(--font)}
 .ptMap{width:100%;margin-top:12px;background:none;color:#C99E67;border:1px solid #C99E67;padding:12px;font:600 14px/1 var(--font)}
 body.ptOpen{overflow:hidden}

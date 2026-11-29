@@ -159,8 +159,8 @@ $("#resetForm").onsubmit=async e=>{e.preventDefault();const a=$("#newPw").value,
  try{me=await DB.updatePassword(a);m.textContent="Password updated ✓ You are signed in.";try{if(me&&me.email&&window.PasswordCredential&&navigator.credentials)navigator.credentials.store(new PasswordCredential({id:me.email,password:a,name:me.email})).catch(()=>{})}catch(x){}
   try{const u=new URL(location.href);u.searchParams.delete("reset");history.replaceState({},"",u.pathname+u.search+u.hash.replace(/access_token=[^&]+/g,""))}catch(e){}
   hdr();await refresh();msgInit();setTimeout(()=>show("profile"),600)}catch(err){m.textContent=err.message||"Could not update password."}};
-$("#authForm").onsubmit=async e=>{e.preventDefault();const em=$("#email").value.trim().toLowerCase(),pw=$("#pw").value,m=$("#authMsg");if(signUpMode&&!$("#agree").checked){m.textContent="Please confirm you are 18+ and accept the Terms and Privacy Policy.";return}m.textContent="…";
- try{me=signUpMode?await DB.signUp(em,pw,{news_optin:!!$("#newsOpt").checked}):await DB.signIn(em,pw);rememberEmail(em);try{if(window.PasswordCredential&&navigator.credentials)navigator.credentials.store(new PasswordCredential({id:em,password:pw,name:em})).catch(()=>{})}catch(x){}m.textContent="";hdr();refresh();msgInit();const next=pendingChat,nb=pendingBreath,nw=pendingWa,wv=pendingWatch,pl=pendingLab;pendingChat=null;pendingBreath=null;pendingWa=null;pendingWatch=null;pendingLab=null;faLabAuthHide();if(window.FA_PLUS)FA_PLUS.afterAuth();let rateDraft=null;try{rateDraft=JSON.parse(sessionStorage.getItem("fa_rate")||"null")}catch(e){}try{sessionStorage.removeItem("fa_rate")}catch(e){}if(pl&&me){show("learn");setTimeout(()=>{try{faLabArrive(pl.section,pl.slug)}catch(x){}},250)}else if(nw){backToPract(nw)}else if(wv&&me){show("learn");setTimeout(()=>{try{labView("watch");openVideo(wv.id,wv.title)}catch(x){}},250)}else if(nb){show("learn");if(nb!=="lab")setTimeout(()=>{try{FasciBreath.openIntro(nb)}catch(x){}},200)}else if(next){show("inbox");openChat(next)}else if(rateDraft&&rateDraft.id&&window.faReturnToRate){faReturnToRate(rateDraft)}else if((()=>{try{return sessionStorage.getItem("fa_after")==="move"}catch(e){return false}})()){try{sessionStorage.removeItem("fa_after")}catch(e){}faStartMove()}else show("profile")}catch(err){m.textContent=err.message}};
+$("#authForm").onsubmit=async e=>{e.preventDefault();formAuth=true;const em=$("#email").value.trim().toLowerCase(),pw=$("#pw").value,m=$("#authMsg");if(signUpMode&&!$("#agree").checked){m.textContent="Please confirm you are 18+ and accept the Terms and Privacy Policy.";return}m.textContent="…";
+ try{me=signUpMode?await DB.signUp(em,pw,{news_optin:!!$("#newsOpt").checked}):await DB.signIn(em,pw);rememberEmail(em);try{if(window.PasswordCredential&&navigator.credentials)navigator.credentials.store(new PasswordCredential({id:em,password:pw,name:em})).catch(()=>{})}catch(x){}m.textContent="";hdr();refresh();msgInit();const next=pendingChat,nb=pendingBreath,nw=pendingWa,wv=pendingWatch,pl=pendingLab,pc=pendingContact;pendingChat=null;pendingBreath=null;pendingWa=null;pendingWatch=null;pendingLab=null;pendingContact=null;clearContactReturn();faLabAuthHide();if(window.FA_PLUS)FA_PLUS.afterAuth();let rateDraft=null;try{rateDraft=JSON.parse(sessionStorage.getItem("fa_rate")||"null")}catch(e){}try{sessionStorage.removeItem("fa_rate")}catch(e){}if(pl&&me){show("learn");setTimeout(()=>{try{faLabArrive(pl.section,pl.slug)}catch(x){}},250)}else if(nw){backToPract(nw,pc)}else if(wv&&me){show("learn");setTimeout(()=>{try{labView("watch");openVideo(wv.id,wv.title)}catch(x){}},250)}else if(nb){show("learn");if(nb!=="lab")setTimeout(()=>{try{FasciBreath.openIntro(nb)}catch(x){}},200)}else if(next){show("inbox");openChat(next)}else if(rateDraft&&rateDraft.id&&window.faReturnToRate){faReturnToRate(rateDraft)}else if((()=>{try{return sessionStorage.getItem("fa_after")==="move"}catch(e){return false}})()){try{sessionStorage.removeItem("fa_after")}catch(e){}faStartMove()}else show("profile")}catch(err){m.textContent=err.message}};
 
 // helpers
 function dist1(p,from){const R=6371,r=x=>x*Math.PI/180,dl=r(p.lat-from[0]),dg=r(p.lng-from[1]);const a=Math.sin(dl/2)**2+Math.cos(r(from[0]))*Math.cos(r(p.lat))*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(a))}
@@ -217,14 +217,15 @@ function card(p){const pills=(p.mods||[]).map(m=>`<span class="pill${faHLChip(m)
  const msgIc=`<span class="msgIc" aria-hidden="true"><svg class="msgRing" viewBox="0 0 24 24" width="16" height="16"><circle cx="20" cy="12" r="1.1" fill="currentColor"/><circle cx="17.7" cy="17.7" r="1.1" fill="currentColor"/><circle cx="12" cy="20" r="1.1" fill="currentColor"/><circle cx="6.3" cy="17.7" r="1.1" fill="currentColor"/><circle cx="4" cy="12" r="1.1" fill="currentColor"/><circle cx="6.3" cy="6.3" r="1.1" fill="currentColor"/><circle cx="12" cy="4" r="1.1" fill="currentColor"/><circle cx="17.7" cy="6.3" r="1.1" fill="currentColor"/></svg><svg class="msgBub" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h11a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3H12l-3.2 2.8V17H4.5a3 3 0 0 1-3-3v-4a3 3 0 0 1 3-3z"/></svg></span>`;
  const canMsg=me?MSG_ON&&MSG_OK&&!!(p.user_id&&p.user_id!==me.user_id):MSG_ON&&!!p.user_id;
  const msgBtn=canMsg?`<button type="button" class="cb msg" data-msg="${esc(p.user_id)}" title="Send a message in FasciApp" aria-label="Send a message in FasciApp">${msgIc} App message</button>`:"";
- // Logged-out visitors: WhatsApp is a login prompt; no number in the DOM
+ // Logged-out visitors: contact buttons open the sign-up sheet. Numbers stay out of the DOM.
  const wa=!me?(p.whatsapp?`<button type="button" class="cb wa" data-gate="wa">${WA} WhatsApp</button>`:""):p.phone&&p.whatsapp&&dg?`<a class="cb wa" href="https://wa.me/${dg}" target="_blank" rel="noopener">${WA} WhatsApp</a>`:"";
  const mail=!me?(p.has_email||p.email?`<button type="button" class="cb mail" data-gate="mail">✉️ Email</button>`:""):p.email?`<a class="cb mail" href="mailto:${esc(p.email)}">✉️ Email</a>`:"";
+ const phoneBtn=!me&&(p.phone||p.whatsapp)?`<button type="button" class="cb" data-gate="phone">📞 Phone</button>`:"";
  const phone=me&&p.phone?`<br><a class="tel" href="tel:${esc(p.phone)}">${esc(p.phone)}</a>`:"";
  const igH=faIg(p),igB=!me&&igH?`<button type="button" class="cb ig" data-gate="ig"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg> Instagram</button>`:"";
  const hasWeb=(p.website&&faWebOk(p.website))||(p.website2&&faWebOk(p.website2));
  const webB=!me&&hasWeb?`<button type="button" class="cb" data-gate="web">🌐 Website</button>`:"";
- const cbs=(msgBtn||wa||mail||webB||igB)?`<div class="cbs cbsRow">${msgBtn}${wa}${mail}${webB}${igB}</div>`:"";
+ const cbs=(msgBtn||wa||mail||phoneBtn||webB||igB)?`<div class="cbs cbsRow">${msgBtn}${wa}${mail}${phoneBtn}${webB}${igB}</div>`:"";
  const scanB=p.id&&!(me&&p.user_id&&p.user_id===me.user_id)?`<a class="scanTry" href="assessment.html?p=${encodeURIComponent(p.id)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4.5" r="2"/><path d="M12 7v7M12 14l-3 6.5M12 14l3 6.5M6.5 10l5.5-1.5 5.5 1.5"/></svg> Try a Body scan before your session</a>`:"";
  const webLinks=me?((p.website&&faWebOk(p.website)?`<br>🌐 ${link(p.website)}`:"")+(p.website2&&faWebOk(p.website2)?`<br>🌐 ${link(p.website2)}`:"")):"";
  const c=p.consent?phone+webLinks+(me&&faIg(p)?`<br><a class="igl" href="https://instagram.com/${esc(faIg(p))}" target="_blank" rel="noopener" aria-label="Instagram @${esc(faIg(p))}"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg> @${esc(faIg(p))}</a>`:"")+cbs+scanB:"<br><i>Not public yet</i>";
@@ -461,7 +462,9 @@ function setupSafariChrome(){const ua=navigator.userAgent||"";
  try{await paintFromCache()}catch(e){}
  me=await DB.session().catch(()=>null);hdr();
  await refresh();
- applyDeepLink();
+ const linked=applyDeepLink();
+ if(linked||new URLSearchParams(location.search).get("reset")==="1"){skipContactReturn=true;clearContactReturn()}
+ else if(me){const pc=consumeContactReturn();if(pc&&pc.pid)backToPract(pc.pid,pc)}
  setTimeout(()=>{try{window.faResumeRate&&faResumeRate()}catch(e){}},500);
  if(DB.mode==="local"&&window.FASCIAPP_CONFIG&&FASCIAPP_CONFIG.SUPABASE_URL&&window.supabase&&!sessionStorage.getItem("fa_sb_retry")){
   sessionStorage.setItem("fa_sb_retry","1");location.reload();return}
@@ -474,7 +477,7 @@ function setupSafariChrome(){const ua=navigator.userAgent||"";
   if(event==="SIGNED_IN"||event==="TOKEN_REFRESHED"||event==="INITIAL_SESSION"||event==="USER_UPDATED"){
    const prev=me&&me.email;me=session?.user?{user_id:session.user.id,email:session.user.email,news_optin:!!(session.user.user_metadata&&session.user.user_metadata.news_optin)}:(await DB.session().catch(()=>null));hdr();
    if(me&&me.email)rememberEmail(me.email);if(event==="USER_UPDATED"&&prev&&me&&me.email&&prev.toLowerCase()!==me.email.toLowerCase()&&DB.syncLoginEmail)DB.syncLoginEmail(prev);const who=$("#who");if(who&&me&&me.email&&/Signed in as/.test(who.textContent||""))who.textContent="Signed in as "+me.email;const acct=$("#acctWho");if(acct&&me&&me.email)acct.textContent="Login email: "+me.email;
-   if(me&&event==="SIGNED_IN")scanAfterLogin();if(me&&event!=="USER_UPDATED")scanEnsure()}
+   if(me&&event==="SIGNED_IN")scanAfterLogin();if(!skipContactReturn&&!formAuth&&(event==="SIGNED_IN"||event==="INITIAL_SESSION")&&me){const pc=consumeContactReturn();if(pc&&pc.pid)backToPract(pc.pid,pc)}if(me&&event!=="USER_UPDATED")scanEnsure()}
   if(event==="SIGNED_OUT"){me=null;hdr()}
  });
  if(faAuthLinkError()){}else if(wantReset){// give the client a moment to pick up hash tokens from the email link
@@ -772,21 +775,55 @@ $("#pCancel").onclick=()=>{profEdit=false;faMovePending=false;faMoveRow=null;$("
  fit()})();
 
 // ===== v0.23.100: country list set, login-to-contact gate, News in the Lab pill =====
-var pendingWa=null;
+// Signed-out contact actions explain sign-up, then return to this profile and open the channel.
+var pendingWa=null,pendingContact=null,formAuth=false,skipContactReturn=false;
+const CONTACT_RETURN_KEY="fa_contact_after";
 const FA_COUNTRY_SET=new Set([...document.querySelectorAll('#profForm select[name=country] option')].map(o=>o.value).filter(Boolean));
-function showGate(kind,id){const g=$("#gate");if(!g)return;let nm="";
- if(kind==="msg"){pendingChat=id;pendingWa=null;const p=people.find(x=>x.user_id===id);nm=p?(p.name||practiceTitle(p)):""}
- else{pendingWa=id;pendingChat=null;const p=people.find(x=>String(x.id)===String(id));nm=p?(p.name||practiceTitle(p)):""}
- pendingBreath=null;const first=String(nm).trim().split(/\s+/)[0]||"";
- $("#gateH").textContent=first?`Log in to contact ${first}`:"Log in to contact";
- $("#gateP").textContent=(kind==="wa"?"WhatsApp contact is":kind==="mail"?"Email contact is":kind==="ig"?"Instagram is":kind==="web"?"The website link is":"Messages are")+" for FasciApp members. Create a free account or log in, and we’ll bring you right back"+(first?` to ${first}.`:".");
- g.hidden=false;try{ev("contact_gate",{props:{item:kind==="wa"?"whatsapp":kind==="mail"?"email":kind==="ig"?"instagram":"message"},source:"app"})}catch(e){}}
-function hideGate(clear){$("#gate").hidden=true;if(clear){pendingChat=null;pendingWa=null}}
-$("#gateUp").onclick=()=>{hideGate();setMode(true);show("auth")};
-$("#gateIn").onclick=()=>{hideGate();fillLastEmail();setMode(false);show("auth")};
+function saveContactReturn(pc){try{if(!pc||!pc.pid)return;localStorage.setItem(CONTACT_RETURN_KEY,JSON.stringify({pid:String(pc.pid),uid:pc.uid||"",kind:pc.kind||"contact",t:Date.now()}))}catch(e){}}
+function clearContactReturn(){try{localStorage.removeItem(CONTACT_RETURN_KEY)}catch(e){}}
+function consumeContactReturn(){let pc=null;try{pc=JSON.parse(localStorage.getItem(CONTACT_RETURN_KEY)||"null")}catch(e){pc=null}clearContactReturn();if(!pc||!pc.pid||(pc.t&&Date.now()-pc.t>30*60*1000))return null;return pc}
+function contactPerson(kind,id){let p=kind==="msg"?people.find(x=>x.user_id===id):people.find(x=>String(x.id)===String(id));
+ if(!p&&window.faSheetPerson){const cur=faSheetPerson();if(cur&&(kind==="msg"?cur.user_id===id:String(cur.id)===String(id)))p=cur}return p||null}
+function contactName(p){return p?String(p.name||"").trim()||practiceTitle(p):""}
+function contactSentence(name){const who=name?name+"'s":"this practitioner's";return "To see "+who+" contact details, please sign up first. It's free and takes under a minute. This keeps practitioners safe from spam."}
+function rememberContact(kind,id,p){const pid=(p&&p.id)||(kind!=="msg"?id:"");const uid=(p&&p.user_id)||(kind==="msg"?id:"");
+ pendingContact={pid:pid||"",uid:uid||"",kind:kind||"contact"};pendingChat=kind==="msg"?uid||null:null;pendingWa=pid||null;pendingBreath=null;return pendingContact}
+function paintGatePerson(p){const box=$("#gateWho");if(!box)return;if(!p){box.hidden=true;box.innerHTML="";return}
+ const name=contactName(p);box.hidden=false;box.innerHTML=(p.photo?`<img class="av gateAv" src="${esc(p.photo)}" alt="">`:`<span class="av gateAv">${esc(initials(p.name||name))}</span>`)+(name?`<b>${esc(name)}</b>`:"")}
+async function memberNow(){if(me&&me.user_id)return me;let s=null;try{const sb=window.faSb;if(window.faProfileSession&&sb)s=await faProfileSession(sb)}catch(e){}
+ if(!(s&&s.user_id)){try{s=window.DB&&DB.session?await DB.session():null}catch(e){}}if(!(s&&s.user_id))return null;
+ me={user_id:s.user_id,email:s.email||"",news_optin:!!s.news_optin};try{hdr()}catch(e){}return me}
+function faOpenContact(p,kind){if(!p||!kind||kind==="contact")return;const key=String(p.id||p.user_id||"")+"|"+kind;const now=Date.now();
+ if(faOpenContact.last===key&&now-(faOpenContact.at||0)<4000)return;faOpenContact.last=key;faOpenContact.at=now;
+ if(kind==="msg"){if(p.user_id)openChat(p.user_id);return}
+ if(kind==="mail"&&p.email){location.href="mailto:"+p.email;return}
+ if(kind==="phone"&&p.phone){location.href="tel:"+String(p.phone).replace(/\s/g,"");return}
+ let url="";
+ if(kind==="wa"){const dg=String(p.phone||"").replace(/\D/g,"");if(p.whatsapp&&dg.length>=8)url="https://wa.me/"+dg}
+ else if(kind==="ig"){const h=faIg(p);if(h)url="https://instagram.com/"+h}
+ else if(kind==="web"){const raw=(p.website&&faWebOk(p.website)&&p.website)||(p.website2&&faWebOk(p.website2)&&p.website2)||"";if(raw)url=/^https?:\/\//i.test(raw)?raw:"https://"+raw}
+ if(!url)return;const w=window.open(url,"_blank","noopener");
+ if(!w){const label={wa:"WhatsApp",ig:"Instagram",web:"the website"}[kind]||"the contact button";try{showToast("You're signed in. Tap "+label+" on the profile.")}catch(e){}}}
+function backToPract(pid,pc){show("list");const kind=pc&&String(pc.pid)===String(pid)?(pc.kind||""):"";let n=0;const go=()=>{const p=all().find(x=>String(x.id)===String(pid));n++;
+ if(p&&(p.email||p.phone||!(p.has_email||p.whatsapp)||n>=30)){if(window.faOpenPract)window.faOpenPract(pid);if(kind&&kind!=="contact")setTimeout(()=>faOpenContact(all().find(x=>String(x.id)===String(pid))||p,kind),450);return}
+ if(n>=30)return;setTimeout(go,200)};setTimeout(go,300)}
+async function showGate(kind,id){const g=$("#gate");if(!g)return;const had=!!(me&&me.user_id);if(!had)await memberNow();
+ const p=contactPerson(kind,id);const pc=rememberContact(kind,id,p);
+ if(me&&me.user_id){hideGate(true);if(!had){try{await refresh()}catch(e){}}
+  const person=(p&&p.id&&all().find(x=>String(x.id)===String(p.id)))||p;
+  if(person&&person.id&&window.faOpenPract){show("list");faOpenPract(person.id);setTimeout(()=>faOpenContact(all().find(x=>String(x.id)===String(person.id))||person,kind),400)}
+  else if(kind==="msg"&&id)openChat(id);return}
+ const name=contactName(p);paintGatePerson(p);
+ $("#gateH").textContent="Sign up to see contact details";
+ $("#gateP").textContent=contactSentence(name);
+ g.hidden=false;try{$("#gateUp").focus()}catch(e){}
+ const item={wa:"whatsapp",mail:"email",ig:"instagram",web:"website",phone:"phone",msg:"message",contact:"contact"}[kind]||"contact";
+ try{ev("contact_gate",{props:{item},source:"app"})}catch(e){}}
+function hideGate(clear){const g=$("#gate");if(g)g.hidden=true;if(clear){pendingChat=null;pendingWa=null;pendingContact=null;clearContactReturn()}}
+$("#gateUp").onclick=()=>{saveContactReturn(pendingContact);hideGate();setMode(true);show("auth")};
+$("#gateIn").onclick=()=>{saveContactReturn(pendingContact);hideGate();fillLastEmail();setMode(false);show("auth")};
 $("#gateX").onclick=()=>hideGate(true);$("#gate").addEventListener("click",e=>{if(e.target.id==="gate")hideGate(true)});
 document.addEventListener("click",e=>{const t=e.target.closest("[data-gate]");if(!t)return;e.preventDefault();const r=t.closest("[data-pid]");showGate(t.dataset.gate,r&&r.dataset.pid)},true);
-function backToPract(pid){show("list");let n=0;const go=()=>{const el=document.querySelector(`#items [data-pid="${CSS.escape(String(pid))}"]`);if(el&&el.querySelector("a.cb.wa,a.cb.mail")){el.scrollIntoView({block:"center"});el.classList.add("flash");setTimeout(()=>el.classList.remove("flash"),2200);return}if(++n<30)setTimeout(go,200);else if(el)el.scrollIntoView({block:"center"})};setTimeout(go,150)}
 (function(){const btn=$("#labBtn"),sh=$("#labSheet"),dim=$("#labDim");if(!btn||!sh)return;
  const leaf=$("#leaf");const mount=()=>{if(leaf&&btn.parentNode!==leaf){leaf.appendChild(btn);if(window.L&&L.DomEvent){L.DomEvent.disableClickPropagation(btn);L.DomEvent.disableScrollPropagation(btn)}}};mount();
  const n=window.FASCIAPP_NEWS;if(n&&n.title&&n.url){$("#labNewTxt").textContent=n.title+" "+(n.text||"")}else if(n&&n.text){let t=String(n.text).replace(/^\s*new in the lab\s*[:·-]\s*/i,"");const i=t.indexOf(". ");if(i>0&&i<40)t=t.slice(0,i)+":"+t.slice(i+1);$("#labNewTxt").textContent=t}else{const nw=$("#labNew");if(nw)nw.hidden=true}
@@ -990,7 +1027,8 @@ function faCityKey(name){const n=faCity(name);if(!n)return "";if(window.FA_SHARE
   const t=document.createElement("div");t.innerHTML=card(p);const cbs=t.querySelector(".cbs"),tel=t.querySelector("a.tel");const ig=faIg(p);
   const web=me?((p.website&&faWebOk(p.website)?`<div class="ptWeb">🌐 ${link(p.website)}</div>`:"")+(p.website2&&faWebOk(p.website2)?`<div class="ptWeb">🌐 ${link(p.website2)}</div>`:"")):"";
   if(me)return web+(tel?`<div class="ptWeb">📞 ${tel.outerHTML}</div>`:"")+(ig?`<div class="ptWeb"><a class="igl" href="https://instagram.com/${esc(ig)}" target="_blank" rel="noopener">${IG} @${esc(ig)}</a></div>`:"")+(cbs?cbs.outerHTML:"");
-  return `<div class="ptLock"><p>🔒 <b>Contact details are for members.</b> Log in or create a free account to message, WhatsApp, email, website${ig?" or Instagram":""}.</p>${cbs?cbs.outerHTML:""}<button type="button" class="gold ptLogin">Log in to contact</button></div>`}
+  const hint=cbs?`<button type="button" class="ptContactHint" data-gate="contact">Sign up free to see contact details</button>`:"";
+  return cbs?`<div class="ptLock ptLockQuiet">${cbs.outerHTML}${hint}</div>`:""}
  function paint(){const p=cur.list[cur.i];if(!p)return;const many=cur.list.length>1;
   const backRes=sh.querySelector(".ptBackRes"),backCo=sh.querySelector(".ptBackCo");
   if(backRes)backRes.hidden=cur.kind==="country"||cur.kind==="share";
@@ -1016,6 +1054,7 @@ function faCityKey(name){const n=faCity(name);if(!n)return "";if(window.FA_SHARE
  // v0.23.100: my own listing exactly as a logged-out visitor sees it (no view stat)
  window.faPreviewMe=p=>{const sv=me;me=null;try{sh.classList.add("selfPrev");open([p],0,"My profile","self_preview")}finally{me=sv}};
  window.faOpenPract=id=>{const p=all().find(x=>x.id===id);if(p)open([p],0,"")};
+ window.faSheetPerson=()=>cur.list[cur.i]||null;
  window.faOpenSlug=function(slug){slug=String(slug||"").trim().toLowerCase();const known=all().find(x=>x.slug===slug&&x.consent!==false&&!x.admin_hidden);
   const go=person=>{if(!person||person.consent===false||person.admin_hidden){show("list");showToast("That profile isn't available");return}show("list");open([person],0,"","share_link","share")};
   if(known){go(known);return}if(DB.bySlug){DB.bySlug(slug).then(go).catch(()=>go(null));return}go(null)};
@@ -1027,7 +1066,7 @@ function faCityKey(name){const n=faCity(name);if(!n)return "";if(window.FA_SHARE
   if(t.closest(".ptX")||t.closest(".ptBk")||t.classList.contains("ptDim")){close();return}
   if(t.closest(".ptPrev")){step(-1);return}if(t.closest(".ptNext")){step(1);return}
   if(t.closest(".ptMore")){const b=scr.querySelector(".ptBio");if(b)b.classList.add("open");t.closest(".ptMore").hidden=true;return}
-  if(t.closest(".ptLogin")){const p=cur.list[cur.i];close();pendingWa=p&&p.id||null;fillLastEmail();setMode(false);show("auth");return}
+  if(t.closest(".ptLogin")){const p=cur.list[cur.i];if(p)showGate("contact",p.id);return}
   if(t.closest(".ptMap")){const p=cur.list[cur.i];close();show("map");setTimeout(()=>{if(!map||!p)return;map.invalidateSize();const loc=placeLoc(p)||pins(p)[0];if(loc&&loc.lat!=null)map.setView([loc.lat,loc.lng],14)},120);return}
   if(t.closest("[data-msg]"))setTimeout(close,0)});
  let tx=0,ty=0;const bx=sh.querySelector(".ptBox");
@@ -1061,7 +1100,6 @@ function faCityKey(name){const n=faCity(name);if(!n)return "";if(window.FA_SHARE
    if(![...qp().options].some(x=>x.value===v))return;savedTop=top0;seeAll=true;hpush("seeall");setPlaceV(v);if(m)m.scrollTop=0;return}
   const tt=t.closest(".ptT");if(!tt)return;const g=+tt.dataset.g,i=+tt.dataset.i;
   if(g<0)open(model.grid,i,model.gridLabel,"","results");else{const G=model.groups[g];if(!G)return;const k=sel[G.c];open(inCity(G,k).map(x=>x.p),i,k?chipLabel(G):(G.c===OTHER?"Online & other":G.c),"","country")}});
- backToPract=function(pid){show("list");let n=0;const go=()=>{const p=all().find(x=>x.id===pid);n++;if(p&&(p.email||p.phone||!(p.has_email||p.whatsapp)||n>=30)){window.faOpenPract(pid);return}if(n>=30)return;setTimeout(go,200)};setTimeout(go,300)};
  try{fillPlaces();renderList()}catch(e){}
 })();
 
