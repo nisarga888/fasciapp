@@ -54,6 +54,8 @@ test("a client profile is four tiles, with scans only when the account has some"
   assert.match(plain, />AL</);
   assert.equal(plain.includes("<img"), false);
   assert.equal(SPACE.safePhoto("javascript:alert(1)"), "");
+  assert.equal(SPACE.pickPhoto("", "javascript:alert(1)", "data:image/jpeg;base64,aaaa"), "data:image/jpeg;base64,aaaa");
+  assert.match(fs.readFileSync(path.join(__dirname, "client-space.js"), "utf8"), /bbtrs_trainees/);
 });
 
 test("an empty client calendar says there are no sessions yet", () => {
@@ -130,6 +132,14 @@ test("the admin preview uses the same admin id and the SQL hides the test listin
   assert.match(nextSql, /security definer/);
   assert.match(nextSql, /is distinct from admin_id/);
   assert.equal(/password/i.test(nextSql), false);
+  const photoSql = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261129240000_admin_client_preview_photo.sql"), "utf8");
+  assert.match(photoSql, /function public\.fa_profile_photo\(src text\)/);
+  assert.match(photoSql, /fa_profile_photo\(k\.photo\)/);
+  assert.match(photoSql, /fa_profile_photo\(pr\.photo\)/);
+  assert.match(photoSql, /fa_profile_photo\(t\.photo\)/);
+  assert.match(photoSql, /bbtrs_trainees/);
+  assert.match(photoSql, /revoke all on function public\.fa_profile_photo\(text\) from public, anon, authenticated/);
+  assert.equal(/password/i.test(photoSql), false);
   const sql = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261129210000_client_space.sql"), "utf8");
   assert.match(sql, /create table if not exists public\.account_kinds/);
   assert.match(sql, /kind in \('client', 'practitioner'\)/);
