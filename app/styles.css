@@ -1347,4 +1347,12 @@ body.modInfoOpen>main{overflow:hidden}
 .favPick button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;width:100%;border:1px solid #C99E6744;background:#0a2a30;color:#F3EDE4;border-radius:12px;padding:8px 10px;font:inherit;cursor:pointer}
 .favPick button.on{border-color:#C99E67;background:#C99E6722}
 .favPick small{color:#9fb3b5}
+.favPick button.favCluster{flex-direction:row;align-items:center;gap:10px}
+.favCluster b,.favCluster small{display:block}
+.favGroup{margin:14px 0 0}
+.favGroup summary{cursor:pointer;font-family:Georgia,serif;font-size:17px;font-weight:400;color:#C99E67;padding:4px 0 6px;list-style:none}
+.favGroup summary::-webkit-details-marker{display:none}
+.favGroup summary::before{content:"▾ ";font-size:12px}
+.favGroup:not([open]) summary::before{content:"▸ "}
+.favGroup .favRow{margin-top:8px}
 .myLabActs .lheart{position:static}
