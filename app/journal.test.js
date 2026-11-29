@@ -65,6 +65,29 @@ test("insights wait for enough of the person’s own check-ins", () => {
   assert.equal(JOURNAL.practiceFor("", "windy").id, "box");
 });
 
+test("a day with several notes shows as one card and edits the latest journal row", () => {
+  const notes = [
+    { id: "j2", mood: "journal", body: "Good day 3", day: "2026-11-29", created_at: "2026-11-29T15:00:00Z" },
+    { id: "a1", mood: "anxious", body: "Good day", day: "2026-11-29", created_at: "2026-11-29T09:00:00Z" },
+    { id: "j1", mood: "journal", body: "Good day 1", day: null, created_at: "2026-11-29T08:00:00Z" },
+    { id: "old", mood: "journal", body: "Yesterday", day: "2026-11-28", created_at: "2026-11-28T08:00:00Z" }
+  ];
+  const today = JOURNAL.mergeDay(notes, "2026-11-29");
+  assert.equal(today.text, "Good day 3");
+  assert.deepEqual(today.extras.map(r => r.body), ["Good day 1", "Good day"]);
+  assert.equal(today.merged.length, 3);
+  const yesterday = JOURNAL.mergeDay(notes, "2026-11-28");
+  assert.equal(yesterday.merged.length, 1);
+  const insight = JOURNAL.dayInsight({ w: "sunny", areas: ["neck"], intensity: 0, note: "" });
+  assert.match(insight.line, /Sunny/);
+  assert.match(insight.line, /neck/);
+  assert.equal(insight.practice.id, "coherent");
+  const src = fs.readFileSync(path.join(__dirname, "journal.js"), "utf8");
+  assert.equal(src.includes("faBodyWeather"), false);
+  assert.match(src, /eq\("mood", "journal"\)\.order\("created_at", \{ ascending: false \}\)\.limit\(80\)/);
+  assert.equal(/Kept on this phone/.test(src), false);
+});
+
 test("the weather migration keeps journal notes and the existing owner policy", () => {
   const sql = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261129180000_body_weather.sql"), "utf8");
   assert.match(sql, /'journal'/);
