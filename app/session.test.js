@@ -73,3 +73,22 @@ test("screens use the profile session helper for auth", () => {
   assert.match(app, /DB\.session\(\)/);
   assert.match(read("index.html"), /session\.js\?v=/);
 });
+
+test("a signed-out contact tap explains sign-up and returns to that profile", () => {
+  const app = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const gate = app.slice(app.indexOf("async function showGate"), app.indexOf("function hideGate"));
+  assert.match(gate, /memberNow\(\)/);
+  assert.match(app, /function memberNow\(\)[\s\S]{0,400}faProfileSession\(sb\)/);
+  assert.match(gate, /Sign up to see contact details/);
+  assert.match(app, /It's free and takes under a minute\. This keeps practitioners safe from spam\./);
+  assert.match(app, /Sign up free to see contact details/);
+  assert.match(app, /data-gate="phone"/);
+  assert.match(app, /backToPract\(nw,pc\)/);
+  assert.match(app, /faOpenContact/);
+  assert.match(html, /id="gateH">Sign up to see contact details/);
+  assert.match(html, /Sign up free/);
+  assert.match(html, /I already have an account – Log in/);
+  assert.match(html, />Not now</);
+  assert.equal(app.includes("captchaToken"), false);
+});
