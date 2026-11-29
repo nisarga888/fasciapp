@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { faProfileSession } = require("./session.js");
+const { faProfileSession, saveAccount, readAccounts, dropAccount, applySavedSession } = require("./session.js");
 
 function storage(raw) {
   return { getItem: () => raw };
@@ -25,7 +25,33 @@ test("a live profile session is returned without a refresh", async () => {
   assert.equal(s.email, "a@fasciapp.app");
   assert.equal(s.news_optin, true);
   assert.equal(s.access_token, "tok");
+  assert.equal(s.refresh_token, "");
+  assert.equal(s.name, "");
   assert.equal(refreshed, false);
+});
+
+test("saved sessions keep a refresh token for each account and never a password", async () => {
+  const mem = { data: {}, getItem: k => mem.data[k] || null, setItem: (k, v) => { mem.data[k] = v; } };
+  const admin = "fea03ec6-5408-494d-8848-228c34f357de";
+  const clientId = "dbdb10ef-565e-44da-9e68-f916ca6bdece";
+  saveAccount({ user_id: admin, email: "nisarga8@gmail.com", name: "Nisarga", kind: "practitioner", access_token: "a1", refresh_token: "r1", password: "nope" }, mem);
+  saveAccount({ user_id: clientId, email: "hypero@interia.pl", name: "Eryk Dobosz", account_type: "client", access_token: "a2", refresh_token: "r2" }, mem);
+  const all = readAccounts(mem);
+  assert.equal(all[admin].refresh_token, "r1");
+  assert.equal(all[clientId].kind, "client");
+  assert.equal(all[admin].password, undefined);
+  assert.equal(JSON.stringify(all).includes("nope"), false);
+  dropAccount(admin, mem);
+  assert.equal(readAccounts(mem)[admin], undefined);
+  assert.equal(readAccounts(mem)[clientId].email, "hypero@interia.pl");
+  let sent = null;
+  const ok = await applySavedSession({ auth: { setSession: async (body) => { sent = body; return { data: { session: { user: { id: clientId } } } }; } } }, readAccounts(mem)[clientId]);
+  assert.equal(ok.ok, true);
+  assert.equal(sent.refresh_token, "r2");
+  assert.equal(sent.password, undefined);
+  const expired = await applySavedSession({ auth: { setSession: async () => ({ data: { session: null }, error: { message: "refresh token expired" } }) } }, { refresh_token: "old", access_token: "old" });
+  assert.equal(expired.ok, false);
+  assert.equal(expired.expired, true);
 });
 
 test("a stored refresh token restores the profile session when getSession is empty", async () => {

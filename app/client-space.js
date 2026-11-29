@@ -110,12 +110,15 @@
     const banner = model.preview
       ? (model.live
         ? '<p class="csPrevNote">Previewing: ' + esc(name) + " (" + esc(NAME) + ", read-only)</p>"
-        : '<p class="csPrevNote">Preview · ' + esc(NAME) + ". This does not change your practitioner account.</p>")
+        : '<p class="csPrevNote">Preview · ' + esc(NAME) + ". This account’s details are not loaded yet.</p>")
       : "";
     const extra = model.preview
       ? '<button type="button" class="ghost csLink" data-fap="chome">See the home screen</button><button type="button" class="ghost csLink" data-fap="cend">Back to my profile</button>'
       : '<button type="button" class="ghost csLink" data-fap="clab">Fascia Lab</button><button type="button" class="csLink csPract" data-fap="cpract">I\'m a practitioner – add me to the map</button>';
-    return banner + '<div class="faHead"><span class="faHeadTx"><b>' + esc(name) + "</b><small>" + esc(NAME) + '</small></span></div><div class="faGrid">'
+    const back = !model.preview && model.switchAdmin
+      ? '<button type="button" class="csSwitchLink" data-fap="switchadmin">Switch to practitioner account</button>'
+      : "";
+    return banner + back + '<div class="faHead"><span class="faHeadTx"><b>' + esc(name) + "</b><small>" + esc(NAME) + '</small></span></div><div class="faGrid">'
       + profileTile({ photo: model.photo, name: name, title: "My Profile", sub: "Your name and photo", fap: "cprofile" })
       + iconTile("journal", "#c99e67", "✎", "My Journal", "How your body feels today")
       + iconTile("favs", "#3d2c3a", "♥", "My Favourites", "Links you saved")
@@ -124,9 +127,20 @@
       + '</div><div class="csLinks">' + extra + "</div>"
       + '<button type="button" class="bCard" data-bact="login"><span class="ic">🔐</span><span class="sb"><b>Login &amp; security</b><p>' + esc(model.email || "The email and password you use to sign in.") + "</p></span><span class=\"ed\">Edit</span></button>";
   }
-  function adminLink(userId) {
+  function book() {
+    try { return typeof localStorage === "undefined" ? null : localStorage; } catch (e) { return null; }
+  }
+  function accounts() {
+    return (typeof window !== "undefined" && window.faAccounts) ? window.faAccounts(book()) : {};
+  }
+  function accountBar(userId, saved) {
     if (!isAdmin(userId)) return "";
-    return '<button type="button" class="csAdmin" data-fap="clientpreview">Preview my ' + esc(NAME) + "</button>";
+    const others = Object.keys(saved || {}).filter(id => id && id !== String(userId));
+    const label = others.length ? "Switch account" : "Add account";
+    return '<div class="csAdminRow"><button type="button" class="csAdmin" data-fap="clientpreview">Preview my ' + esc(NAME) + '</button><button type="button" class="csSwitch" data-fap="switchacc">' + esc(label) + "</button></div>";
+  }
+  function adminLink(userId) {
+    return accountBar(userId, accounts());
   }
   function paintHome(doc) {
     const d = doc || (typeof document !== "undefined" ? document : null);
@@ -187,11 +201,11 @@
   function rowsOf(value, max) {
     return Array.isArray(value) ? value.slice(0, max) : [];
   }
-  async function loadPreview(sb) {
-    let r;
-    try { r = await sb.rpc("fa_admin_client_preview"); } catch (e) { return null; }
-    if (!r || r.error || !r.data || typeof r.data !== "object") return null;
-    const data = r.data;
+  function previewFromRpc(data) {
+    if (typeof data === "string") {
+      try { data = JSON.parse(data); } catch (e) { return null; }
+    }
+    if (!data || typeof data !== "object" || Array.isArray(data)) return null;
     return {
       name: String(data.name || "").trim().slice(0, 80),
       photo: safePhoto(data.photo),
@@ -199,6 +213,13 @@
       favourites: rowsOf(data.favourites, 80),
       sessions: rowsOf(data.sessions, 100)
     };
+  }
+  async function loadPreview(client) {
+    if (!client || !client.rpc) return null;
+    let r;
+    try { r = await client.rpc("fa_admin_client_preview"); } catch (e) { return null; }
+    if (!r || r.error || r.data == null) return null;
+    return previewFromRpc(r.data);
   }
   function entryText(row) {
     const body = String((row && row.body) || "");
@@ -227,7 +248,85 @@
     if (!rows.length) return '<p class="csEmpty">No favourites yet.</p>';
     return '<ul class="csCal">' + rows.map(r => "<li><b>" + esc(r.title || "Saved") + "</b><small>" + esc(r.source || "") + "</small></li>").join("") + "</ul>";
   }
+  function hasSavedAdmin(userId) {
+    const all = accounts();
+    return !!all[ADMIN_ID] && all[ADMIN_ID].refresh_token && String(userId || "") !== ADMIN_ID;
+  }
+  async function rememberCurrent() {
+    const client = typeof window !== "undefined" ? window.faSb : null;
+    if (!client || !window.faProfileSession || !window.faSaveAccount) return;
+    const s = await window.faProfileSession(client);
+    if (!s || !s.user_id || !s.refresh_token) return;
+    window.faSaveAccount(Object.assign({}, s, { kind: s.account_type === "client" && !isAdmin(s.user_id) ? "client" : "practitioner" }), book());
+  }
+  async function forgetCurrent() {
+    const client = typeof window !== "undefined" ? window.faSb : null;
+    if (!client || !window.faProfileSession || !window.faDropAccount) return;
+    const s = await window.faProfileSession(client);
+    if (s && s.user_id) window.faDropAccount(s.user_id, book());
+  }
+  function askLogin(email, msg) {
+    if (window.faOpenLogin) window.faOpenLogin(msg || "", email || "");
+  }
+  async function beginAddAccount() {
+    await rememberCurrent();
+    try { sessionStorage.setItem("fa_add_account", "1"); } catch (e) {}
+    askLogin("", "");
+  }
+  async function switchTo(id) {
+    const row = accounts()[id];
+    if (!row || !row.refresh_token) { beginAddAccount(); return; }
+    await rememberCurrent();
+    const client = window.faSb;
+    const res = window.faApplySaved ? await window.faApplySaved(client, row) : { ok: false, expired: true };
+    if (!res || !res.ok) {
+      if (window.faDropAccount) window.faDropAccount(id, book());
+      askLogin(row.email, "That sign-in expired. Please log in again.");
+      return;
+    }
+    await rememberCurrent();
+    try { sessionStorage.setItem("fa_show", "profile"); } catch (e) {}
+    location.reload();
+  }
+  async function switchAccount() {
+    let current = "";
+    try {
+      const s = window.faSb && window.faProfileSession ? await window.faProfileSession(window.faSb) : null;
+      current = s && s.user_id || "";
+    } catch (e) {}
+    const others = Object.keys(accounts()).filter(id => id !== current && accounts()[id] && accounts()[id].refresh_token);
+    if (!others.length) return beginAddAccount();
+    if (others.length === 1) return switchTo(others[0]);
+    const rows = others.map(id => {
+      const row = accounts()[id];
+      const label = row.name || row.email || "Account";
+      return '<button type="button" class="csSwitchRow" data-acc="' + esc(id) + '"><b>' + esc(label) + "</b><small>" + esc(row.email || row.kind || "") + "</small></button>";
+    }).join("");
+    const d = shell('<p class="plusFine">Choose an account saved on this device.</p>' + rows + '<button type="button" class="ghost" id="csAddAcc">Add account</button>', "Switch account");
+    if (!d) return;
+    d.querySelectorAll("[data-acc]").forEach(b => b.onclick = () => switchTo(b.getAttribute("data-acc")));
+    const add = d.querySelector("#csAddAcc");
+    if (add) add.onclick = () => { if (d.remove) d.remove(); beginAddAccount(); };
+  }
   async function prepare() {
+    if (preview) {
+      const got = await loadPreview(typeof window !== "undefined" ? window.faSb : null);
+      const name = (got && got.name) || (got ? PREVIEW_NAME : "");
+      model = {
+        name: name,
+        photo: got ? got.photo : "",
+        email: "",
+        scans: 0,
+        preview: true,
+        home: false,
+        live: !!got,
+        switchAdmin: false,
+        journal: got ? got.journal : [],
+        favourites: got ? got.favourites : [],
+        sessions: got ? got.sessions : []
+      };
+      return;
+    }
     const pack = await readRow();
     const session = pack.session || {};
     const local = session.user_id ? readLocal(session.user_id) : {};
@@ -244,27 +343,14 @@
     }
     if (!name && session.email) name = String(session.email).split("@")[0];
     let scans = 0;
-    if (pack.sb && !preview) {
+    const client = typeof window !== "undefined" ? window.faSb : null;
+    if (client && session.user_id) {
       try {
-        const r = await pack.sb.from("assessments").select("id", { count: "exact", head: true });
+        const r = await client.from("assessments").select("id", { count: "exact", head: true });
         if (r && !r.error) scans = r.count || 0;
       } catch (e) {}
     }
-    let journal = [], favourites = [], sessions = [], live = false, email = session.email || "";
-    if (preview && pack.sb) {
-      const got = await loadPreview(pack.sb);
-      if (got) {
-        name = got.name || PREVIEW_NAME;
-        photo = got.photo;
-        email = "";
-        scans = 0;
-        journal = got.journal;
-        favourites = got.favourites;
-        sessions = got.sessions;
-        live = true;
-      }
-    }
-    model = { name: name, photo: photo, email: email, scans: scans, preview: preview, home: false, live: live, journal: journal, favourites: favourites, sessions: sessions };
+    model = { name: name, photo: photo, email: session.email || "", scans: scans, preview: false, home: false, live: false, switchAdmin: hasSavedAdmin(session.user_id), journal: [], favourites: [], sessions: [] };
   }
   function toast(msg) { try { if (window.showToast) window.showToast(msg); } catch (e) {} }
   function shell(html, label) {
@@ -410,6 +496,7 @@
       if (window.faOpenAccount) window.faOpenAccount({ news_optin: !!who.news_optin, consent: false, name: model.name || "" });
     };
     if (window.faPanels) await window.faPanels();
+    rememberCurrent();
   }
   function startPreview() {
     preview = true;
@@ -436,6 +523,8 @@
     if (f === "cback") { model.home = false; if (window.faPanels) window.faPanels(); return; }
     if (f === "cend") return stopPreview();
     if (f === "clientpreview") return startPreview();
+    if (f === "switchacc") return switchAccount();
+    if (f === "switchadmin") return switchTo(ADMIN_ID);
   }
   if (typeof document !== "undefined") {
     const go = () => paintHome(document);
@@ -445,7 +534,7 @@
   return {
     NAME, HOME_SUB, KIND, PRACT_NAME, PRACT_SUB, EMPTY, ADMIN_ID,
     esc, initials, safePhoto, isMissing, isAdmin, authTitle, practTitle, decideKind,
-    profileTile, clientGrid, adminLink, calendarHtml, journalHtml, favHtml, paintHome, previewing, act,
-    kind, ensureClient, mount, startPreview, stopPreview, openCalendar, openProfile
+    profileTile, clientGrid, adminLink, accountBar, previewFromRpc, calendarHtml, journalHtml, favHtml, paintHome, previewing, act,
+    kind, ensureClient, mount, startPreview, stopPreview, openCalendar, openProfile, rememberCurrent, forgetCurrent
   };
 });
