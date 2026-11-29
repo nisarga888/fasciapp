@@ -112,15 +112,53 @@ async function mountListing(slot, person){
 function groupRows(rows){
   return GROUPS.map(g => ({ ...g, rows: (rows || []).filter(r => r.kind === g.id) }));
 }
+const ICON_RULES = [
+  ["calendar", /\b(?:calendars?|trainings?|courses?|workshops?)\b/],
+  ["call", /\b(?:video[-\s]?calls?|sessions?|online|zoom|private|1\s*[:\-]\s*1|1\s+on\s+1|one[-\s](?:to|on)[-\s]one)\b/],
+  ["play", /\b(?:youtube|videos?)\b|\byoutu\.be\b/],
+  ["book", /\b(?:e[-\s]?books?|audio[-\s]?books?|pdfs?|books?)\b/],
+  ["breath", /\b(?:breathwork|breathing|breathe|breaths?)\b/],
+  ["lotus", /\b(?:meditations?|meditating|meditate)\b/],
+  ["audio", /\b(?:podcasts?|audio)\b/],
+  ["globe", /\b(?:websites?|web\s*sites?)\b/],
+  ["link", /\blinks?\b/]
+];
+const ICON_PATHS = {
+  calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3.5v3.5M16 3.5v3.5"/><g fill="#5FC9C3" stroke="none"><circle cx="8" cy="13.2" r=".85"/><circle cx="12" cy="13.2" r=".85"/><circle cx="16" cy="13.2" r=".85"/><circle cx="8" cy="16.6" r=".85"/><circle cx="12" cy="16.6" r=".85"/></g>',
+  call: '<rect x="2.5" y="7" width="12" height="10" rx="2"/><path class="t" d="m14.5 10.3 6-3v9.4l-6-3z"/>',
+  play: '<circle cx="12" cy="12" r="8"/><path class="t" d="M10.2 8.8v6.4l5.5-3.2z"/>',
+  book: '<path d="M12 7c-2.2-1.3-4.4-1.7-7.5-1.2v12.2c3.1-.5 5.3-.1 7.5 1.2 2.2-1.3 4.4-1.7 7.5-1.2V5.8c-3.1-.5-5.3-.1-7.5 1.2z"/><path class="t" d="M12 7v12.2"/>',
+  breath: '<path d="M3 8.2c2.2-1.5 3.5 1.1 5.8-.2 2-1.1 3.4.9 5.6-.2 1.6-.8 3 .5 4.6-.3"/><path d="M3 12.6c2.2-1.5 3.5 1.1 5.8-.2 2-1.1 3.4.9 5.6-.2 1.6-.8 3 .5 4.6-.3"/><path class="t" d="M5.5 17c1.7-1.1 2.7.8 4.4-.2 1.5-.8 2.5.6 4.2-.2"/>',
+  lotus: '<path d="M12 19c0-3.2 1.5-5.6 1.5-5.6S12 10 12 5c0 5-1.5 8.4-1.5 8.4S12 15.8 12 19z"/><path d="M10.6 14.6C8.2 13.6 5.8 11.4 5.6 8.8c2.2 1 4 2.8 5.2 5.6"/><path d="M13.4 14.6c2.4-1 4.8-3.2 5-5.8-2.2 1-4 2.8-5.2 5.6"/><path class="t" d="M8.8 12.4C6.8 10.6 6.2 8 7.2 6.2c1.4 1.6 2.2 3.6 1.8 6"/><path d="M15.2 12.4c2-1.8 2.6-4.4 1.6-6.2-1.4 1.6-2.2 3.6-1.8 6"/>',
+  audio: '<path d="M4.8 13V12a7.2 7.2 0 0 1 14.4 0v1"/><rect x="3.2" y="13" width="3.8" height="6.2" rx="1.3"/><rect class="t" x="17" y="13" width="3.8" height="6.2" rx="1.3"/>',
+  globe: '<circle cx="12" cy="12" r="8"/><path d="M4 12h16"/><path class="t" d="M12 4c2.3 2.2 3.5 5 3.5 8s-1.2 5.8-3.5 8c-2.3-2.2-3.5-5-3.5-8s1.2-5.8 3.5-8z"/>',
+  link: '<path d="M9.6 14.4a3.2 3.2 0 0 0 4.5.4l2-2a3.2 3.2 0 0 0-4.5-4.5l-1.2 1.1"/><path class="t" d="M14.4 9.6a3.2 3.2 0 0 0-4.5-.4l-2 2a3.2 3.2 0 0 0 4.5 4.5l1.2-1.1"/>',
+  grad: '<path d="m2.8 10 9.2-5 9.2 5-9.2 5z"/><path d="M7 12.2v3.6c1.5 1.3 3.1 2 5 2s3.5-.7 5-2v-3.6"/><path class="t" d="M20.5 10.4V16"/>'
+};
+function iconKind(row){
+  row = row || {};
+  const text = (String(row.title || "") + " " + String(row.description || "")).toLowerCase();
+  for (let i = 0; i < ICON_RULES.length; i++) if (ICON_RULES[i][1].test(text)) return ICON_RULES[i][0];
+  if (row.kind === "youtube") return "play";
+  if (row.kind === "course") return "grad";
+  return "link";
+}
+function iconSvg(kind){
+  return '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON_PATHS[kind] || ICON_PATHS.link) + "</svg>";
+}
+function thumbHtml(r){
+  const thumb = httpUrl(r && r.thumb || "");
+  if (thumb) return '<img class="myLabThumb" src="' + esc(thumb) + '" alt="">';
+  return '<span class="myLabThumb ph" aria-hidden="true">' + iconSvg(iconKind(r)) + "</span>";
+}
 function rowCard(r, editor){
-  const thumb = httpUrl(r.thumb || "");
-  const art = thumb ? '<img class="myLabThumb" src="' + esc(thumb) + '" alt="">' : '<span class="myLabThumb ph" aria-hidden="true"></span>';
+  const art = thumbHtml(r);
   const link = httpUrl(r.url);
   if (editor) {
     return '<article class="myLabRow" data-id="' + esc(r.id) + '">' + art
       + '<div class="myLabTx"><b>' + esc(r.title) + "</b><small>" + esc(r.description || link) + "</small></div>"
       + '<label class="myLabVis"><input type="checkbox" data-vis="' + esc(r.id) + '"' + (r.visible_to_clients ? " checked" : "") + "> Visible to clients</label>"
-      + '<div class="myLabActs"><button type="button" class="toolkitShare sm" data-share-edit="' + esc(r.id) + '" aria-label="Share ' + esc(r.title) + '">' + SHARE_ICON + '</button><button type="button" data-up="' + esc(r.id) + '">Up</button><button type="button" data-down="' + esc(r.id) + '">Down</button><button type="button" data-edit="' + esc(r.id) + '">Edit</button><button type="button" data-del="' + esc(r.id) + '">Delete</button></div></article>';
+      + '<div class="myLabActs"><button type="button" class="toolkitShare sm" data-share-edit="' + esc(r.id) + '" aria-label="Share ' + esc(r.title) + '">' + SHARE_ICON + '</button><button type="button" data-edit="' + esc(r.id) + '">Edit</button><button type="button" data-del="' + esc(r.id) + '">Delete</button></div></article>';
   }
   return '<article class="myLabRow" id="labres-' + esc(r.id) + '">' + art
     + '<div class="myLabTx"><b>' + esc(r.title) + "</b>" + (r.description ? "<small>" + esc(r.description) + "</small>" : "") + "</div>"
@@ -231,8 +269,6 @@ function paintEditor(rows){
   root.querySelectorAll("[data-del]").forEach(b => b.onclick = () => removeRow(b.getAttribute("data-del")));
   root.querySelectorAll("[data-vis]").forEach(b => b.onchange = () => setVisible(b.getAttribute("data-vis"), b.checked));
   root.querySelectorAll("[data-share-edit]").forEach(b => b.onclick = () => shareResource(rows.find(r => r.id === b.getAttribute("data-share-edit"))));
-  root.querySelectorAll("[data-up]").forEach(b => b.onclick = () => move(rows, b.getAttribute("data-up"), -1));
-  root.querySelectorAll("[data-down]").forEach(b => b.onclick = () => move(rows, b.getAttribute("data-down"), 1));
 }
 function formHtml(row){
   const kind = row && row.kind || "youtube";
@@ -311,27 +347,6 @@ async function removeRow(id){
   if (r.error) { toast("Could not delete that"); return; }
   openEditor();
 }
-async function move(rows, id, dir){
-  const row = rows.find(r => r.id === id);
-  if (!row) return;
-  const mates = rows.filter(r => r.kind === row.kind);
-  const i = mates.findIndex(r => r.id === id);
-  const j = i + dir;
-  if (j < 0 || j >= mates.length) return;
-  const other = mates[j];
-  const act = await actor();
-  if (!act.client || !act.id) return;
-  const a = Number(row.sort_order) || 0;
-  const b = Number(other.sort_order) || 0;
-  const now = new Date().toISOString();
-  const nextA = a === b ? a + dir : b;
-  const nextB = a === b ? a : a;
-  const r1 = await act.client.from("practitioner_lab_resources").update({ sort_order: nextA, updated_at: now }).eq("id", row.id).eq("user_id", act.id);
-  const r2 = await act.client.from("practitioner_lab_resources").update({ sort_order: nextB, updated_at: now }).eq("id", other.id).eq("user_id", act.id);
-  if (r1.error || r2.error) { toast("Could not reorder"); return; }
-  openEditor();
-}
-
 async function loadPerson(key){
   const id = String(key || "").trim();
   const asUuid = UUID_RE.test(id);
@@ -388,5 +403,5 @@ async function openPublic(key, focusId){
   }
 }
 
-return { GROUPS, HINT, httpUrl, kindOf, toolkitPath, toolkitUrl, labPath: toolkitPath, labUrl: toolkitUrl, resourceUrl, whatsappLink, mailLink, listingTile, youtubeMeta, openEditor, openPublic, mountListing, visibleCount, shareToolkit };
+return { GROUPS, HINT, httpUrl, kindOf, iconKind, thumbHtml, toolkitPath, toolkitUrl, labPath: toolkitPath, labUrl: toolkitUrl, resourceUrl, whatsappLink, mailLink, listingTile, youtubeMeta, openEditor, openPublic, mountListing, visibleCount, shareToolkit };
 });
