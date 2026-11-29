@@ -1303,3 +1303,8 @@ body.modInfoOpen>main{overflow:hidden}
 .wxRecall p{margin:4px 0 0}
 .wxQuote{color:#d9d3ca;font-size:14px}
 .wxFeel:focus-visible,.wxSpot:focus-visible,.wxDay:focus-visible,.wxChip:focus-visible{outline:2px solid #C99E67;outline-offset:2px}
+.wxOne p{margin:0 0 8px;line-height:1.4}
+.wxOne small{display:block;color:#C99E67;font-size:11px;letter-spacing:.4px;text-transform:uppercase}
+.wxKept{color:#d9d3ca}
+.wxDayIn{margin:8px 0 0;color:#9fb3b5;font-size:13px;line-height:1.4}
+.wx .wxInLink{display:inline;width:auto;margin:0;padding:0 0 0 4px;border:0;background:none;color:#C99E67;font-size:13px;font-weight:650;text-decoration:underline;text-underline-offset:2px;box-shadow:none}

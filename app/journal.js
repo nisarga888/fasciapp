@@ -1,6 +1,6 @@
-/* Daily Journal. Plain notes stay in mood_notes as mood "journal".
-   Body weather is a separate mood "weather" row (JSON in body), one per day.
-   Until that mood is allowed, check-ins stay in localStorage on this phone. */
+/* Daily Journal. One plain note per day (mood "journal"), edited in place.
+   Older notes for that day stay stored and show inside the same card.
+   Body weather is a separate mood "weather" row, one per day. */
 (function(root, factory){
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -53,7 +53,6 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const INTENSITY = ["gentle", "noticeable", "strong"];
 const DISCLAIMER = "A gentle pattern from your check-ins — not a diagnosis or medical advice.";
-const LOCAL_KEY = "faBodyWeather";
 
 function localDay(date){
   const d = date || new Date();
@@ -83,23 +82,8 @@ function pretty(day){
 }
 function esc(s){ return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 function tagOf(mood){ return TAGS[mood] || "Note"; }
-function storage(){
-  try { return typeof localStorage !== "undefined" ? localStorage : null; } catch (e) { return null; }
-}
-function readLocal(){
-  const box = storage();
-  if (!box) return {};
-  try {
-    const o = JSON.parse(box.getItem(LOCAL_KEY) || "{}");
-    return o && typeof o === "object" ? o : {};
-  } catch (e) { return {}; }
-}
-function writeLocalDay(day, entry){
-  const box = storage();
-  if (!box) return;
-  const all = readLocal();
-  all[day] = { w: entry.w, areas: entry.areas.slice(), intensity: entry.intensity, note: entry.note };
-  try { box.setItem(LOCAL_KEY, JSON.stringify(all)); } catch (e) {}
+function noteDay(row){
+  return (row && (row.day || String(row.created_at || "").slice(0, 10))) || "";
 }
 function normalize(entry){
   if (!entry || !WEATHER_BY[entry.w]) return null;
@@ -257,6 +241,22 @@ function recallLine(entry){
   const feel = WEATHER_BY[n.w].label + (place ? " · " + place : "") + ", " + INTENSITY[n.intensity] + ".";
   return feel;
 }
+function mergeDay(notes, day){
+  const rows = (notes || []).filter(r => r && noteDay(r) === day && r.mood !== "weather" && String(r.body || "").trim());
+  rows.sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+  const latest = rows.find(r => r.mood === "journal") || null;
+  const extras = rows.filter(r => r !== latest).slice().reverse();
+  const merged = rows.slice().reverse();
+  const line = r => ({ mood: r.mood, body: String(r.body).trim() });
+  return { text: latest ? String(latest.body).trim() : "", extras: extras.map(line), merged: merged.map(line) };
+}
+function dayInsight(entry){
+  const n = entry && entry.w ? normalize(entry) : null;
+  if (!n) return null;
+  const area = n.areas.indexOf("belly") >= 0 ? "belly" : ((n.areas && n.areas[0]) || "");
+  const practice = practiceFor(area, n.w);
+  return { line: recallLine(n) + (n.note ? " " + n.note : ""), practice };
+}
 function icon(id){
   const s = 'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"';
   if (id === "sunny") return '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="5" ' + s + '/><path d="M16 5v3M16 24v3M5 16h3M24 16h3M8 8l2 2M22 22l2 2M24 8l-2 2M10 22l-2 2" ' + s + "/></svg>";
@@ -289,10 +289,6 @@ async function actor(){
 
 async function loadAll(){
   const byDay = {};
-  Object.keys(readLocal()).forEach(day => {
-    const parsed = normalize(readLocal()[day]);
-    if (parsed) byDay[day] = parsed;
-  });
   const act = await actor();
   const notes = [];
   if (act.client && act.id) {
@@ -300,12 +296,12 @@ async function loadAll(){
       const rows = await act.client.from("mood_notes").select("id,body,day,mood,created_at").eq("user_id", act.id).order("created_at", { ascending: false }).limit(200);
       if (!rows.error) {
         (rows.data || []).forEach(r => {
-          const d = r.day || String(r.created_at || "").slice(0, 10);
+          const d = noteDay(r);
           if (!d || !r.body) return;
           if (r.mood === "weather") {
             const parsed = parseWeather(r.body);
             if (parsed) byDay[d] = parsed;
-          } else notes.push({ mood: r.mood, body: r.body, day: d });
+          } else notes.push({ id: r.id, mood: r.mood, body: r.body, day: d, created_at: r.created_at || "" });
         });
       }
     } catch (e) {}
@@ -317,44 +313,49 @@ async function save(day, body){
   if (!body) return { ok: false, error: "Write a note first." };
   const act = await actor();
   if (!act.client || !act.id) return { ok: false, error: "Still connecting your account. Please try once more." };
-  const existing = await act.client.from("mood_notes").select("id").eq("user_id", act.id).eq("mood", "journal").eq("day", day).maybeSingle();
-  if (existing.error) return { ok: false, error: existing.error.message };
-  if (existing.data) {
-    const r = await act.client.from("mood_notes").update({ body }).eq("id", existing.data.id).eq("user_id", act.id);
-    return r.error ? { ok: false, error: r.error.message } : { ok: true };
+  const found = await act.client.from("mood_notes").select("id,day,created_at").eq("user_id", act.id).eq("mood", "journal").order("created_at", { ascending: false }).limit(80);
+  if (found.error) return { ok: false, error: found.error.message };
+  const row = (found.data || []).find(r => noteDay(r) === day);
+  if (row) {
+    let r = await act.client.from("mood_notes").update({ body, day }).eq("id", row.id).eq("user_id", act.id);
+    if (r.error && /duplicate|unique/i.test(r.error.message || "")) r = await act.client.from("mood_notes").update({ body }).eq("id", row.id).eq("user_id", act.id);
+    return r.error ? { ok: false, error: r.error.message } : { ok: true, id: row.id };
   }
-  const r = await act.client.from("mood_notes").insert({ user_id: act.id, mood: "journal", body, day });
+  let r = await act.client.from("mood_notes").insert({ user_id: act.id, mood: "journal", body, day }).select("id");
   if (r.error && /duplicate|unique/i.test(r.error.message || "")) {
-    const again = await act.client.from("mood_notes").select("id").eq("user_id", act.id).eq("mood", "journal").eq("day", day).maybeSingle();
-    if (again.data) {
-      const u = await act.client.from("mood_notes").update({ body }).eq("id", again.data.id).eq("user_id", act.id);
-      return u.error ? { ok: false, error: u.error.message } : { ok: true };
+    const again = await act.client.from("mood_notes").select("id").eq("user_id", act.id).eq("mood", "journal").eq("day", day).order("created_at", { ascending: false }).limit(1);
+    const id = again.data && again.data[0] && again.data[0].id;
+    if (id) {
+      const u = await act.client.from("mood_notes").update({ body }).eq("id", id).eq("user_id", act.id);
+      return u.error ? { ok: false, error: u.error.message } : { ok: true, id };
     }
   }
-  return r.error ? { ok: false, error: r.error.message } : { ok: true };
+  const id = r.data && r.data[0] && r.data[0].id;
+  return r.error ? { ok: false, error: r.error.message } : { ok: true, id: id || "" };
 }
 async function saveWeather(day, entry){
   const clean = normalize(entry);
-  if (!clean) return { ok: false, where: "none" };
-  writeLocalDay(day, clean);
+  if (!clean) return { ok: false, error: "Choose the feeling that fits today." };
   const act = await actor();
-  if (!act.client || !act.id) return { ok: true, where: "phone" };
+  if (!act.client || !act.id) return { ok: false, error: "Still connecting your account. Please try once more." };
   const body = encodeWeather(clean);
   try {
-    const existing = await act.client.from("mood_notes").select("id").eq("user_id", act.id).eq("mood", "weather").eq("day", day).maybeSingle();
-    if (existing.error) return { ok: true, where: "phone" };
-    if (existing.data) {
-      const r = await act.client.from("mood_notes").update({ body }).eq("id", existing.data.id).eq("user_id", act.id);
-      return r.error ? { ok: true, where: "phone" } : { ok: true, where: "account" };
+    const existing = await act.client.from("mood_notes").select("id").eq("user_id", act.id).eq("mood", "weather").eq("day", day).order("created_at", { ascending: false }).limit(1);
+    if (existing.error) return { ok: false, error: existing.error.message };
+    const row = existing.data && existing.data[0];
+    if (row) {
+      const r = await act.client.from("mood_notes").update({ body }).eq("id", row.id).eq("user_id", act.id);
+      return r.error ? { ok: false, error: r.error.message } : { ok: true };
     }
     let r = await act.client.from("mood_notes").insert({ user_id: act.id, mood: "weather", body, day });
     if (r.error && /duplicate|unique/i.test(r.error.message || "")) {
-      const again = await act.client.from("mood_notes").select("id").eq("user_id", act.id).eq("mood", "weather").eq("day", day).maybeSingle();
-      if (again.data) r = await act.client.from("mood_notes").update({ body }).eq("id", again.data.id).eq("user_id", act.id);
+      const again = await act.client.from("mood_notes").select("id").eq("user_id", act.id).eq("mood", "weather").eq("day", day).order("created_at", { ascending: false }).limit(1);
+      const id = again.data && again.data[0] && again.data[0].id;
+      if (id) r = await act.client.from("mood_notes").update({ body }).eq("id", id).eq("user_id", act.id);
     }
-    return r.error ? { ok: true, where: "phone" } : { ok: true, where: "account" };
+    return r.error ? { ok: false, error: r.error.message } : { ok: true };
   } catch (e) {
-    return { ok: true, where: "phone" };
+    return { ok: false, error: "Try again." };
   }
 }
 
@@ -364,8 +365,10 @@ function entriesOf(byDay){
 function capture(root, state){
   const note = root.querySelector("#wxNote");
   const range = root.querySelector("#wxIntensity");
+  const dayNote = root.querySelector("#dayNote");
   if (note) state.draft.note = note.value;
   if (range) state.draft.intensity = Number(range.value);
+  if (dayNote) state.dayNote = dayNote.value;
 }
 function setMsg(root, text){
   const el = root.querySelector("#wxMsg");
@@ -402,21 +405,41 @@ function figureHtml(side, selected){
   const label = side === "front" ? "Front" : "Back";
   return '<div class="wxFig"><div class="wxStage">' + silhouette(side) + spots(side, selected) + '</div><span class="wxFigLbl">' + label.toUpperCase() + "</span></div>";
 }
-function pastHtml(day, notes){
-  if (!notes || !notes.length) return "";
+function insightBit(entry){
+  const info = dayInsight(entry);
+  if (!info) return "";
+  return '<p class="wxDayIn">' + esc(info.line) + ' <button type="button" class="wxInLink" data-wx-practice="' + esc(info.practice.id) + '">Open ' + esc(info.practice.title) + "</button></p>";
+}
+function todayNoteHtml(state){
+  const pack = mergeDay(state.notes, state.day);
+  const extras = pack.extras.map(r => '<p class="wxKept"><small>' + esc(tagOf(r.mood)) + "</small>" + esc(r.body) + "</p>").join("");
+  const action = state.on ? "data-day-save" : "data-wx-auth";
+  const label = state.on ? "Save today’s note" : "Create a free account to save";
+  return '<h3 class="lsec">Today</h3><article class="card wxOne">'
+    + '<label class="plusNote">A note for this day<textarea id="dayNote" maxlength="500" rows="3" placeholder="Leave a line about this day…">' + esc(state.dayNote || "") + "</textarea></label>"
+    + '<button type="button" class="gold" ' + action + ">" + label + "</button>"
+    + '<p class="ptPopErr" id="dayMsg"></p>'
+    + extras
+    + insightBit(state.byDay[state.day])
+    + "</article>";
+}
+function pastHtml(state){
   const days = [];
-  notes.forEach(r => { if (r.mood !== "weather" && days.indexOf(r.day) < 0) days.push(r.day); });
+  (state.notes || []).forEach(r => {
+    const d = noteDay(r);
+    if (d && d !== state.day && days.indexOf(d) < 0) days.push(d);
+  });
   if (!days.length) return "";
   const blocks = days.map(d => {
-    const items = notes.filter(r => r.day === d && r.mood !== "weather").map(r => '<article class="card"><small>' + esc(tagOf(r.mood)) + "</small><p>" + esc(r.body) + "</p></article>").join("");
-    const label = d === day ? "Today" : pretty(d);
-    return '<h3 class="lsec">' + esc(label) + "</h3>" + items;
+    const pack = mergeDay(state.notes, d);
+    const body = pack.merged.map(r => "<p><small>" + esc(tagOf(r.mood)) + "</small>" + esc(r.body) + "</p>").join("");
+    return '<h3 class="lsec">' + esc(pretty(d)) + '</h3><article class="card wxOne">' + body + insightBit(state.byDay[d]) + "</article>";
   }).join("");
   return '<div id="journalPast" class="journalPast"><h3 class="lsec">Earlier notes</h3>' + blocks + "</div>";
 }
 function authLine(on){
   if (on) return "";
-  return '<p class="plusFine">Kept on this phone until you create a free account.</p><button type="button" class="ghost" data-wx-auth>Create a free account</button>';
+  return '<p class="plusFine">A free account keeps this check-in with you.</p><button type="button" class="ghost" data-wx-auth>Create a free account</button>';
 }
 function markup(state){
   const n = streakCount(Object.keys(state.byDay), state.day);
@@ -450,7 +473,8 @@ function todayHtml(state){
     + '<button type="button" class="wxWeekHead" data-wx-week><span>This week</span><span>' + esc(rangeLabel(days)) + "</span></button>"
     + stripHtml(days, state.byDay, state.day, state.draft)
     + authLine(state.on)
-    + pastHtml(state.day, state.notes);
+    + todayNoteHtml(state)
+    + pastHtml(state);
 }
 function mapHtml(state){
   const weather = WEATHER_BY[state.draft.w];
@@ -513,26 +537,59 @@ function paint(root, state){
 }
 function onInput(e, state){
   if (e.target.id === "wxNote") state.draft.note = String(e.target.value || "").slice(0, 140);
+  if (e.target.id === "dayNote") state.dayNote = String(e.target.value || "").slice(0, 500);
   if (e.target.id === "wxIntensity") {
     state.draft.intensity = Number(e.target.value);
     paintScale(e.currentTarget, state.draft.intensity);
     e.target.setAttribute("aria-valuenow", String(state.draft.intensity));
   }
 }
+function stashDrafts(state){
+  try {
+    if (state.draft && state.draft.w) sessionStorage.setItem("faWeatherDraft", JSON.stringify({ day: state.day, entry: state.draft }));
+  } catch (e) {}
+  try {
+    if (String(state.dayNote || "").trim()) sessionStorage.setItem("faJournalDraft", JSON.stringify({ day: state.day, body: state.dayNote }));
+  } catch (e) {}
+}
+async function onSaveDay(state, root){
+  capture(root, state);
+  const body = String(state.dayNote || "").trim();
+  const msg = root.querySelector("#dayMsg");
+  const say = text => { if (msg) msg.textContent = text || ""; };
+  if (!body) { say("Write a note first."); return; }
+  if (!state.on) { stashDrafts(state); root.remove(); if (window.faAuthFor) window.faAuthFor(true, "lab"); return; }
+  const btn = root.querySelector("[data-day-save]");
+  if (btn) btn.disabled = true;
+  say("Saving…");
+  const res = await save(state.day, body);
+  if (btn) btn.disabled = false;
+  if (!res.ok) { say("Could not save. " + (res.error || "Try again.")); if (window.showToast) showToast("Could not save that note"); return; }
+  state.dayNote = body;
+  let touched = false;
+  state.notes = state.notes.map(r => {
+    if (res.id && r.id === res.id) { touched = true; return Object.assign({}, r, { body, day: state.day, mood: "journal" }); }
+    return r;
+  });
+  if (!touched) state.notes.unshift({ id: res.id || "", mood: "journal", body, day: state.day, created_at: new Date().toISOString() });
+  say("Saved");
+  if (window.showToast) showToast("Saved");
+}
 async function onSave(state, root){
   capture(root, state);
   const clean = normalize(state.draft);
   if (!clean) { setMsg(root, "Choose the feeling that fits today."); return; }
   state.draft = { w: clean.w, areas: clean.areas.slice(), intensity: clean.intensity, note: clean.note };
+  if (!state.on) { stashDrafts(state); root.remove(); if (window.faAuthFor) window.faAuthFor(true, "lab"); return; }
   const btn = root.querySelector("[data-wx-save]");
   if (btn) btn.disabled = true;
   setMsg(root, "Saving…");
   const res = await saveWeather(state.day, state.draft);
-  state.byDay[state.day] = normalize(state.draft);
   if (btn) btn.disabled = false;
-  const text = res.where === "account" ? "Saved" : (state.on ? "Kept on this phone for now." : "Kept on this phone.");
-  setMsg(root, text);
-  if (window.showToast) showToast(res.where === "account" ? "Saved" : "Kept on this phone");
+  if (!res.ok) { setMsg(root, "Could not save. " + (res.error || "Try again.")); if (window.showToast) showToast("Could not save that check-in"); return; }
+  state.byDay[state.day] = normalize(state.draft);
+  setMsg(root, "Saved");
+  if (window.showToast) showToast("Saved");
   const pill = root.querySelector(".wxStreak");
   const n = streakCount(Object.keys(state.byDay), state.day);
   if (n > 0 && !pill) {
@@ -603,6 +660,7 @@ function onClick(e, state){
     return;
   }
   if (e.target.closest("[data-wx-save]")) { onSave(state, root); return; }
+  if (e.target.closest("[data-day-save]")) { onSaveDay(state, root); return; }
   const practice = e.target.closest("[data-wx-practice]");
   if (practice && window.FasciBreath && FasciBreath.openIntro) {
     const id = practice.getAttribute("data-wx-practice");
@@ -611,7 +669,7 @@ function onClick(e, state){
     return;
   }
   if (e.target.closest("[data-wx-auth]")) {
-    try { sessionStorage.setItem("faWeatherDraft", JSON.stringify({ day: state.day, entry: state.draft })); } catch (err) {}
+    stashDrafts(state);
     root.remove();
     if (window.faAuthFor) window.faAuthFor(true, "lab");
   }
@@ -630,6 +688,7 @@ async function open(){
     draft: todayEntry ? { w: todayEntry.w, areas: todayEntry.areas.slice(), intensity: todayEntry.intensity, note: todayEntry.note } : { w: "", areas: [], intensity: 1, note: "" },
     byDay: data.byDay,
     notes: data.notes,
+    dayNote: mergeDay(data.notes, day).text,
     on: data.on,
     y: opened.getFullYear(),
     m: opened.getMonth()
@@ -663,12 +722,12 @@ async function afterAuth(){
   try { w = JSON.parse(weatherRaw); } catch (e) {}
   if (!w || !w.day || !w.entry) return;
   const res = await saveWeather(w.day, w.entry);
-  if (!res.ok) return;
-  if (window.showToast) showToast(res.where === "account" ? "Saved" : "Kept on this phone");
+  if (window.showToast) showToast(res.ok ? "Saved" : "Could not save");
 }
 return {
   PROMPTS, TAGS, WEATHERS, AREAS, DISCLAIMER,
   localDay, promptFor, tagOf, open, afterAuth,
-  encodeWeather, parseWeather, streakCount, insightFor, practiceFor, weekDays, monthGrid, recallLine
+  encodeWeather, parseWeather, streakCount, insightFor, practiceFor, weekDays, monthGrid, recallLine,
+  mergeDay, dayInsight
 };
 });
