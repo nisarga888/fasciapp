@@ -38,6 +38,7 @@
       id: user.id,
       email: user.email || "",
       news_optin: !!(user.user_metadata && user.user_metadata.news_optin),
+      account_type: user.user_metadata && user.user_metadata.account_type === "client" ? "client" : "",
       access_token: (session && session.access_token) || ""
     };
   }

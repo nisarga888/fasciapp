@@ -155,7 +155,7 @@ test("the app opens a public slug, keeps share and reviews off the main list, an
   const build = cal.match(/const BUILD="([^"]+)"/);
   const ver = sw.match(/const VERSION="fasciapp-v([^"]+)"/);
   assert.equal(build[1], ver[1]);
-  assert.equal(ver[1], "0.23.308");
+  assert.equal(ver[1], "0.23.309");
   assert.match(app, /faOpenScanPlans/);
   assert.match(app, /get\("forms"\)==="1"/);
   assert.match(index, /The reminder email goes to the address you use to log in/);
@@ -246,8 +246,10 @@ test("the site root opens the app and the marketing page stays archived", () => 
   assert.match(archived, /location\.replace\("\/app\/"\)/);
   assert.match(app, /Find your practitioner/);
   assert.match(app, />Just looking</);
-  assert.match(app, /<b>Practitioner</);
-  assert.match(app, /<b>Fascia Lab</);
+  assert.match(app, /data-space="pract-name">Practitioner Space</);
+  assert.match(app, /data-space="name">Client Space</);
+  assert.match(app, /id="learnH">Fascia Lab</);
+  assert.match(app, /id="tabLearn"/);
   assert.match(app, /property="og:title"/);
   assert.match(app, /application\/ld\+json/);
   assert.match(app, /rel="canonical" href="https:\/\/fasciapp\.app\/app\/"/);

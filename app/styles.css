@@ -1348,3 +1348,22 @@ body.modInfoOpen>main{overflow:hidden}
 .favPick button.on{border-color:#C99E67;background:#C99E6722}
 .favPick small{color:#9fb3b5}
 .myLabActs .lheart{position:static}
+/* v0.23.309 Client Space and the My Profile photo tile */
+.faPhotoTile{background:#123f46}
+.faTileBg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.faTileGrad{display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 90% at 30% 15%,#1d6d66,#0c333c 52%,#02191E);color:#F6DFA9;font:400 42px Georgia,serif}
+.faTileShade{position:absolute;inset:0;background:linear-gradient(180deg,#02191E00 28%,#02191Ed9 78%);pointer-events:none}
+.faPhotoTile .faTt{position:relative;z-index:1;text-shadow:0 1px 2px #02191E}
+.csLinks{display:flex;flex-direction:column;gap:8px;margin:14px 0 8px}
+.csLink{width:100%;text-align:center}
+.csPract{background:none;border:0;color:#9fb3b5;font:inherit;font-size:14px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.csAdmin{display:block;width:100%;margin:12px 0 4px;background:none;border:1px dashed #C99E67;color:#C99E67;border-radius:14px;padding:10px;font:inherit;cursor:pointer}
+.csPrevNote{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:#0a2a30;border:1px solid #C99E6755;color:#F3EDE4;font-size:14px;line-height:1.4}
+.csEmpty{margin:12px 0;text-align:center;color:#F3EDE4}
+.csCal{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.csCal li{display:flex;flex-direction:column;padding:10px 12px;border-radius:12px;background:#0a2a30;border:1px solid #C99E6744}
+.csCal b{color:#F3EDE4}.csCal small{color:#9fb3b5}
+.csFace{width:96px;height:96px;border-radius:50%;object-fit:cover;display:flex;align-items:center;justify-content:center;margin:8px auto 12px;border:2px solid #C99E67}
+.csHomePrev .choices{margin-top:8px}
+.csHomePrev .big{width:100%;margin:0}
+#profView .bCard{margin-top:8px}
