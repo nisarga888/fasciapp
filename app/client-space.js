@@ -31,6 +31,13 @@
     if (/^ph\/[A-Za-z0-9._-]+$/i.test(s)) return s;
     return "";
   }
+  function pickPhoto() {
+    for (let i = 0; i < arguments.length; i++) {
+      const photo = safePhoto(arguments[i]);
+      if (photo) return photo;
+    }
+    return "";
+  }
   function isMissing(err) {
     const msg = String((err && (err.message || err.code || err)) || "").toLowerCase();
     return /account_kinds|schema cache|could not find|does not exist|pgrst202|pgrst205|42p01|42883|fa_my_booked_sessions|fa_admin_client_preview/.test(msg);
@@ -331,19 +338,25 @@
     const session = pack.session || {};
     const local = session.user_id ? readLocal(session.user_id) : {};
     let name = (pack.row && pack.row.display_name) || local.name || "";
-    let photo = safePhoto((pack.row && pack.row.photo) || local.photo || "");
+    let photo = pickPhoto(pack.row && pack.row.photo, local.photo);
+    const client = typeof window !== "undefined" ? window.faSb : null;
     if ((!name || !photo) && window.DB && DB.mine) {
       try {
         const mine = await DB.mine();
         if (mine) {
           if (!name) name = mine.name || "";
-          if (!photo) photo = safePhoto(mine.photo || "");
+          if (!photo) photo = pickPhoto(mine.photo);
         }
+      } catch (e) {}
+    }
+    if (!photo && client && session.user_id) {
+      try {
+        const t = await client.from("bbtrs_trainees").select("photo").eq("user_id", session.user_id).maybeSingle();
+        if (t && t.data) photo = pickPhoto(t.data.photo);
       } catch (e) {}
     }
     if (!name && session.email) name = String(session.email).split("@")[0];
     let scans = 0;
-    const client = typeof window !== "undefined" ? window.faSb : null;
     if (client && session.user_id) {
       try {
         const r = await client.from("assessments").select("id", { count: "exact", head: true });
@@ -533,7 +546,7 @@
   }
   return {
     NAME, HOME_SUB, KIND, PRACT_NAME, PRACT_SUB, EMPTY, ADMIN_ID,
-    esc, initials, safePhoto, isMissing, isAdmin, authTitle, practTitle, decideKind,
+    esc, initials, safePhoto, pickPhoto, isMissing, isAdmin, authTitle, practTitle, decideKind,
     profileTile, clientGrid, adminLink, accountBar, previewFromRpc, calendarHtml, journalHtml, favHtml, paintHome, previewing, act,
     kind, ensureClient, mount, startPreview, stopPreview, openCalendar, openProfile, rememberCurrent, forgetCurrent
   };
