@@ -119,6 +119,33 @@ test("the admin preview uses the same admin id and the SQL hides the test listin
   const blank = SPACE.previewFromRpc({ name: "", photo: "https://cdn.example.com/out.jpg", journal: [], favourites: [], sessions: [] });
   assert.equal(blank.name, "");
   assert.match(blank.photo, /out\.jpg/);
+  const sameDevice = SPACE.resolveProfile({
+    user_id: "dbdb10ef-565e-44da-9e68-f916ca6bdece",
+    display_name: "",
+    account_photo: "",
+    listing_name: "",
+    listing_photo: "",
+    trainee_photo: "data:image/jpeg;base64,OLD",
+    full_name: "",
+    meta_name: "",
+    email_prefix: "hypero"
+  }, { name: "Eryk Dobosz", photo: "data:image/jpeg;base64,NEW" });
+  assert.equal(sameDevice.name, "Eryk Dobosz");
+  assert.equal(sameDevice.photo, "data:image/jpeg;base64,NEW");
+  const serverOnly = SPACE.resolveProfile({
+    display_name: "",
+    account_photo: "",
+    email_prefix: "hypero",
+    trainee_photo: "data:image/jpeg;base64,OLD"
+  }, {});
+  assert.equal(serverOnly.name, "hypero");
+  assert.equal(serverOnly.photo, "data:image/jpeg;base64,OLD");
+  const accountWins = SPACE.resolveProfile({
+    display_name: "From the account",
+    account_photo: "https://cdn.example.com/account.jpg"
+  }, { name: "On this phone", photo: "data:image/jpeg;base64,PHONE" });
+  assert.equal(accountWins.name, "From the account");
+  assert.equal(accountWins.photo, "https://cdn.example.com/account.jpg");
   assert.equal(SPACE.accountBar("00000000-0000-4000-8000-000000000000", {}), "");
   assert.match(SPACE.accountBar("fea03ec6-5408-494d-8848-228c34f357de", {}), /Add account/);
   assert.match(SPACE.accountBar("fea03ec6-5408-494d-8848-228c34f357de", { "dbdb10ef-565e-44da-9e68-f916ca6bdece": { refresh_token: "r" } }), /Switch account/);
@@ -140,6 +167,18 @@ test("the admin preview uses the same admin id and the SQL hides the test listin
   assert.match(photoSql, /bbtrs_trainees/);
   assert.match(photoSql, /revoke all on function public\.fa_profile_photo\(text\) from public, anon, authenticated/);
   assert.equal(/password/i.test(photoSql), false);
+  const partsSql = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261129251000_admin_client_preview_parts.sql"), "utf8");
+  assert.match(partsSql, /'user_id', client_id/);
+  assert.match(partsSql, /'display_name'/);
+  assert.match(partsSql, /'account_photo'/);
+  assert.match(partsSql, /'listing_name'/);
+  assert.match(partsSql, /'listing_photo'/);
+  assert.match(partsSql, /'trainee_photo'/);
+  assert.match(partsSql, /'full_name'/);
+  assert.match(partsSql, /'meta_name'/);
+  assert.match(partsSql, /'email_prefix'/);
+  assert.equal(partsSql.includes("'name',"), false);
+  assert.equal(/password/i.test(partsSql), false);
   const sql = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261129210000_client_space.sql"), "utf8");
   assert.match(sql, /create table if not exists public\.account_kinds/);
   assert.match(sql, /kind in \('client', 'practitioner'\)/);
