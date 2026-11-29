@@ -1369,6 +1369,8 @@ body.modInfoOpen>main{overflow:hidden}
 .faHead:has(+ .csAdmin),.faHead:has(+ .csAdminRow){margin-bottom:8px}
 .csAdminRow{display:flex;flex-direction:column;gap:8px;width:100%;margin:0 0 14px}
 .csAdmin{display:block;width:100%;box-sizing:border-box;margin:0 0 14px;background:#C99E67;color:#02191E;border:0;border-radius:999px;padding:12px 18px;font:inherit;font-weight:700;font-size:15px;line-height:1.2;cursor:pointer}
+.csAdminQuiet{display:block;width:100%;box-sizing:border-box;margin:8px 0 16px;background:transparent;color:#9fb3b5;border:1px solid #C99E6755;border-radius:999px;padding:10px 16px;font:inherit;font-weight:600;font-size:14px;line-height:1.2;cursor:pointer}
+#profile:has(#profView.faEdit) #faClientPreview,#profile:has(#profView[data-space="client"]) #faClientPreview{display:none}
 .csAdminRow .csAdmin{margin:0}
 .csSwitch{width:100%;border-radius:999px;border:1px solid #C99E67;background:#02191E;color:#F3EDE4;font:inherit;font-weight:700;font-size:15px;padding:12px 14px;cursor:pointer}
 .csSwitchLink{display:block;width:100%;margin:0 0 8px;padding:0;border:0;background:none;color:#C99E67;font:inherit;font-size:14px;font-weight:650;text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer}

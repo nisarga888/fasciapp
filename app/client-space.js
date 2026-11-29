@@ -139,14 +139,12 @@
   function accounts() {
     return (typeof window !== "undefined" && window.faAccounts) ? window.faAccounts(book()) : {};
   }
-  function accountBar(userId, saved) {
-    if (!isAdmin(userId)) return "";
-    const others = Object.keys(saved || {}).filter(id => id && id !== String(userId));
-    const label = others.length ? "Switch account" : "Add account";
-    return '<div class="csAdminRow"><button type="button" class="csAdmin" data-fap="clientpreview">Preview my ' + esc(NAME) + '</button><button type="button" class="csSwitch" data-fap="switchacc">' + esc(label) + "</button></div>";
-  }
   function adminLink(userId) {
-    return accountBar(userId, accounts());
+    if (!isAdmin(userId)) return "";
+    return '<button type="button" class="csAdminQuiet" data-fap="clientpreview">Preview Client Space</button>';
+  }
+  function accountBar(userId) {
+    return adminLink(userId);
   }
   function paintHome(doc) {
     const d = doc || (typeof document !== "undefined" ? document : null);
