@@ -148,7 +148,7 @@ test("pages use the dedicated trainee route and do not add a booking flow", () =
   assert.match(samples, /cohort_label: "TEST"/);
   assert.match(samples, /country: "TEST"/);
   assert.match(dir, /href="\.\.\/\?search=1"/);
-  const landing = fs.readFileSync(path.join(__dirname, "../../index.html"), "utf8");
+  const landing = fs.readFileSync(path.join(__dirname, "../../landing-archive/index.html"), "utf8");
   const lab = landing.match(/<!--LAB:START[\s\S]*?<!--LAB:END-->/);
   assert.ok(lab, "landing Lab block");
   assert.match(lab[0], /href="app\/\?trainees=1"/);

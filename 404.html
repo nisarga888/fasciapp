@@ -20,8 +20,8 @@
   profile, and leaves every other slug as a profile. Crawlers do not run this script,
   so Open Graph title and photo stay the site-wide image. Per-profile link previews
   are not available on GitHub Pages.
-  Existing files (/, /app/, /scan/, /live/, /privacy.html, /terms.html, and the rest)
-  are served normally and never hit this page.
+  Existing files (/, which redirects to /app/, /app/, /landing-archive/, /scan/, /live/,
+  /privacy.html, /terms.html, and the rest) are served normally and never hit this page.
 -->
 <style>
   body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#02191E;color:#F3EDE4;font-family:Montserrat,system-ui,sans-serif;text-align:center;padding:24px}
@@ -30,7 +30,7 @@
 </style>
 <script>
 (function(){
-  var RESERVED={"app":1,"scan":1,"live":1,"assets":1,"nl":1,"sig":1,"privacy":1,"terms":1,"index":1,"robots":1,"sitemap":1,"favicon":1,"manifest":1,"cname":1,"about":1,"admin":1,"api":1,"static":1,"public":1,"vendor":1,"ph":1,"lab":1,"news":1,"assessment":1,"trainees":1,"join":1,"search":1,"map":1,"profile":1,"auth":1,"scripts":1,"tools":1,"supabase":1,"readme":1,"www":1,"mail":1,"share":1,"reviews":1,"review":1,"login":1,"signup":1,"account":1,"404":1,"sw":1,"css":1,"js":1,"html":1,"intake":1};
+  var RESERVED={"app":1,"scan":1,"live":1,"assets":1,"nl":1,"sig":1,"privacy":1,"terms":1,"index":1,"robots":1,"sitemap":1,"favicon":1,"manifest":1,"cname":1,"about":1,"admin":1,"api":1,"static":1,"public":1,"vendor":1,"ph":1,"lab":1,"news":1,"assessment":1,"trainees":1,"join":1,"search":1,"map":1,"profile":1,"auth":1,"scripts":1,"tools":1,"supabase":1,"readme":1,"www":1,"mail":1,"share":1,"reviews":1,"review":1,"login":1,"signup":1,"account":1,"404":1,"sw":1,"css":1,"js":1,"html":1,"intake":1,"landing-archive":1};
   var path=(location.pathname||"").replace(/\/index\.html$/i,"").replace(/^\/+|\/+$/g,"").toLowerCase();
   var uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   var slugOk=function(s){return !!s&&s.length<=80&&s.indexOf(".")<0&&!RESERVED[s]&&!uuid.test(s)&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s);};
@@ -70,7 +70,7 @@
 <body>
   <div>
     <p id="msg">Page not found.</p>
-    <p><a href="/">FasciApp home</a> · <a href="/app/">Open the app</a></p>
+    <p><a href="/app/">FasciApp home</a></p>
   </div>
 </body>
 </html>
