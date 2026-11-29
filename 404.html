@@ -55,6 +55,8 @@
       if(parts.length===3&&slugOk(item)){location.replace("/app/?lab=mood&feel="+encodeURIComponent(item)+extra+location.hash);return;}
       return;
     }
+    if(sec==="journal"&&parts.length===2){location.replace("/app/?lab=journal"+extra+location.hash);return;}
+    if(sec==="quote"&&parts.length===2){location.replace("/app/?lab=quote"+extra+location.hash);return;}
     if(parts.length===2&&LAB[sec]){location.replace("/app/?lab="+encodeURIComponent(sec)+extra+location.hash);return;}
     if(parts.length===3&&LAB[sec]&&slugOk(item)){location.replace("/app/?lab="+encodeURIComponent(sec)+"&item="+encodeURIComponent(item)+extra+location.hash);return;}
     return;

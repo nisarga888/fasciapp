@@ -1,0 +1,65 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const FAV = require("./favourites.js");
+const SHARE = require("./share.js");
+
+test("a favourite keeps a safe link, a source line, and both actions", () => {
+  assert.equal(FAV.httpUrl("https://fasciapp.app/lab/mood/tired"), "https://fasciapp.app/lab/mood/tired");
+  assert.equal(FAV.httpUrl("javascript:alert(1)"), "");
+  assert.equal(FAV.httpUrl("https://user:pass@example.com/a"), "");
+  const web = FAV.webItem("https://example.com/read", "");
+  assert.equal(web.kind, "web");
+  assert.equal(web.source, "web");
+  assert.equal(web.title, "example.com");
+  const lab = FAV.normalize({ kind: "lab", ref: "books/feel-to-heal", title: "Feel to Heal", url: "https://fasciapp.app/lab/books/feel-to-heal", source: "FasciApp Lab" });
+  assert.equal(lab.source, "FasciApp Lab");
+  const tool = FAV.normalize({ kind: "toolkit", ref: "abc", title: "Calendar 2027", url: "https://example.com/cal", source: "Nisarga Eryk Dobosz" });
+  assert.equal(tool.source, "from Nisarga Eryk Dobosz");
+  const named = FAV.normalize({ kind: "toolkit", ref: "abc", title: "Calendar 2027", url: "https://example.com/cal", source: "from Nisarga Eryk Dobosz" });
+  assert.equal(named.source, "from Nisarga Eryk Dobosz");
+  assert.equal(FAV.normalize({ kind: "nope", ref: "a", title: "A", url: "https://example.com" }), null);
+  const marks = FAV.marks(FAV.preset("mood"));
+  assert.match(marks, /data-keep-share/);
+  assert.match(marks, /data-keep=/);
+  assert.match(marks, /Save to My Favourites/);
+  assert.match(marks, /Share Mood Shift/);
+  assert.match(marks, /https:\/\/fasciapp\.app\/lab\/mood/);
+  const journal = FAV.preset("journal");
+  assert.equal(journal.url, "https://fasciapp.app/lab/journal");
+  assert.equal(journal.kind, "journal");
+  assert.equal(Object.prototype.hasOwnProperty.call(journal, "body"), false);
+  assert.match(FAV.marks(journal, "inline"), /lab\/journal/);
+  assert.equal(/mood_notes|Good day|body weather/i.test(JSON.stringify(journal)), false);
+  assert.equal(FAV.isMissing({ message: "Could not find the table public.user_favourites in the schema cache" }), true);
+  assert.equal(FAV.isMissing({ code: "42P01", message: "relation does not exist" }), true);
+  assert.equal(FAV.isMissing({ message: "permission denied" }), false);
+});
+
+test("old Lab links for the journal and the quote still open, and the journey card drops Breath Buddy", () => {
+  assert.equal(SHARE.redirectTarget("/lab/journal"), "/app/?lab=journal");
+  assert.equal(SHARE.redirectTarget("/lab/quote"), "/app/?lab=quote");
+  assert.equal(SHARE.redirectTarget("/lab/mood/tired"), "/app/?lab=mood&feel=tired");
+  assert.equal(SHARE.redirectTarget("/lab/journey"), "/app/?lab=journey");
+  const page = fs.readFileSync(path.join(__dirname, "../404.html"), "utf8");
+  assert.match(page, /lab=journal/);
+  assert.match(page, /lab=quote/);
+  const plus = fs.readFileSync(path.join(__dirname, "lab-plus.js"), "utf8");
+  assert.match(plus, /section === "journal"/);
+  assert.equal(/Breath Buddy/.test(plus), false);
+  assert.match(plus, /priceLine/);
+  const journal = fs.readFileSync(path.join(__dirname, "journal.js"), "utf8");
+  assert.match(journal, /preset\("journal"\)/);
+  assert.equal(/data-keep-line="\$\{/.test(journal), false);
+  const profile = fs.readFileSync(path.join(__dirname, "cal.js"), "utf8");
+  assert.match(profile, /My Favourites/);
+  assert.match(profile, /listed==="1"/);
+  const sql = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261129193000_user_favourites.sql"), "utf8");
+  assert.match(sql, /user_id uuid not null references auth\.users/);
+  assert.match(sql, /using \(\(select auth\.uid\(\)\) = user_id\)/);
+  assert.match(sql, /with check \(\(select auth\.uid\(\)\) = user_id\)/);
+  assert.match(sql, /grant select, insert, update, delete on table public\.user_favourites to authenticated/);
+  assert.equal(/to anon/.test(sql), false);
+});
