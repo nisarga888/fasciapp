@@ -1,5 +1,6 @@
-/* Daily Journal. A private note per day, stored with the Mood Shift notes.
-   Self-contained so it can later move into My Space. */
+/* Daily Journal. Plain notes stay in mood_notes as mood "journal".
+   Body weather is a separate mood "weather" row (JSON in body), one per day.
+   Until that mood is allowed, check-ins stay in localStorage on this phone. */
 (function(root, factory){
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -24,40 +25,292 @@ const PROMPTS = [
   "What would a softer next hour look like?",
   "Name one thing your body asked for today."
 ];
+const WEATHERS = [
+  { id: "sunny", label: "Sunny", sub: "light", tint: "#E6C15A" },
+  { id: "partly", label: "Partly cloudy", sub: "mixed", tint: "#E4D2A0" },
+  { id: "foggy", label: "Foggy", sub: "heavy", tint: "#7DCEA0" },
+  { id: "windy", label: "Windy", sub: "restless", tint: "#5FC9C3" },
+  { id: "stormy", label: "Stormy", sub: "tense", tint: "#6C93E8" },
+  { id: "frozen", label: "Frozen", sub: "stiff", tint: "#D5E4E6" }
+];
+const WEATHER_BY = {};
+WEATHERS.forEach(w => { WEATHER_BY[w.id] = w; });
+const WEIGHT = { sunny: 0, partly: 1, windy: 2, foggy: 3, frozen: 4, stormy: 5 };
+const AREAS = {
+  head: { label: "Head", front: [50, 14], back: [50, 14] },
+  neck: { label: "Neck", front: [50, 25], back: [50, 25] },
+  shoulder: { label: "Shoulder", front: [28, 33], front2: [72, 33], back: [28, 33], back2: [72, 33] },
+  chest: { label: "Chest", front: [50, 41] },
+  belly: { label: "Belly", front: [50, 53] },
+  "upper-back": { label: "Upper back", back: [50, 41] },
+  "lower-back": { label: "Lower back", back: [50, 53] },
+  arm: { label: "Arm", front: [15, 46], front2: [85, 46], back: [15, 46], back2: [85, 46] },
+  hip: { label: "Hip", front: [50, 64], back: [50, 64] },
+  leg: { label: "Leg", front: [39, 80], front2: [61, 80], back: [39, 80], back2: [61, 80] }
+};
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const INTENSITY = ["gentle", "noticeable", "strong"];
+const DISCLAIMER = "A gentle pattern from your check-ins — not a diagnosis or medical advice.";
+const LOCAL_KEY = "faBodyWeather";
+
 function localDay(date){
   const d = date || new Date();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return d.getFullYear() + "-" + m + "-" + day;
 }
+function parseDay(day){
+  const parts = String(day || "").split("-").map(Number);
+  return new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1);
+}
+function addDays(day, n){
+  const d = parseDay(day);
+  d.setDate(d.getDate() + n);
+  return localDay(d);
+}
 function promptFor(day){
-  const parts = String(day || localDay()).split("-").map(Number);
-  const dt = new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1);
+  const dt = parseDay(day || localDay());
   const start = new Date(dt.getFullYear(), 0, 0);
   const n = Math.floor((dt - start) / 86400000);
   return PROMPTS[((n % PROMPTS.length) + PROMPTS.length) % PROMPTS.length];
 }
 function pretty(day){
-  const parts = String(day || "").split("-").map(Number);
-  const dt = new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1);
+  const dt = parseDay(day);
   try { return dt.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }); }
   catch (e) { return day; }
 }
 function esc(s){ return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
-async function actor(){
-  const session = window.DB && DB.session ? await DB.session().catch(() => null) : null;
-  const id = (session && session.user_id) || "";
-  if (id && window.faAdopt) faAdopt(session);
-  return { client: window.faSb || null, id };
+function tagOf(mood){ return TAGS[mood] || "Note"; }
+function storage(){
+  try { return typeof localStorage !== "undefined" ? localStorage : null; } catch (e) { return null; }
+}
+function readLocal(){
+  const box = storage();
+  if (!box) return {};
+  try {
+    const o = JSON.parse(box.getItem(LOCAL_KEY) || "{}");
+    return o && typeof o === "object" ? o : {};
+  } catch (e) { return {}; }
+}
+function writeLocalDay(day, entry){
+  const box = storage();
+  if (!box) return;
+  const all = readLocal();
+  all[day] = { w: entry.w, areas: entry.areas.slice(), intensity: entry.intensity, note: entry.note };
+  try { box.setItem(LOCAL_KEY, JSON.stringify(all)); } catch (e) {}
+}
+function normalize(entry){
+  if (!entry || !WEATHER_BY[entry.w]) return null;
+  const areas = [];
+  const list = Array.isArray(entry.areas) ? entry.areas : [];
+  list.forEach(id => { if (AREAS[id] && areas.indexOf(id) < 0) areas.push(id); });
+  let intensity = Number(entry.intensity);
+  if (!isFinite(intensity)) intensity = 1;
+  intensity = Math.max(0, Math.min(2, Math.round(intensity)));
+  const note = String(entry.note || "").replace(/\s+/g, " ").trim().slice(0, 140);
+  return { w: entry.w, areas, intensity, note, day: entry.day || "" };
+}
+function parseWeather(body){
+  let o = body;
+  if (typeof body === "string") {
+    try { o = JSON.parse(body); } catch (e) { return null; }
+  }
+  return normalize(o);
+}
+function encodeWeather(entry){
+  const n = normalize(entry);
+  if (!n) return "";
+  return JSON.stringify({ w: n.w, areas: n.areas, intensity: n.intensity, note: n.note });
+}
+function weekDays(day){
+  const wd = parseDay(day).getDay();
+  const mondayOffset = wd === 0 ? -6 : 1 - wd;
+  const start = addDays(day, mondayOffset);
+  const out = [];
+  for (let i = 0; i < 7; i++) out.push(addDays(start, i));
+  return out;
+}
+function rangeLabel(days){
+  const a = parseDay(days[0]);
+  const b = parseDay(days[days.length - 1]);
+  if (a.getMonth() === b.getMonth()) return a.getDate() + "–" + b.getDate() + " " + MONTHS_SHORT[a.getMonth()];
+  return a.getDate() + " " + MONTHS_SHORT[a.getMonth()] + "–" + b.getDate() + " " + MONTHS_SHORT[b.getMonth()];
+}
+function monthGrid(year, monthIndex){
+  const first = new Date(year, monthIndex, 1);
+  const startPad = (first.getDay() + 6) % 7;
+  const count = new Date(year, monthIndex + 1, 0).getDate();
+  const cells = [];
+  for (let i = 0; i < startPad; i++) cells.push("");
+  for (let d = 1; d <= count; d++) cells.push(localDay(new Date(year, monthIndex, d)));
+  while (cells.length % 7) cells.push("");
+  return cells;
+}
+function streakCount(days, today){
+  const has = {};
+  (days || []).forEach(d => { if (d) has[d] = true; });
+  let cursor = today;
+  if (!has[cursor]) {
+    const prev = addDays(today, -1);
+    if (!has[prev]) return 0;
+    cursor = prev;
+  }
+  let n = 0;
+  while (has[cursor] && n < 400) {
+    n += 1;
+    cursor = addDays(cursor, -1);
+  }
+  return n;
+}
+function streakLabel(n){ return n === 1 ? "1-day streak" : n + "-day streak"; }
+function topCount(keys){
+  const m = {};
+  keys.forEach(k => { if (k) m[k] = (m[k] || 0) + 1; });
+  let best = null;
+  Object.keys(m).forEach(k => { if (!best || m[k] > best.n) best = { k, n: m[k] }; });
+  return best;
+}
+function practiceFor(area, weather){
+  if (weather === "foggy" || weather === "frozen" || area === "belly") {
+    return { id: "longer", title: "Longer exhale", hint: "A longer exhale can be a quiet place to land." };
+  }
+  if (weather === "windy") {
+    return { id: "box", title: "Box breathing", hint: "An even box breath can give a restless moment a simple rhythm." };
+  }
+  return { id: "coherent", title: "Coherent breathing", hint: "A short coherent breath can be a soft way to arrive." };
+}
+function insightFor(entries){
+  const softPractice = practiceFor("", "");
+  const soft = {
+    ready: false,
+    lead: "A pattern can take a little time.",
+    text: "A few more check-ins, and a gentle pattern can show up here. Nothing needs fixing today.",
+    summary: "",
+    practice: softPractice,
+    disclaimer: DISCLAIMER
+  };
+  const list = (entries || []).map(e => {
+    const n = normalize(e);
+    return n ? { w: n.w, areas: n.areas, intensity: n.intensity, note: n.note, day: e.day || n.day } : null;
+  }).filter(e => e && e.day);
+  if (list.length < 4) return soft;
+  const by = [[], [], [], [], [], [], []];
+  list.forEach(e => by[parseDay(e.day).getDay()].push(e));
+  let best = null;
+  for (let i = 0; i < 7; i++) {
+    if (by[i].length < 2) continue;
+    const areaKeys = [];
+    by[i].forEach(e => e.areas.forEach(a => areaKeys.push(a)));
+    const area = topCount(areaKeys);
+    const weather = topCount(by[i].map(e => e.w));
+    const areaOk = area && area.n >= 2 ? area : null;
+    const weatherOk = weather && weather.n >= 2 ? weather : null;
+    if (!areaOk && !weatherOk) continue;
+    const score = Math.max(areaOk ? areaOk.n : 0, weatherOk ? weatherOk.n : 0);
+    if (!best || score > best.score || (score === best.score && by[i].length > best.count)) {
+      best = { i, score, count: by[i].length, area: areaOk, weather: weatherOk };
+    }
+  }
+  if (!best) return soft;
+  const plural = WEEKDAYS[best.i] + "s";
+  let lead = "";
+  let focusArea = "";
+  let focusWeather = "";
+  if (best.area && (!best.weather || best.area.n >= best.weather.n)) {
+    focusArea = best.area.k;
+    lead = "On " + plural + ", your check-ins mention the " + AREAS[focusArea].label.toLowerCase() + " most often.";
+  } else {
+    focusWeather = best.weather.k;
+    lead = "On " + plural + ", " + WEATHER_BY[focusWeather].label.toLowerCase() + " shows up most often.";
+  }
+  const practice = practiceFor(focusArea, focusWeather || (best.weather && best.weather.k) || "");
+  const avgs = [];
+  for (let i = 0; i < 7; i++) {
+    if (!by[i].length) continue;
+    const avg = by[i].reduce((sum, e) => sum + (WEIGHT[e.w] || 0), 0) / by[i].length;
+    const wtop = topCount(by[i].map(e => e.w));
+    avgs.push({ i, avg, weather: wtop.k });
+  }
+  let summary = "";
+  if (avgs.length >= 2) {
+    avgs.sort((a, b) => b.avg - a.avg);
+    const heavy = avgs[0];
+    const light = avgs[avgs.length - 1];
+    if (heavy.i !== light.i && heavy.avg - light.avg >= 1) {
+      summary = WEATHER_BY[heavy.weather].label + " " + WEEKDAYS[heavy.i] + "s have felt the heaviest. " + WEEKDAYS[light.i] + " felt the lightest.";
+    }
+  }
+  return { ready: true, lead, text: practice.hint, summary, practice, disclaimer: DISCLAIMER };
+}
+function joinAnd(list){
+  if (!list.length) return "";
+  if (list.length === 1) return list[0];
+  if (list.length === 2) return list[0] + " and " + list[1];
+  return list.slice(0, -1).join(", ") + " and " + list[list.length - 1];
+}
+function recallLine(entry){
+  const n = normalize(entry);
+  if (!n) return "";
+  const place = joinAnd(n.areas.map(id => AREAS[id].label.toLowerCase()));
+  const feel = WEATHER_BY[n.w].label + (place ? " · " + place : "") + ", " + INTENSITY[n.intensity] + ".";
+  return feel;
+}
+function icon(id){
+  const s = 'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"';
+  if (id === "sunny") return '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="5" ' + s + '/><path d="M16 5v3M16 24v3M5 16h3M24 16h3M8 8l2 2M22 22l2 2M24 8l-2 2M10 22l-2 2" ' + s + "/></svg>";
+  if (id === "partly") return '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M12 11a4 4 0 0 1 7.5-2" ' + s + '/><path d="M11 8V6M8 10H6M9 14l-1.5 1.5" ' + s + '/><path d="M12 22h10a4 4 0 0 0 0-8 5 5 0 0 0-9.5 1.5A3.5 3.5 0 0 0 12 22z" ' + s + "/></svg>";
+  if (id === "foggy") return '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 14h12a4 4 0 0 0 0-8 5 5 0 0 0-9.6 1.6A3.5 3.5 0 0 0 10 14z" ' + s + '/><path d="M8 18h16M8 22h12M10 26h10" ' + s + "/></svg>";
+  if (id === "windy") return '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 12h14a3 3 0 1 0-3-3M6 17h18a3 3 0 1 1-3 3M8 22h8" ' + s + "/></svg>";
+  if (id === "stormy") return '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 16h12a4 4 0 0 0 .4-8 5 5 0 0 0-9.6 1.2A3.5 3.5 0 0 0 10 16z" ' + s + '/><path d="M17 16l-4 7h4l-2 6 7-9h-4l2-4z" ' + s + "/></svg>";
+  return '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 5v22M5 16h22M8.2 8.2l15.6 15.6M23.8 8.2L8.2 23.8" ' + s + "/></svg>";
+}
+function silhouette(side){
+  const seam = side === "back" ? '<line x1="40" y1="42" x2="40" y2="108" stroke="#C99E67" stroke-width="1" stroke-dasharray="2 2.5" opacity=".85"/>' : "";
+  return '<svg viewBox="0 0 80 160" aria-hidden="true"><g fill="#123f46" stroke="#2a7580" stroke-width="1.15" stroke-linejoin="round">'
+    + '<ellipse cx="40" cy="22" rx="11" ry="13"/>'
+    + '<path d="M34 33h12v9H34z" stroke="none"/>'
+    + '<path d="M24 46c-8 4-12 14-12 26 0 8 3 14 8 15 2-8 4-18 8-24 2 2 4 3 6 3-2 8-4 16-4 24 8 4 16 4 20 0 0-8-2-16-4-24 2 0 4-1 6-3 4 6 6 16 8 24 5-1 8-7 8-15 0-12-4-22-12-26-4 8-10 12-16 12s-12-4-16-12z"/>'
+    + '<path d="M30 104c-2 16-4 32-2 48 2 3 6 3 8 0 2-10 3-24 4-32 1 8 2 22 4 32 2 3 6 3 8 0 2-16 0-32-2-48-6 4-14 4-20 0z"/>'
+    + "</g>" + seam + "</svg>";
 }
 
-async function load(day){
+async function actor(){
+  const client = (typeof window !== "undefined" && window.faSb) || null;
+  let session = null;
+  try {
+    session = (typeof window !== "undefined" && window.faProfileSession) ? await window.faProfileSession(client) : null;
+  } catch (e) { session = null; }
+  const id = (session && session.user_id) || "";
+  if (id && typeof window !== "undefined" && window.faAdopt) window.faAdopt(session);
+  return { client, id };
+}
+
+async function loadAll(){
+  const byDay = {};
+  Object.keys(readLocal()).forEach(day => {
+    const parsed = normalize(readLocal()[day]);
+    if (parsed) byDay[day] = parsed;
+  });
   const act = await actor();
-  if (!act.client || !act.id) return { today: "", notes: [] };
-  const rows = await act.client.from("mood_notes").select("id,body,day,mood,created_at").eq("user_id", act.id).order("created_at", { ascending: false }).limit(80);
-  const list = (rows.data || []).map(r => ({ ...r, day: r.day || String(r.created_at || "").slice(0, 10) })).filter(r => r.day && r.body);
-  const todayNote = list.find(r => r.mood === "journal" && r.day === day);
-  return { today: todayNote ? todayNote.body : "", notes: list };
+  const notes = [];
+  if (act.client && act.id) {
+    try {
+      const rows = await act.client.from("mood_notes").select("id,body,day,mood,created_at").eq("user_id", act.id).order("created_at", { ascending: false }).limit(200);
+      if (!rows.error) {
+        (rows.data || []).forEach(r => {
+          const d = r.day || String(r.created_at || "").slice(0, 10);
+          if (!d || !r.body) return;
+          if (r.mood === "weather") {
+            const parsed = parseWeather(r.body);
+            if (parsed) byDay[d] = parsed;
+          } else notes.push({ mood: r.mood, body: r.body, day: d });
+        });
+      }
+    } catch (e) {}
+  }
+  return { byDay, notes, on: !!act.id };
 }
 async function save(day, body){
   body = String(body || "").trim().slice(0, 500);
@@ -80,81 +333,342 @@ async function save(day, body){
   }
   return r.error ? { ok: false, error: r.error.message } : { ok: true };
 }
-async function open(){
-  if (typeof document === "undefined") return;
+async function saveWeather(day, entry){
+  const clean = normalize(entry);
+  if (!clean) return { ok: false, where: "none" };
+  writeLocalDay(day, clean);
   const act = await actor();
-  const on = !!act.id || !!(window.faSignedIn && faSignedIn());
-  const day = localDay();
-  const old = document.getElementById("journalRoot");
-  if (old) old.remove();
-  const root = document.createElement("div");
-  root.id = "journalRoot";
-  root.className = "ptPop";
-  const gate = on ? "" : '<p class="plusFine">This journal is private. Create a free account to keep today’s note.</p><button type="button" class="gold" id="journalAuth">Create a free account</button>';
-  root.innerHTML = '<div class="ptPopDim" data-jx></div><div class="ptPopBox" role="dialog" aria-modal="true" aria-label="Daily Journal">'
-    + '<div class="ptPopTop"><b>Daily Journal</b><button type="button" class="ptPopX" data-jx aria-label="Close">✕</button></div>'
-    + '<p class="plusEyebrow">' + esc(pretty(day)) + "</p>"
-    + '<p class="plusH">' + esc(promptFor(day)) + "</p>"
-    + '<label class="plusNote">Today<textarea id="journalNote" maxlength="500" rows="5" placeholder="Leave a line about this day…"></textarea></label>'
-    + (on ? '<button type="button" class="gold" id="journalSave">Save today’s note</button><p class="ptPopErr" id="journalMsg"></p>' : gate)
-    + '<div id="journalPast" class="journalPast"></div></div>';
-  document.body.appendChild(root);
-  root.addEventListener("click", e => { if (e.target.closest("[data-jx]")) root.remove(); });
-  const note = root.querySelector("#journalNote");
-  const auth = root.querySelector("#journalAuth");
-  if (auth) auth.onclick = () => {
-    try { sessionStorage.setItem("faJournalDraft", JSON.stringify({ day, body: note.value })); } catch (e) {}
-    if (window.faAuthFor) faAuthFor(true, "lab");
-  };
-  const saveBtn = root.querySelector("#journalSave");
-  const msg = root.querySelector("#journalMsg");
-  if (saveBtn) saveBtn.onclick = async () => {
-    saveBtn.disabled = true;
-    if (msg) msg.textContent = "Saving…";
-    const res = await save(day, note.value);
-    saveBtn.disabled = false;
-    if (msg) msg.textContent = res.ok ? "Saved ✓" : ("Could not save. " + (res.error || "Try again."));
-    if (window.showToast) showToast(res.ok ? "Saved ✓" : "Could not save that note");
-    if (res.ok) {
-      const saved = String(note.value || "").trim();
-      const data = await load(day);
-      const notes = data.notes && data.notes.length ? data.notes : [{ mood: "journal", body: saved, day }];
-      if (note && !note.value) note.value = data.today || saved;
-      paintPast(root, day, notes);
+  if (!act.client || !act.id) return { ok: true, where: "phone" };
+  const body = encodeWeather(clean);
+  try {
+    const existing = await act.client.from("mood_notes").select("id").eq("user_id", act.id).eq("mood", "weather").eq("day", day).maybeSingle();
+    if (existing.error) return { ok: true, where: "phone" };
+    if (existing.data) {
+      const r = await act.client.from("mood_notes").update({ body }).eq("id", existing.data.id).eq("user_id", act.id);
+      return r.error ? { ok: true, where: "phone" } : { ok: true, where: "account" };
     }
-  };
-  if (on) {
-    load(day).then(data => {
-      if (note && !note.value) note.value = data.today || "";
-      paintPast(root, day, data.notes);
-    });
+    let r = await act.client.from("mood_notes").insert({ user_id: act.id, mood: "weather", body, day });
+    if (r.error && /duplicate|unique/i.test(r.error.message || "")) {
+      const again = await act.client.from("mood_notes").select("id").eq("user_id", act.id).eq("mood", "weather").eq("day", day).maybeSingle();
+      if (again.data) r = await act.client.from("mood_notes").update({ body }).eq("id", again.data.id).eq("user_id", act.id);
+    }
+    return r.error ? { ok: true, where: "phone" } : { ok: true, where: "account" };
+  } catch (e) {
+    return { ok: true, where: "phone" };
   }
 }
-function tagOf(mood){ return TAGS[mood] || "Note"; }
-function paintPast(root, day, notes){
-  const box = root.querySelector("#journalPast");
-  if (!box) return;
-  if (!notes) { box.innerHTML = ""; return; }
-  if (!notes.length) { box.innerHTML = '<p class="plusFine">No notes yet.</p>'; return; }
+
+function entriesOf(byDay){
+  return Object.keys(byDay).map(day => ({ day, w: byDay[day].w, areas: byDay[day].areas, intensity: byDay[day].intensity, note: byDay[day].note }));
+}
+function capture(root, state){
+  const note = root.querySelector("#wxNote");
+  const range = root.querySelector("#wxIntensity");
+  if (note) state.draft.note = note.value;
+  if (range) state.draft.intensity = Number(range.value);
+}
+function setMsg(root, text){
+  const el = root.querySelector("#wxMsg");
+  if (el) el.textContent = text || "";
+}
+function paintScale(root, n){
+  root.querySelectorAll("[data-scale]").forEach(el => el.classList.toggle("on", Number(el.getAttribute("data-scale")) === n));
+}
+
+function stripHtml(days, byDay, today, draft){
+  const letters = ["M", "T", "W", "T", "F", "S", "S"];
+  return '<div class="wxStrip">' + days.map((d, i) => {
+    const saved = byDay[d];
+    const show = saved || (draft && d === today && draft.w ? draft : null);
+    const meta = show && WEATHER_BY[show.w];
+    const glyph = meta ? '<span class="wxMini" style="color:' + meta.tint + '">' + icon(show.w) + "</span>" : '<span class="wxMini"><i class="wxEmpty"></i></span>';
+    return '<button type="button" class="wxDay' + (d === today ? " isToday" : "") + '" data-wx-week><b>' + letters[i] + "</b>" + glyph + "</button>";
+  }).join("") + "</div>";
+}
+function spots(side, selected){
+  return Object.keys(AREAS).map(id => {
+    const area = AREAS[id];
+    const pts = [];
+    if (area[side]) pts.push(area[side]);
+    if (area[side + "2"]) pts.push(area[side + "2"]);
+    return pts.map((p, i) => {
+      const on = selected.indexOf(id) >= 0;
+      const extra = i > 0 ? ' tabindex="-1" aria-hidden="true"' : ' aria-label="' + esc(area.label) + '"';
+      return '<button type="button" class="wxSpot' + (on ? " on" : "") + '" data-area="' + id + '" style="left:' + p[0] + "%;top:" + p[1] + '%" aria-pressed="' + (on ? "true" : "false") + '"' + extra + "></button>";
+    }).join("");
+  }).join("");
+}
+function figureHtml(side, selected){
+  const label = side === "front" ? "Front" : "Back";
+  return '<div class="wxFig"><div class="wxStage">' + silhouette(side) + spots(side, selected) + '</div><span class="wxFigLbl">' + label.toUpperCase() + "</span></div>";
+}
+function pastHtml(day, notes){
+  if (!notes || !notes.length) return "";
   const days = [];
-  notes.forEach(r => { if (!days.includes(r.day)) days.push(r.day); });
-  box.innerHTML = days.map(d => {
-    const items = notes.filter(r => r.day === d).map(r => '<article class="card"><small>' + esc(tagOf(r.mood)) + "</small><p>" + esc(r.body) + "</p></article>").join("");
+  notes.forEach(r => { if (r.mood !== "weather" && days.indexOf(r.day) < 0) days.push(r.day); });
+  if (!days.length) return "";
+  const blocks = days.map(d => {
+    const items = notes.filter(r => r.day === d && r.mood !== "weather").map(r => '<article class="card"><small>' + esc(tagOf(r.mood)) + "</small><p>" + esc(r.body) + "</p></article>").join("");
     const label = d === day ? "Today" : pretty(d);
     return '<h3 class="lsec">' + esc(label) + "</h3>" + items;
   }).join("");
+  return '<div id="journalPast" class="journalPast"><h3 class="lsec">Earlier notes</h3>' + blocks + "</div>";
+}
+function authLine(on){
+  if (on) return "";
+  return '<p class="plusFine">Kept on this phone until you create a free account.</p><button type="button" class="ghost" data-wx-auth>Create a free account</button>';
+}
+function markup(state){
+  const n = streakCount(Object.keys(state.byDay), state.day);
+  const back = state.view === "today" ? "" : '<button type="button" class="ptPopX wxBack" data-wx-back aria-label="Back">←</button>';
+  const streak = n > 0 ? '<span class="wxStreak">' + esc(streakLabel(n)) + "</span>" : "";
+  const title = state.view === "map" ? "Where do you feel it?" : state.view === "week" ? "This week" : state.view === "month" ? "This month" : "Daily Journal";
+  return '<div class="ptPopDim" data-jx></div><div class="ptPopBox" role="dialog" aria-modal="true" aria-label="Daily Journal">'
+    + '<div class="ptPopTop">' + back + "<b>" + esc(title) + "</b>" + streak + '<button type="button" class="ptPopX" data-jx aria-label="Close">✕</button></div>'
+    + viewHtml(state) + "</div>";
+}
+function viewHtml(state){
+  if (state.view === "map") return mapHtml(state);
+  if (state.view === "week") return weekHtml(state);
+  if (state.view === "month") return monthHtml(state);
+  return todayHtml(state);
+}
+function todayHtml(state){
+  const d = parseDay(state.day);
+  const eyebrow = "JOURNAL · " + WEEKDAYS[d.getDay()].toUpperCase() + " " + d.getDate() + " " + MONTHS[d.getMonth()].toUpperCase();
+  const days = weekDays(state.day);
+  const feelings = WEATHERS.map(w => {
+    const on = state.draft.w === w.id;
+    return '<button type="button" class="wxFeel" data-wx="' + w.id + '" aria-pressed="' + (on ? "true" : "false") + '"><span class="wxIc" style="color:' + w.tint + '">' + icon(w.id) + "</span><b>" + esc(w.label) + "</b><small>" + esc(w.sub) + "</small></button>";
+  }).join("");
+  return '<p class="plusEyebrow">' + esc(eyebrow) + "</p>"
+    + '<h2 class="wxAsk">How’s your body weather today?</h2>'
+    + '<p class="plusFine">A gentle check-in for how your body feels, in this moment.</p>'
+    + '<div class="wxGrid">' + feelings + "</div>"
+    + '<button type="button" class="gold" data-wx-continue>Continue to body map</button>'
+    + '<p class="ptPopErr" id="wxMsg"></p>'
+    + '<button type="button" class="wxWeekHead" data-wx-week><span>This week</span><span>' + esc(rangeLabel(days)) + "</span></button>"
+    + stripHtml(days, state.byDay, state.day, state.draft)
+    + authLine(state.on)
+    + pastHtml(state.day, state.notes);
+}
+function mapHtml(state){
+  const weather = WEATHER_BY[state.draft.w];
+  const chips = state.draft.areas.map(id => '<button type="button" class="wxChip" data-chip="' + id + '">' + esc(AREAS[id].label) + "</button>").join("");
+  const intensity = Math.max(0, Math.min(2, Number(state.draft.intensity) || 0));
+  const scale = INTENSITY.map((word, i) => '<span data-scale="' + i + '"' + (i === intensity ? ' class="on"' : "") + ">" + word.charAt(0).toUpperCase() + word.slice(1) + "</span>").join("");
+  return '<div class="wxMapTop"><p class="plusFine">Tap the places that asked for your attention today.</p>'
+    + (weather ? '<b class="wxNow">' + esc(weather.label) + "</b>" : "") + "</div>"
+    + '<div class="wxFigs">' + figureHtml("front", state.draft.areas) + figureHtml("back", state.draft.areas) + "</div>"
+    + '<div class="wxChips">' + chips + "</div>"
+    + '<label class="wxSlide">How strong is the feeling?'
+    + '<input id="wxIntensity" class="wxRange" type="range" min="0" max="2" step="1" value="' + intensity + '" aria-valuemin="0" aria-valuemax="2" aria-valuenow="' + intensity + '" aria-label="How strong is the feeling">'
+    + '<span class="wxScale">' + scale + "</span></label>"
+    + '<label class="plusNote">One line about your body today<input id="wxNote" maxlength="140" autocomplete="off" placeholder="A few words are enough" value="' + esc(state.draft.note || "") + '"></label>'
+    + '<button type="button" class="gold" data-wx-save>Save today’s check-in</button>'
+    + '<p class="ptPopErr" id="wxMsg"></p>'
+    + authLine(state.on);
+}
+function weekHtml(state){
+  const days = weekDays(state.day);
+  const insight = insightFor(entriesOf(state.byDay));
+  const summary = insight.summary ? '<p class="plusFine wxSummary">' + esc(insight.summary) + "</p>" : "";
+  return '<p class="plusEyebrow">' + esc(rangeLabel(days) + " · a quiet look at your check-ins") + "</p>"
+    + stripHtml(days, state.byDay, state.day, null)
+    + '<article class="wxInsight"><p>' + esc(insight.lead) + "</p><p>" + esc(insight.text) + '</p><p class="plusFine">' + esc(insight.disclaimer) + "</p>"
+    + '<button type="button" class="gold" data-wx-practice="' + esc(insight.practice.id) + '">Open ' + esc(insight.practice.title) + "</button></article>"
+    + summary
+    + '<button type="button" class="ghost" data-wx-open-month>See ' + esc(MONTHS[parseDay(state.day).getMonth()]) + "</button>";
+}
+function monthHtml(state){
+  const cells = monthGrid(state.y, state.m);
+  const today = parseDay(state.day);
+  const atCap = state.y > today.getFullYear() || (state.y === today.getFullYear() && state.m >= today.getMonth());
+  const grid = cells.map(d => {
+    if (!d) return '<div class="wxCell"></div>';
+    const entry = state.byDay[d];
+    const dot = entry ? '<i class="wxDot" style="background:' + WEATHER_BY[entry.w].tint + '"></i>' : "";
+    const num = parseDay(d).getDate();
+    return '<div class="wxCell' + (d === state.day ? " isToday" : "") + '"><span>' + num + "</span>" + dot + "</div>";
+  }).join("");
+  const legend = WEATHERS.map(w => '<li><i class="wxDot" style="background:' + w.tint + '"></i>' + esc(w.label) + "</li>").join("");
+  const entry = state.byDay[state.day];
+  const head = WEEKDAYS[today.getDay()].toUpperCase() + " " + today.getDate() + " " + MONTHS[today.getMonth()].toUpperCase();
+  const line = entry ? recallLine(Object.assign({ day: state.day }, entry)) : "No check-in for this day yet.";
+  const quote = entry && entry.note ? '<p class="wxQuote">“' + esc(entry.note) + "”</p>" : "";
+  return '<p class="plusFine">A month of body weather. Colours follow how you checked in, not a score.</p>'
+    + '<div class="wxMonthNav"><button type="button" class="ptPopX" data-wx-month="-1" aria-label="Previous month">‹</button><b>' + esc(MONTHS[state.m] + " " + state.y) + '</b><button type="button" class="ptPopX"' + (atCap ? " disabled" : ' data-wx-month="1"') + ' aria-label="Next month">›</button></div>'
+    + '<div class="wxDow"><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span></div>'
+    + '<div class="wxCal">' + grid + "</div>"
+    + '<ul class="wxLegend">' + legend + "</ul>"
+    + '<article class="wxRecall"><small>' + esc(head) + "</small><p>" + esc(line) + "</p>" + quote + "</article>";
+}
+
+function paint(root, state){
+  const box = root.querySelector(".ptPopBox");
+  const top = box ? box.scrollTop : 0;
+  root.innerHTML = markup(state);
+  const next = root.querySelector(".ptPopBox");
+  if (next && top) next.scrollTop = top;
+}
+function onInput(e, state){
+  if (e.target.id === "wxNote") state.draft.note = String(e.target.value || "").slice(0, 140);
+  if (e.target.id === "wxIntensity") {
+    state.draft.intensity = Number(e.target.value);
+    paintScale(e.currentTarget, state.draft.intensity);
+    e.target.setAttribute("aria-valuenow", String(state.draft.intensity));
+  }
+}
+async function onSave(state, root){
+  capture(root, state);
+  const clean = normalize(state.draft);
+  if (!clean) { setMsg(root, "Choose the feeling that fits today."); return; }
+  state.draft = { w: clean.w, areas: clean.areas.slice(), intensity: clean.intensity, note: clean.note };
+  const btn = root.querySelector("[data-wx-save]");
+  if (btn) btn.disabled = true;
+  setMsg(root, "Saving…");
+  const res = await saveWeather(state.day, state.draft);
+  state.byDay[state.day] = normalize(state.draft);
+  if (btn) btn.disabled = false;
+  const text = res.where === "account" ? "Saved" : (state.on ? "Kept on this phone for now." : "Kept on this phone.");
+  setMsg(root, text);
+  if (window.showToast) showToast(res.where === "account" ? "Saved" : "Kept on this phone");
+  const pill = root.querySelector(".wxStreak");
+  const n = streakCount(Object.keys(state.byDay), state.day);
+  if (n > 0 && !pill) {
+    const title = root.querySelector(".ptPopTop b");
+    if (title) title.insertAdjacentHTML("afterend", '<span class="wxStreak">' + esc(streakLabel(n)) + "</span>");
+  } else if (pill && n > 0) pill.textContent = streakLabel(n);
+}
+function onClick(e, state){
+  const root = e.currentTarget;
+  if (e.target.closest("[data-jx]")) { root.remove(); return; }
+  capture(root, state);
+  const feel = e.target.closest("[data-wx]");
+  if (feel) {
+    state.draft.w = feel.getAttribute("data-wx");
+    paint(root, state);
+    return;
+  }
+  const area = e.target.closest("[data-area]");
+  if (area) {
+    const id = area.getAttribute("data-area");
+    const i = state.draft.areas.indexOf(id);
+    if (i >= 0) state.draft.areas.splice(i, 1);
+    else state.draft.areas.push(id);
+    paint(root, state);
+    return;
+  }
+  const chip = e.target.closest("[data-chip]");
+  if (chip) {
+    state.draft.areas = state.draft.areas.filter(id => id !== chip.getAttribute("data-chip"));
+    paint(root, state);
+    return;
+  }
+  if (e.target.closest("[data-wx-continue]")) {
+    if (!normalize(state.draft)) { setMsg(root, "Choose the feeling that fits today."); return; }
+    state.view = "map";
+    paint(root, state);
+    return;
+  }
+  if (e.target.closest("[data-wx-back]")) {
+    state.view = state.view === "month" ? "week" : "today";
+    paint(root, state);
+    return;
+  }
+  if (e.target.closest("[data-wx-week]")) {
+    state.view = "week";
+    paint(root, state);
+    return;
+  }
+  if (e.target.closest("[data-wx-open-month]")) {
+    const d = parseDay(state.day);
+    state.y = d.getFullYear();
+    state.m = d.getMonth();
+    state.view = "month";
+    paint(root, state);
+    return;
+  }
+  const monthBtn = e.target.closest("[data-wx-month]");
+  if (monthBtn) {
+    const delta = Number(monthBtn.getAttribute("data-wx-month"));
+    const next = new Date(state.y, state.m + delta, 1);
+    const today = parseDay(state.day);
+    const cap = new Date(today.getFullYear(), today.getMonth(), 1);
+    const floor = new Date(today.getFullYear(), today.getMonth() - 18, 1);
+    if (next > cap || next < floor) return;
+    state.y = next.getFullYear();
+    state.m = next.getMonth();
+    paint(root, state);
+    return;
+  }
+  if (e.target.closest("[data-wx-save]")) { onSave(state, root); return; }
+  const practice = e.target.closest("[data-wx-practice]");
+  if (practice && window.FasciBreath && FasciBreath.openIntro) {
+    const id = practice.getAttribute("data-wx-practice");
+    root.remove();
+    FasciBreath.openIntro(id);
+    return;
+  }
+  if (e.target.closest("[data-wx-auth]")) {
+    try { sessionStorage.setItem("faWeatherDraft", JSON.stringify({ day: state.day, entry: state.draft })); } catch (err) {}
+    root.remove();
+    if (window.faAuthFor) window.faAuthFor(true, "lab");
+  }
+}
+async function open(){
+  if (typeof document === "undefined") return;
+  const old = document.getElementById("journalRoot");
+  if (old) old.remove();
+  const day = localDay();
+  const data = await loadAll();
+  const todayEntry = data.byDay[day];
+  const opened = parseDay(day);
+  const state = {
+    view: "today",
+    day,
+    draft: todayEntry ? { w: todayEntry.w, areas: todayEntry.areas.slice(), intensity: todayEntry.intensity, note: todayEntry.note } : { w: "", areas: [], intensity: 1, note: "" },
+    byDay: data.byDay,
+    notes: data.notes,
+    on: data.on,
+    y: opened.getFullYear(),
+    m: opened.getMonth()
+  };
+  const root = document.createElement("div");
+  root.id = "journalRoot";
+  root.className = "ptPop wx";
+  root.addEventListener("click", e => onClick(e, state));
+  root.addEventListener("input", e => onInput(e, state));
+  document.body.appendChild(root);
+  paint(root, state);
 }
 async function afterAuth(){
   let raw = "";
   try { raw = sessionStorage.getItem("faJournalDraft") || ""; } catch (e) {}
   const act = await actor();
-  if (!raw || !act.id) return;
-  try { sessionStorage.removeItem("faJournalDraft"); } catch (e) {}
-  let d = null;
-  try { d = JSON.parse(raw); } catch (e) {}
-  if (!d || !d.day || !d.body) return;
-  const res = await save(d.day, d.body);
-  if (window.showToast) showToast(res.ok ? "Saved" : ("Could not save. " + (res.error || "Try again.")));
+  if (raw && act.id) {
+    try { sessionStorage.removeItem("faJournalDraft"); } catch (e) {}
+    let d = null;
+    try { d = JSON.parse(raw); } catch (e) {}
+    if (d && d.day && d.body) {
+      const res = await save(d.day, d.body);
+      if (window.showToast) showToast(res.ok ? "Saved" : ("Could not save. " + (res.error || "Try again.")));
+    }
+  }
+  let weatherRaw = "";
+  try { weatherRaw = sessionStorage.getItem("faWeatherDraft") || ""; } catch (e) {}
+  if (!weatherRaw || !act.id) return;
+  try { sessionStorage.removeItem("faWeatherDraft"); } catch (e) {}
+  let w = null;
+  try { w = JSON.parse(weatherRaw); } catch (e) {}
+  if (!w || !w.day || !w.entry) return;
+  const res = await saveWeather(w.day, w.entry);
+  if (!res.ok) return;
+  if (window.showToast) showToast(res.where === "account" ? "Saved" : "Kept on this phone");
 }
-return { PROMPTS, TAGS, localDay, promptFor, tagOf, open, afterAuth };
+return {
+  PROMPTS, TAGS, WEATHERS, AREAS, DISCLAIMER,
+  localDay, promptFor, tagOf, open, afterAuth,
+  encodeWeather, parseWeather, streakCount, insightFor, practiceFor, weekDays, monthGrid, recallLine
+};
 });

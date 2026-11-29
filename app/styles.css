@@ -1243,3 +1243,63 @@ body.modInfoOpen>main{overflow:hidden}
 .ptPopErr:empty{display:none}
 .ptPost{width:100%;border-radius:14px;padding:13px;font-size:16px}
 .ptPost:disabled{opacity:.6}
+/* Body weather, inside the Daily Journal sheet. */
+.wx .ptPopTop b{font-size:16px;line-height:1.25}
+.wxBack{font-size:18px}
+.wxStreak{flex:none;border:1px solid #C99E67;color:#C99E67;border-radius:999px;padding:3px 8px;font-size:11px;letter-spacing:.2px;white-space:nowrap}
+.wxAsk{margin:2px 0 6px;font-size:22px;font-weight:560;line-height:1.25;color:#F3EDE4}
+.wxGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.wxFeel{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:96px;padding:10px;border-radius:16px;border:1px solid #1c4e55;background:#08262c;color:#F3EDE4;text-align:left}
+.wxFeel b{font-size:13.5px;font-weight:650;line-height:1.2}
+.wxFeel small{color:#9fb3b5;font-size:11px}
+.wxFeel[aria-pressed="true"]{border-color:#C99E67;background:#12383c;box-shadow:0 0 0 1px #C99E67}
+.wxIc{width:28px;height:28px;display:block}
+.wxIc svg,.wxMini svg{width:100%;height:100%;display:block}
+.wx .gold,.wx .ghost{width:100%;margin-top:8px}
+.wxWeekHead{display:flex;justify-content:space-between;width:100%;margin:16px 0 0;padding:0;border:0;background:none;color:#C99E67;font-size:11px;letter-spacing:1.2px;text-transform:uppercase}
+.wxStrip{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin:6px 0 12px}
+.wxDay{display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 0;border:0;background:none;color:#9fb3b5}
+.wxDay b{font-size:11px;font-weight:650;color:#F3EDE4}
+.wxMini{width:26px;height:26px;display:grid;place-items:center}
+.wxDay.isToday .wxMini{box-shadow:0 0 0 1.5px #C99E67;border-radius:50%}
+.wxEmpty{width:8px;height:8px;border-radius:50%;border:1px solid #3d5c60;display:block}
+.wxMapTop{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.wxMapTop .plusFine{margin:4px 0 8px}
+.wxNow{flex:none;color:#C99E67;font-size:13px;font-weight:650}
+.wxFigs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 8px}
+.wxFig{text-align:center}
+.wxStage{position:relative;width:min(100%,168px);margin:0 auto}
+.wxStage svg{display:block;width:100%;height:auto}
+.wxFigLbl{display:block;margin-top:2px;color:#9fb3b5;font-size:11px;letter-spacing:1.4px}
+.wxSpot{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;padding:0;border-radius:50%;border:1px solid #7ec9c366;background:#123f4644;box-shadow:none}
+.wxSpot.on{width:22px;height:22px;margin:-11px 0 0 -11px;border:1.5px solid #F0D7A4;background:#C99E6733;box-shadow:0 0 0 4px #C99E6755}
+.wxChips{display:flex;flex-wrap:wrap;gap:6px;min-height:8px;margin:0 0 8px}
+.wxChip{border:1px solid #C99E67;color:#C99E67;background:#C99E6718;border-radius:999px;padding:4px 10px;font-size:12px}
+.wxSlide{display:grid;gap:6px;margin:8px 0;color:#F3EDE4;font-size:14px}
+.wxRange{appearance:none;-webkit-appearance:none;width:100%;height:28px;margin:0;border:0;border-radius:0;padding:0;background:transparent}
+.wxRange::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,#1c4a50,#C99E67)}
+.wxRange::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:22px;height:22px;margin-top:-9px;border-radius:50%;background:#F3EDE4;border:3px solid #C99E67}
+.wxRange::-moz-range-track{height:4px;border-radius:4px;background:linear-gradient(90deg,#1c4a50,#C99E67)}
+.wxRange::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#F3EDE4;border:3px solid #C99E67}
+.wxScale{display:flex;justify-content:space-between;font-size:12px;color:#9fb3b5}
+.wxScale .on{color:#C99E67;font-weight:650}
+.wx .plusNote input{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid #C99E6755;background:#02191E;color:#F3EDE4;font:inherit;padding:10px}
+.wxInsight{background:#0c2428;border:1px solid #C99E6755;border-radius:16px;padding:14px;margin:8px 0}
+.wxInsight p{margin:0 0 8px;line-height:1.4}
+.wxSummary{margin-top:4px}
+.wxMonthNav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0}
+.wxMonthNav b{color:#F3EDE4;font-size:16px}
+.wxMonthNav .ptPopX:disabled{opacity:.35}
+.wxDow,.wxCal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.wxDow span{color:#9fb3b5;font-size:10px;letter-spacing:.4px}
+.wxCell{min-height:40px;color:#F3EDE4;font-size:12px;padding:4px 0 2px;border-radius:10px}
+.wxCell.isToday{box-shadow:inset 0 0 0 1.5px #C99E67}
+.wxDot{display:block;width:8px;height:8px;border-radius:50%;margin:3px auto 0}
+.wxLegend{display:flex;flex-wrap:wrap;gap:8px 12px;margin:12px 0;padding:0;list-style:none}
+.wxLegend li{display:flex;align-items:center;gap:6px;color:#9fb3b5;font-size:11px}
+.wxLegend .wxDot{margin:0}
+.wxRecall{background:#0a2c32;border:1px solid #C99E6744;border-radius:16px;padding:12px;margin-top:4px}
+.wxRecall small{color:#C99E67;letter-spacing:.8px;font-size:11px}
+.wxRecall p{margin:4px 0 0}
+.wxQuote{color:#d9d3ca;font-size:14px}
+.wxFeel:focus-visible,.wxSpot:focus-visible,.wxDay:focus-visible,.wxChip:focus-visible{outline:2px solid #C99E67;outline-offset:2px}

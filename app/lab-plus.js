@@ -124,7 +124,7 @@
     const price = FA_JOURNEY.priceShort(Date.now());
     box.className = "labTiles";
     box.innerHTML = '<button type="button" class="ltile" style="--tb:#16695f" data-journey><span class="ltIc" aria-hidden="true">☾</span><span class="ltTx"><b>21-day Breath Journey</b><small>21 gentle days</small><small>' + esc(price) + "</small></span></button>"
-      + '<button type="button" class="ltile journalTile" data-journal><span class="ltIc" aria-hidden="true">✎</span><span class="ltTx"><b>Daily Journal</b><small>A private note for today</small></span></button>'
+      + '<button type="button" class="ltile journalTile" data-journal><span class="ltIc" aria-hidden="true">✎</span><span class="ltTx"><b>Daily Journal</b><small>How your body feels today</small></span></button>'
       + '<button type="button" class="ltile" style="--tb:#463c6e" data-mood><span class="ltIc" aria-hidden="true">♡</span><span class="ltTx"><b>Mood Shift</b><small>How do you feel right now?</small></span></button>';
     tiles.parentNode.insertBefore(box, tiles);
   }
