@@ -38,6 +38,27 @@ test("a favourite keeps a safe link, a source line, and both actions", () => {
   assert.equal(FAV.isMissing({ message: "permission denied" }), false);
 });
 
+test("the picker and the saved list are A to Z, skipping a leading number", () => {
+  assert.equal(FAV.titleKey("4-7-8 Breathing"), "Breathing");
+  assert.equal(FAV.titleKey("21-day Breath Journey"), "day Breath Journey");
+  assert.equal(FAV.titleKey("Calendar 2027"), "Calendar 2027");
+  assert.equal(FAV.titleKey("  — apple"), "apple");
+  const titles = ["zebra", "4-7-8 Breathing", "Apple", "calm", "21-day Breath Journey"];
+  const got = FAV.sorted(titles.map(title => ({ title }))).map(r => r.title);
+  const opt = { sensitivity: "base", numeric: true };
+  const expect = titles.slice().sort((a, b) => FAV.titleKey(a).localeCompare(FAV.titleKey(b), undefined, opt) || a.localeCompare(b, undefined, opt));
+  assert.deepEqual(got, expect);
+  assert.ok(got.indexOf("Apple") < got.indexOf("4-7-8 Breathing"));
+  assert.ok(got.indexOf("4-7-8 Breathing") < got.indexOf("calm"));
+  assert.ok(got.indexOf("calm") < got.indexOf("zebra"));
+  const pick = FAV.choices().map(r => r.title);
+  const ordered = pick.slice().sort((a, b) => FAV.byTitle({ title: a }, { title: b }));
+  assert.deepEqual(pick, ordered);
+  const src = fs.readFileSync(path.join(__dirname, "favourites.js"), "utf8");
+  assert.match(src, /sorted\(readLocal/);
+  assert.match(src, /return saved/);
+});
+
 test("old Lab links for the journal and the quote still open, and the journey card drops Breath Buddy", () => {
   assert.equal(SHARE.redirectTarget("/lab/journal"), "/app/?lab=journal");
   assert.equal(SHARE.redirectTarget("/lab/quote"), "/app/?lab=quote");
