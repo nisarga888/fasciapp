@@ -1208,10 +1208,19 @@ document.addEventListener("click",e=>{const j=e.target.closest&&e.target.closest
 
 
 /* v0.23.131 Body Reading hub (admin only) */
-let scanSb=null;async function scanLoad(){const L=$("#scList");if(!L)return;if(!me){scanLanding();return}scanHub();
+let scanSb=null;
+async function scanClient(){
+ try{
+  const s=window.DB&&DB.session?await DB.session():null;
+  if(s&&s.user_id){if(!me)me=s;if(window.faSb){scanSb=window.faSb;return scanSb}}
+ }catch(e){}
+ if(!scanSb){const c=window.FASCIAPP_CONFIG||{};scanSb=window.supabase.createClient(c.SUPABASE_URL,c.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:false,detectSessionInUrl:false,storage:window.localStorage,storageKey:"fasciapp-auth"}})}
+ return scanSb;
+}
+async function scanLoad(){const L=$("#scList");if(!L)return;await scanClient();if(!me||!(me.user_id||me.id)){scanLanding();return}scanHub();
  L.innerHTML='<p class="scEm">Loading…</p>';
- try{if(!scanSb){const c=window.FASCIAPP_CONFIG||{};scanSb=window.supabase.createClient(c.SUPABASE_URL,c.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:false,detectSessionInUrl:false,storage:window.localStorage,storageKey:"fasciapp-auth"}})}
-  if(!(await scanAccess()))return;const {data,error}=await scanSb.from("assessments").select("id,client_name,created_at,report_ready_at,report").order("created_at",{ascending:false});if(error)throw error;const A=data||[];
+ try{const uid=me.user_id||me.id;
+  if(!(await scanAccess()))return;const {data,error}=await scanSb.from("assessments").select("id,client_name,created_at,report_ready_at,report").eq("owner_id",uid).order("created_at",{ascending:false});if(error)throw error;const A=data||[];
   $("#scCount").textContent="My assessments · "+A.length;
   L.innerHTML=A.length?A.map(a=>'<a class="scLi" href="assessment-results.html?id='+encodeURIComponent(a.id)+'"><div>'+esc(a.client_name||"Unnamed client")+'<small>'+new Date(a.created_at).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})+'</small></div><span class="scSt">'+(a.report_ready_at||a.report?"Ready":"Preparing")+'</span></a>').join(""):'<p class="scEm">No records yet.</p>'}
  catch(e){L.innerHTML='<p class="scEm">Could not load records. <a href="assessment-results.html" style="color:#C99E67">Open records</a></p>'}}
@@ -1250,7 +1259,7 @@ setTimeout(async()=>{let a=null;try{a=sessionStorage.getItem("fa_after")}catch(e
   setTimeout(async()=>{if(!me){try{me=await DB.session()}catch(e){}}if(paid)faPaidBanner();if(me){scanHub();show("scan");if(paid){setTimeout(scanLoad,3000);setTimeout(scanLoad,8000)}}else scanTrial()},1200)}
  if(q.get("scan")==="trial"){history.replaceState(null,"",location.pathname);setTimeout(async()=>{if(!me){try{me=await DB.session()}catch(e){}}if(me)show("scan");else scanTrial()},1200)}}catch(e){}}
 async function scanPlansCard(){const P=$("#profile");if(!P||!me)return;let C=$("#scPlans");
- try{if(!scanSb){const c=window.FASCIAPP_CONFIG||{};scanSb=window.supabase.createClient(c.SUPABASE_URL,c.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:false,detectSessionInUrl:false,storage:window.localStorage,storageKey:"fasciapp-auth"}})}
+ try{await scanClient();
  const {data}=await scanSb.rpc("fa_scan_status");if(!data){if(C)C.remove();return}
  let h;const B=window.FA_SCAN_BUY,N={practitioner:"Monthly · €25/month",pro:"Pro (old plan)",yearly:"Yearly · €150/year · 50% off",single:"Single scan · €3"};
  if(data.admin)h='<b>FasciApp Scan</b><p>Unlimited (admin) · '+data.scans_used+' scans</p>';
@@ -1266,7 +1275,7 @@ function faScanLeft(d,hub){const P={practitioner:"Monthly",pro:"Pro",yearly:"Yea
  else t="Unlimited scans";return hub?esc(P[d.plan]||d.plan)+" plan · "+t:t}
 document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("[data-scplans-go]");if(!a)return;e.preventDefault();show("scan");scanLanding("#pricing")});
 document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("[data-sctrial]");if(!a)return;e.preventDefault();scanTrial()});
-let scanEnsured=false;async function scanEnsure(){if(scanEnsured||!me)return;scanEnsured=true;try{if(!scanSb){const c=window.FASCIAPP_CONFIG||{};scanSb=window.supabase.createClient(c.SUPABASE_URL,c.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:false,detectSessionInUrl:false,storage:window.localStorage,storageKey:"fasciapp-auth"}})}await scanSb.rpc("fa_scan_status")}catch(e){scanEnsured=false}}
+let scanEnsured=false;async function scanEnsure(){if(scanEnsured||!me)return;scanEnsured=true;try{await scanClient();await scanSb.rpc("fa_scan_status")}catch(e){scanEnsured=false}}
 
 try{Object.defineProperty(window,"faMe",{get:()=>me})}catch(e){}
 

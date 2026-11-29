@@ -189,7 +189,7 @@ $$('input[type=range]').forEach(r=>r.oninput=()=>r.nextElementSibling.value=r.va
 $("#flags").onchange=()=>$("#warn").classList.toggle("on",!!$("#flags input:checked"));
 const EID=new URLSearchParams(location.search).get("id");let rec=null;{const cn=new URLSearchParams(location.search).get("client");if(cn&&!EID)addEventListener("DOMContentLoaded",()=>{const i=document.getElementById("client_name");if(i&&!i.value)i.value=cn.slice(0,80)})}
 const setImg=(v,src)=>{const l=$$("#photos .ph")[["front","side","back"].indexOf(v)];let i=l.querySelector("img");if(!i){i=document.createElement("img");l.prepend(i);const d=document.createElement("div");d.className="t";d.textContent=v+" ✓ tap to replace";l.append(d)}i.src=src;l.classList.add("ok")};
-async function loadRec(){const {data,error}=await sb.from("assessments").select("*").eq("id",EID).maybeSingle();if(error||!data){msg("Record not found.");return}
+async function loadRec(){if(!user||!user.id){msg("Please sign in to FasciApp first.");return}const {data,error}=await sb.from("assessments").select("*").eq("id",EID).eq("owner_id",user.id).maybeSingle();if(error||!data){msg("Record not found.");return}
  rec=data;$(".hero h1").textContent="Edit intake";$(".hero p").textContent="Update answers or replace photos, then save. The written assessment is kept.";
  $("#client_name").value=data.client_name||"";const d=Object.assign({},data.data||{},{red_flags:data.red_flags||[]});
  $$("[data-k]").forEach(el=>{const k=el.dataset.k,v=d[k];if(v==null)return;if(el.classList.contains("chips")){const a=[].concat(v);el.querySelectorAll("input").forEach(i=>i.checked=a.includes(i.value))}else{el.value=v;if(el.type=="range")el.nextElementSibling.value=v}});window.FA_unitsRefresh&&FA_unitsRefresh();
@@ -197,7 +197,27 @@ async function loadRec(){const {data,error}=await sb.from("assessments").select(
  $$("#steps a").forEach(a=>{if(a.dataset.s!=null){a.classList.remove("off");a.href="assessment-results.html?id="+EID+a.dataset.s}});
  $("#del").hidden=false;
  for(const v of ["front","side","back"])if(data["photo_"+v]){const r=await sb.storage.from("assessment-photos").createSignedUrl(data["photo_"+v],3600);if(r.data)setImg(v,r.data.signedUrl)}}
-let user=null;sb.auth.getSession().then(({data})=>{user=data.session&&data.session.user;if(!user){location.replace("./?scan=trial");return}$("#who").innerHTML=user?'Signed in as <b>'+user.email+'</b>':'Please <a style="color:var(--gold)" href="./">sign in to FasciApp</a> to save.';if(user&&EID)loadRec();if(user&&!EID){scanGate();startSteps()}});
+let user=null;
+async function profileUser(){
+ let early="";
+ try{
+  const raw=localStorage.getItem("fasciapp-auth");
+  const saved=raw?JSON.parse(raw):null;
+  early=saved&&(saved.refresh_token||(saved.currentSession&&saved.currentSession.refresh_token))||"";
+ }catch(e){}
+ let {data}=await sb.auth.getSession();
+ let u=data.session&&data.session.user;
+ if(!u||!u.id){
+  try{
+   const raw=localStorage.getItem("fasciapp-auth");
+   const saved=raw?JSON.parse(raw):null;
+   const token=(saved&&(saved.refresh_token||(saved.currentSession&&saved.currentSession.refresh_token)))||early;
+   if(token){const ref=await sb.auth.refreshSession({refresh_token:token});u=ref.data&&ref.data.session&&ref.data.session.user}
+  }catch(e){}
+ }
+ return u&&u.id?u:null;
+}
+profileUser().then(u=>{user=u;if(!user){location.replace("./?scan=trial");return}$("#who").innerHTML=user?'Signed in as <b>'+user.email+'</b>':'Please <a style="color:var(--gold)" href="./">sign in to FasciApp</a> to save.';if(EID)loadRec();else{scanGate();startSteps()}});
 const ev=(n,p)=>{try{window.FA_ev&&FA_ev(n,{props:p||{},source:"scan"})}catch(e){}};
 async function scanGate(){try{const {data,error}=await sb.rpc("fa_scan_status");if(error||!data)return;
  if(!data.allowed){const b=$("#go");b.disabled=true;b.textContent="No scans left";$("#msg").innerHTML='No scans left. <a style="color:var(--gold)" href="/scan/#pricing">Choose a plan to continue →</a>';ev("scan_gate_blocked",{plan:data.plan});return}

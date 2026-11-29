@@ -322,13 +322,32 @@ h3.mH .toIdx{float:right;margin-top:-4px}.subH2::after{order:2}
 <p class="faHelp" id="faHelp">Need help? <a href="mailto:hello@fasciapp.app">hello@fasciapp.app</a></p>
 </div><div class="toast" id="toast"></div>
 <script src="config.js?v=0.23.133"></script><script src="track.js?v=0.23.133"></script>
-<script src="notes.js?v=0.23.251"></script><script src="mer.js?v=0.23.232"></script><script src="anatomy.js?v=0.23.251"></script><script src="figures.js?v=0.23.251"></script><script src="mer-lines.js?v=0.23.251"></script><script src="mer-sessions.js?v=0.23.251"></script><script src="mer-v2.js?v=0.23.294"></script><script src="gifts.js?v=0.23.199"></script><script src="bbtrs.js?v=0.23.251"></script><script src="vendor/supabase-js-2.118.0.min.js"></script>
+<script src="notes.js?v=0.23.251"></script><script src="mer.js?v=0.23.232"></script><script src="anatomy.js?v=0.23.251"></script><script src="figures.js?v=0.23.251"></script><script src="mer-lines.js?v=0.23.251"></script><script src="mer-sessions.js?v=0.23.251"></script><script src="mer-v2.js?v=0.23.295"></script><script src="gifts.js?v=0.23.199"></script><script src="bbtrs.js?v=0.23.251"></script><script src="vendor/supabase-js-2.118.0.min.js"></script>
 <script>
 (function(){
 const C=window.FASCIAPP_CONFIG,sb=supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,storage:localStorage,storageKey:"fasciapp-auth"}});
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],E=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const id=new URLSearchParams(location.search).get("id");let cur=$("#vLoad"),row=null,timer=null,merCatalog;
-async function loadMerCatalog(){if(merCatalog)return merCatalog;const v=(window.FA_MER_V2&&FA_MER_V2.DATA_VERSION)||"0.23.294";
+const id=new URLSearchParams(location.search).get("id");let cur=$("#vLoad"),row=null,timer=null,merCatalog,viewer=null;
+async function profileUser(){
+ let early="";
+ try{
+  const raw=localStorage.getItem("fasciapp-auth");
+  const saved=raw?JSON.parse(raw):null;
+  early=saved&&(saved.refresh_token||(saved.currentSession&&saved.currentSession.refresh_token))||"";
+ }catch(e){}
+ let {data}=await sb.auth.getSession();
+ let u=data.session&&data.session.user;
+ if(!u||!u.id){
+  try{
+   const raw=localStorage.getItem("fasciapp-auth");
+   const saved=raw?JSON.parse(raw):null;
+   const token=(saved&&(saved.refresh_token||(saved.currentSession&&saved.currentSession.refresh_token)))||early;
+   if(token){const ref=await sb.auth.refreshSession({refresh_token:token});u=ref.data&&ref.data.session&&ref.data.session.user}
+  }catch(e){}
+ }
+ return u&&u.id?u:null;
+}
+async function loadMerCatalog(){if(merCatalog)return merCatalog;const v=(window.FA_MER_V2&&FA_MER_V2.DATA_VERSION)||"0.23.295";
  const names=["mer_modules","mer_strokes","mer_cards","routing","mer7_segments","homework_mapping","fascia_lines","mer_routing"];
  try{const parts=await Promise.all(names.map(n=>fetch("data/mer/"+n+".json?v="+v,{cache:"no-cache"}).then(res=>{if(!res.ok)throw new Error(n);return res.json()})));
   const cat={};names.forEach((n,i)=>cat[n]=parts[i]);if(!cat.mer_modules||!cat.mer_modules.modules||!cat.mer_cards||!cat.mer_cards.cards)throw new Error("shape");merCatalog=cat}catch(e){merCatalog=null}return merCatalog}
@@ -563,20 +582,20 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-mer-seg],[
  f.onclick=()=>{const n=cur();if(n)n.scrollIntoView({behavior:"smooth",block:"start"})};
  const upd=()=>{const n=cur();f.classList.toggle("on",!!n&&n.getBoundingClientRect().bottom<0)};addEventListener("scroll",upd,{passive:true});addEventListener("hashchange",upd);setInterval(upd,800)}
 window.onpopstate=()=>{if(!row||!row.report)return;goPart(hashStep(),false)};
-async function load(){const {data,error}=await sb.from("assessments").select("id,client_name,data,red_flags,photo_front,photo_side,photo_back,report,report_ready_at,created_at,via,opened_at").eq("id",id).maybeSingle();
+async function load(){if(!viewer||!viewer.id)return;const {data,error}=await sb.from("assessments").select("id,client_name,data,red_flags,photo_front,photo_side,photo_back,report,report_ready_at,created_at,via,opened_at").eq("id",id).eq("owner_id",viewer.id).maybeSingle();
  if(error||!data){$("#vList").innerHTML='<div class="prep"><h2>Record not found</h2><p>It may belong to another account.</p></div>';return show($("#vList"))}
  const first=!row;row=data;if(data.via==="client"&&!data.opened_at)sb.from("assessments").update({opened_at:new Date().toISOString()}).eq("id",data.id);$("#stepWrap").hidden=false;if(!data.report){show($("#vPrep"));step("bbtrs");timer=setTimeout(load,8000);return}
  await loadMerCatalog();renderRes(data);if(first)window.FA_ph&&FA_ph("assessment_results_open",{});if(first&&data.report_ready_at){try{window.FA_ev&&FA_ev("report_ready",{once:"rr",props:{},source:"scan"})}catch(e){}}
  /* v0.23.133: photos are deleted from storage once the report is ready (records created from 26 Oct 2026 on) */
  if(data.report_ready_at&&new Date(data.created_at)>=new Date("2026-10-26T12:00:00Z")){const P=["front","side","back"].map(v=>data["photo_"+v]).filter(Boolean);if(P.length)setTimeout(async()=>{try{const r=await sb.storage.from("assessment-photos").remove(P);if(!r.error)await sb.from("assessments").update({photo_front:null,photo_side:null,photo_back:null}).eq("id",data.id)}catch(e){}},4000)}goPart(hashStep(),false,first)}
-async function list(){const {data}=await sb.from("assessments").select("id,client_name,created_at,report_ready_at").order("created_at",{ascending:false});const A=data||[];
+async function list(){if(!viewer||!viewer.id)return;const {data}=await sb.from("assessments").select("id,client_name,created_at,report_ready_at").eq("owner_id",viewer.id).order("created_at",{ascending:false});const A=data||[];
  let h='<div class="hero"><div class="k">Fascia Lab</div><h1>Client records</h1><p>'+A.length+' assessment'+(A.length==1?'':'s')+'</p></div><input class="search" id="q" type="search" placeholder="Search by client name" autocomplete="off"><div id="recs"></div><a href="assessment.html" style="text-decoration:none"><button class="big">+ New assessment</button></a>';
  $("#vList").innerHTML=h;
  const paint=()=>{const q=$("#q").value.trim().toLowerCase(),f=A.filter(a=>(a.client_name||"").toLowerCase().includes(q));
   $("#recs").innerHTML=stag(f.length?f.map(a=>'<a class="card li" href="?id='+a.id+'"><div>'+E(a.client_name||"Unnamed client")+'<br><span>'+new Date(a.created_at).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})+'</span></div><span class="pill">'+(a.report_ready_at?"Ready":"Preparing")+'</span></a>').join(''):'<p style="text-align:center;color:var(--mut);margin-top:24px">'+(A.length?'No client matches.':'No records yet.')+'</p>')};
  $("#q").oninput=paint;paint();show($("#vList"))}
-sb.auth.getSession().then(({data})=>{if(!data.session){$("#vList").innerHTML='<div class="prep"><h2>Please sign in</h2><p><a style="color:var(--gold)" href="./?tab=lab">Sign in to FasciApp</a> to see your records.</p></div>';return show($("#vList"))}
- if(id){$("#back").href="assessment-results.html";$("#back").textContent="← Records";load()}else{$("#back").href="./";$("#back").textContent="← FasciApp";list()}});
+profileUser().then(user=>{if(!user){$("#vList").innerHTML='<div class="prep"><h2>Please sign in</h2><p><a style="color:var(--gold)" href="./?tab=lab">Sign in to FasciApp</a> to see your records.</p></div>';return show($("#vList"))}
+ viewer=user;if(id){$("#back").href="assessment-results.html";$("#back").textContent="← Records";load()}else{$("#back").href="./";$("#back").textContent="← FasciApp";list()}});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&row&&!row.report){clearTimeout(timer);load()}});
 })();
 </script><script>/* v0.23.168 back to Calendar & clients or the client. A reading pins its own client-record link. */(function(){function b(){try{var a=document.getElementById("back");if(a&&a.dataset.lock)return;var r=JSON.parse(sessionStorage.getItem("fa_ret")||"null");if(!r)return;if(!a)a=document.querySelector('a[href="./"]');if(a){a.href="./?go="+encodeURIComponent(r.go);a.textContent="← "+r.label}}catch(e){}}b();addEventListener("DOMContentLoaded",b);setTimeout(b,1200)})();</script></body></html>
