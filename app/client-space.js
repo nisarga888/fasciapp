@@ -71,7 +71,6 @@
   function iconTile(fap, bg, icon, title, sub) {
     return '<button type="button" class="ltile faT" data-fap="' + esc(fap) + '" style="--tb:' + bg + '"><span class="ltIc" aria-hidden="true">' + icon + '</span><span class="faTt"><b>' + esc(title) + "</b><small>" + esc(sub) + "</small></span></button>";
   }
-  const PREVIEW_NAME = "Eryk Dobosz";
   let model = { name: "", photo: "", email: "", scans: 0, preview: false, home: false, live: false, journal: [], favourites: [], sessions: [] };
   let preview = false;
   function previewing() { return preview; }
@@ -178,13 +177,13 @@
   }
   async function readRow() {
     const pack = await sessionOf();
-    if (!pack.sb || !pack.session) return { missing: false, row: null, session: pack.session };
+    if (!pack.sb || !pack.session) return { missing: false, row: null, session: pack.session, sb: pack.sb || null };
     const r = await pack.sb.from("account_kinds").select("kind,display_name,photo").eq("user_id", pack.session.user_id).maybeSingle();
     if (r.error) {
-      if (isMissing(r.error)) return { missing: true, row: null, session: pack.session };
-      return { missing: false, row: null, session: pack.session, error: r.error };
+      if (isMissing(r.error)) return { missing: true, row: null, session: pack.session, sb: pack.sb };
+      return { missing: false, row: null, session: pack.session, sb: pack.sb, error: r.error };
     }
-    return { missing: false, row: r.data, session: pack.session };
+    return { missing: false, row: r.data, session: pack.session, sb: pack.sb };
   }
   async function hasListing() {
     try {
@@ -208,14 +207,42 @@
   function rowsOf(value, max) {
     return Array.isArray(value) ? value.slice(0, max) : [];
   }
+  function firstText() {
+    for (let i = 0; i < arguments.length; i++) {
+      const s = String(arguments[i] == null ? "" : arguments[i]).trim();
+      if (s) return s.slice(0, 80);
+    }
+    return "";
+  }
+  function previewUserId(data) {
+    if (data && data.user_id) return String(data.user_id);
+    const saved = Object.values(accounts());
+    const hit = saved.find(a => String(a && a.email || "").toLowerCase() === "hypero@interia.pl");
+    return hit && hit.user_id ? String(hit.user_id) : "";
+  }
+  function resolveProfile(data, local) {
+    data = data || {};
+    local = local || {};
+    const split = data.user_id || Object.prototype.hasOwnProperty.call(data, "display_name") || Object.prototype.hasOwnProperty.call(data, "email_prefix");
+    const name = split
+      ? firstText(data.display_name, local.name, data.listing_name, data.full_name, data.meta_name, data.email_prefix)
+      : firstText(local.name, data.name);
+    const photo = split
+      ? pickPhoto(data.account_photo, local.photo, data.listing_photo, data.trainee_photo)
+      : pickPhoto(local.photo, data.photo);
+    return { name: name, photo: photo };
+  }
   function previewFromRpc(data) {
     if (typeof data === "string") {
       try { data = JSON.parse(data); } catch (e) { return null; }
     }
     if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+    const local = readLocal(previewUserId(data));
+    const who = resolveProfile(data, local);
     return {
-      name: String(data.name || "").trim().slice(0, 80),
-      photo: safePhoto(data.photo),
+      name: who.name,
+      photo: who.photo,
+      user_id: data.user_id || previewUserId(data),
       journal: rowsOf(data.journal, 80),
       favourites: rowsOf(data.favourites, 80),
       sessions: rowsOf(data.sessions, 100)
@@ -318,7 +345,7 @@
   async function prepare() {
     if (preview) {
       const got = await loadPreview(typeof window !== "undefined" ? window.faSb : null);
-      const name = (got && got.name) || (got ? PREVIEW_NAME : "");
+      const name = (got && got.name) || "";
       model = {
         name: name,
         photo: got ? got.photo : "",
@@ -356,6 +383,18 @@
       } catch (e) {}
     }
     if (!name && session.email) name = String(session.email).split("@")[0];
+    if (client && session.user_id && !preview) {
+      const serverName = (pack.row && pack.row.display_name) || "";
+      const serverPhoto = pickPhoto(pack.row && pack.row.photo);
+      const localName = String(local.name || "").trim().slice(0, 80);
+      const localPhoto = pickPhoto(local.photo);
+      const patch = { updated_at: new Date().toISOString() };
+      if (!serverName && localName) patch.display_name = localName;
+      if (!serverPhoto && localPhoto) patch.photo = localPhoto;
+      if (patch.display_name || patch.photo) {
+        client.from("account_kinds").update(patch).eq("user_id", session.user_id).then(() => {}, () => {});
+      }
+    }
     let scans = 0;
     if (client && session.user_id) {
       try {
@@ -459,6 +498,7 @@
       if (r.error && isMissing(r.error)) writeLocal(id, { name, photo });
       else if (r.error) { if (msg) msg.textContent = "Could not save yet. It is kept on this phone."; writeLocal(id, { name, photo }); }
       else {
+        writeLocal(id, { name, photo });
         const again = await pack.sb.from("account_kinds").select("user_id").eq("user_id", id).maybeSingle();
         if (!again.data) await pack.sb.from("account_kinds").insert(Object.assign({ user_id: id, kind: KIND }, row));
       }
@@ -547,7 +587,7 @@
   return {
     NAME, HOME_SUB, KIND, PRACT_NAME, PRACT_SUB, EMPTY, ADMIN_ID,
     esc, initials, safePhoto, pickPhoto, isMissing, isAdmin, authTitle, practTitle, decideKind,
-    profileTile, clientGrid, adminLink, accountBar, previewFromRpc, calendarHtml, journalHtml, favHtml, paintHome, previewing, act,
+    profileTile, clientGrid, adminLink, accountBar, previewFromRpc, resolveProfile, calendarHtml, journalHtml, favHtml, paintHome, previewing, act,
     kind, ensureClient, mount, startPreview, stopPreview, openCalendar, openProfile, rememberCurrent, forgetCurrent
   };
 });
