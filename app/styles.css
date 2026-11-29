@@ -1336,8 +1336,9 @@ body.modInfoOpen>main{overflow:hidden}
 .faHeadTx{flex:1;min-width:0;text-align:left}
 .faHeadTx b{display:block;font-family:Georgia,serif;font-weight:400;font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .faHeadTx small{display:block;color:#9fb3b5;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.faT[data-fap=journal]{background:linear-gradient(165deg,#f6ead4 0%,#e7d3ae 42%,#c99e67 100%)!important;color:#02191E}
-.faT[data-fap=journal] .faTt b,.faT[data-fap=journal] .faTt small,.faT[data-fap=journal] .ltIc{color:#02191E}
+.faT[data-fap=journal]{background:linear-gradient(165deg,#7d5c44 0%,#5c4332 100%)!important;color:#F3EDE4}
+.faT[data-fap=journal] .faTt b,.faT[data-fap=journal] .faTt small,.faT[data-fap=journal] .ltIc{color:#F3EDE4}
+.faT[data-fap=journal] .faTt small{opacity:1}
 .faT[data-fap=favs]{background:radial-gradient(circle at 72% 18%,#6a4452,#241820 78%)}
 #profView.faClean>.faHead,#profView.faClean .faHead{flex:0 0 100%}
 .favList{display:flex;flex-direction:column;gap:8px;margin-top:12px}
