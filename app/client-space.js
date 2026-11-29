@@ -121,7 +121,7 @@
   }
   function adminLink(userId) {
     if (!isAdmin(userId)) return "";
-    return '<button type="button" class="csAdmin" data-fap="clientpreview">Preview as ' + esc(NAME) + " user</button>";
+    return '<button type="button" class="csAdmin" data-fap="clientpreview">Preview my ' + esc(NAME) + "</button>";
   }
   function paintHome(doc) {
     const d = doc || (typeof document !== "undefined" ? document : null);

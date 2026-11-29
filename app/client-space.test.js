@@ -71,8 +71,16 @@ test("kind stays client only when the account says so, and a listing stays a pra
 test("the admin preview uses the same admin id and the SQL hides the test listing without deleting it", () => {
   assert.equal(SPACE.isAdmin("fea03ec6-5408-494d-8848-228c34f357de"), true);
   assert.equal(SPACE.isAdmin("00000000-0000-4000-8000-000000000000"), false);
-  assert.match(SPACE.adminLink("fea03ec6-5408-494d-8848-228c34f357de"), /Preview as Client Space user/);
+  const adminBtn = SPACE.adminLink("fea03ec6-5408-494d-8848-228c34f357de");
+  assert.match(adminBtn, /Preview my Client Space/);
+  assert.match(adminBtn, /data-fap="clientpreview"/);
+  assert.equal(adminBtn.includes("Preview as"), false);
   assert.equal(SPACE.adminLink("00000000-0000-4000-8000-000000000000"), "");
+  assert.equal(SPACE.clientGrid().includes("Preview my Client Space"), false);
+  const preview = SPACE.clientGrid({ preview: true, name: "Ada" });
+  assert.match(preview, /My Profile/);
+  assert.match(preview, /Back to my profile/);
+  assert.equal(preview.includes("Preview my Client Space"), false);
   const sql = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261129210000_client_space.sql"), "utf8");
   assert.match(sql, /create table if not exists public\.account_kinds/);
   assert.match(sql, /kind in \('client', 'practitioner'\)/);
@@ -86,7 +94,12 @@ test("the admin preview uses the same admin id and the SQL hides the test listin
   assert.equal(sql.includes("delete from public.practitioners"), false);
   assert.equal(/password/i.test(sql), false);
   const cal = fs.readFileSync(path.join(__dirname, "cal.js"), "utf8");
-  assert.match(cal, /faPhotoTile|profileTile/);
-  assert.match(cal, /My Profile/);
+  assert.equal(/profileTile|faPhotoTile|Photo, name and details|mineTile/.test(cal), false);
+  assert.equal((cal.match(/adminLink/g) || []).length, 1);
+  assert.match(cal, /\+preview\+'<div class="faGrid">'/);
+  assert.equal(/<\/div>'\+\(window\.FA_SPACE\?FA_SPACE\.adminLink/.test(cal), false);
+  assert.match(cal, /My Journal/);
+  assert.match(cal, /My Favourites/);
+  assert.match(cal, /Calendar &amp; clients/);
   assert.match(cal, /dataset\.space==="client"/);
 });
