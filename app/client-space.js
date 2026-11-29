@@ -33,7 +33,7 @@
   }
   function isMissing(err) {
     const msg = String((err && (err.message || err.code || err)) || "").toLowerCase();
-    return /account_kinds|schema cache|could not find|does not exist|pgrst205|42p01|fa_my_booked_sessions/.test(msg);
+    return /account_kinds|schema cache|could not find|does not exist|pgrst202|pgrst205|42p01|42883|fa_my_booked_sessions|fa_admin_client_preview/.test(msg);
   }
   function isAdmin(userId) {
     try { if (typeof window !== "undefined" && window.FA_TR && window.FA_TR.isAdminUser) return window.FA_TR.isAdminUser(userId); } catch (e) {}
@@ -64,7 +64,8 @@
   function iconTile(fap, bg, icon, title, sub) {
     return '<button type="button" class="ltile faT" data-fap="' + esc(fap) + '" style="--tb:' + bg + '"><span class="ltIc" aria-hidden="true">' + icon + '</span><span class="faTt"><b>' + esc(title) + "</b><small>" + esc(sub) + "</small></span></button>";
   }
-  let model = { name: "", photo: "", email: "", scans: 0, preview: false, home: false };
+  const PREVIEW_NAME = "Eryk Dobosz";
+  let model = { name: "", photo: "", email: "", scans: 0, preview: false, home: false, live: false, journal: [], favourites: [], sessions: [] };
   let preview = false;
   function previewing() { return preview; }
   function whenLabel(iso, tz) {
@@ -106,7 +107,11 @@
     if (model.home) return homeBlock();
     const name = model.name || "Your name";
     const scans = model.scans > 0 ? iconTile("scan", "#4a3f5e", "◎", "My Scans", "Assessments you already have") : "";
-    const banner = model.preview ? '<p class="csPrevNote">Preview · ' + esc(NAME) + ". This does not change your practitioner account.</p>" : "";
+    const banner = model.preview
+      ? (model.live
+        ? '<p class="csPrevNote">Previewing: ' + esc(name) + " (" + esc(NAME) + ", read-only)</p>"
+        : '<p class="csPrevNote">Preview · ' + esc(NAME) + ". This does not change your practitioner account.</p>")
+      : "";
     const extra = model.preview
       ? '<button type="button" class="ghost csLink" data-fap="chome">See the home screen</button><button type="button" class="ghost csLink" data-fap="cend">Back to my profile</button>'
       : '<button type="button" class="ghost csLink" data-fap="clab">Fascia Lab</button><button type="button" class="csLink csPract" data-fap="cpract">I\'m a practitioner – add me to the map</button>';
@@ -179,6 +184,49 @@
     return decided;
   }
   async function ensureClient() { return kind(); }
+  function rowsOf(value, max) {
+    return Array.isArray(value) ? value.slice(0, max) : [];
+  }
+  async function loadPreview(sb) {
+    let r;
+    try { r = await sb.rpc("fa_admin_client_preview"); } catch (e) { return null; }
+    if (!r || r.error || !r.data || typeof r.data !== "object") return null;
+    const data = r.data;
+    return {
+      name: String(data.name || "").trim().slice(0, 80),
+      photo: safePhoto(data.photo),
+      journal: rowsOf(data.journal, 80),
+      favourites: rowsOf(data.favourites, 80),
+      sessions: rowsOf(data.sessions, 100)
+    };
+  }
+  function entryText(row) {
+    const body = String((row && row.body) || "");
+    if (row && row.mood === "weather") {
+      let note = "";
+      let weather = "";
+      try {
+        const o = JSON.parse(body);
+        weather = o && o.w ? String(o.w) : "";
+        note = o && o.note ? String(o.note) : "";
+      } catch (e) {}
+      return ("Body weather" + (weather ? " · " + weather : "") + (note ? " · " + note : "")).slice(0, 180);
+    }
+    return body.replace(/\s+/g, " ").trim().slice(0, 500);
+  }
+  function journalHtml(rows) {
+    rows = Array.isArray(rows) ? rows : [];
+    if (!rows.length) return '<p class="csEmpty">No journal entries yet.</p>';
+    return '<ul class="csCal">' + rows.map(r => {
+      const when = r.day || whenLabel(r.created_at) || "Note";
+      return "<li><b>" + esc(when) + "</b><small>" + esc(entryText(r)) + "</small></li>";
+    }).join("") + "</ul>";
+  }
+  function favHtml(rows) {
+    rows = Array.isArray(rows) ? rows : [];
+    if (!rows.length) return '<p class="csEmpty">No favourites yet.</p>';
+    return '<ul class="csCal">' + rows.map(r => "<li><b>" + esc(r.title || "Saved") + "</b><small>" + esc(r.source || "") + "</small></li>").join("") + "</ul>";
+  }
   async function prepare() {
     const pack = await readRow();
     const session = pack.session || {};
@@ -196,13 +244,27 @@
     }
     if (!name && session.email) name = String(session.email).split("@")[0];
     let scans = 0;
-    if (pack.sb) {
+    if (pack.sb && !preview) {
       try {
         const r = await pack.sb.from("assessments").select("id", { count: "exact", head: true });
         if (r && !r.error) scans = r.count || 0;
       } catch (e) {}
     }
-    model = { name: name, photo: photo, email: session.email || "", scans: scans, preview: preview, home: false };
+    let journal = [], favourites = [], sessions = [], live = false, email = session.email || "";
+    if (preview && pack.sb) {
+      const got = await loadPreview(pack.sb);
+      if (got) {
+        name = got.name || PREVIEW_NAME;
+        photo = got.photo;
+        email = "";
+        scans = 0;
+        journal = got.journal;
+        favourites = got.favourites;
+        sessions = got.sessions;
+        live = true;
+      }
+    }
+    model = { name: name, photo: photo, email: email, scans: scans, preview: preview, home: false, live: live, journal: journal, favourites: favourites, sessions: sessions };
   }
   function toast(msg) { try { if (window.showToast) window.showToast(msg); } catch (e) {} }
   function shell(html, label) {
@@ -213,7 +275,23 @@
     d.onclick = e => { if (e.target.closest("[data-csx]")) d.remove(); };
     return d;
   }
+  function openJournal() {
+    const fine = '<p class="plusFine">Read-only. Journal entries from this Client Space account.</p>';
+    const body = model.live ? fine + journalHtml(model.journal) : fine + '<p class="csEmpty">Preview data is not available yet.</p>';
+    shell(body, "My Journal");
+  }
+  function openFavourites() {
+    const fine = '<p class="plusFine">Read-only. Favourites saved on this Client Space account.</p>';
+    const body = model.live ? fine + favHtml(model.favourites) : fine + '<p class="csEmpty">Preview data is not available yet.</p>';
+    shell(body, "My Favourites");
+  }
   async function openCalendar() {
+    if (preview) {
+      const fine = '<p class="plusFine">Read-only. Sessions booked for this Client Space account.</p>';
+      const body = model.live ? fine + calendarHtml(model.sessions) : fine + '<p class="csEmpty">Preview data is not available yet.</p>';
+      shell(body, "My Calendar");
+      return;
+    }
     const pack = await sessionOf();
     let rows = [];
     let note = "";
@@ -350,6 +428,8 @@
   function act(f) {
     if (f === "cprofile") return openProfile();
     if (f === "ccal") return openCalendar();
+    if (f === "journal") { if (preview) return openJournal(); if (window.FA_JOURNAL) return window.FA_JOURNAL.open(); return; }
+    if (f === "favs") { if (preview) return openFavourites(); if (window.FA_KEEP) return window.FA_KEEP.open(); return; }
     if (f === "clab") { if (window.show) window.show("learn"); return; }
     if (f === "cpract") return becomePractitioner();
     if (f === "chome") { model.home = true; if (window.faPanels) window.faPanels(); return; }
@@ -365,7 +445,7 @@
   return {
     NAME, HOME_SUB, KIND, PRACT_NAME, PRACT_SUB, EMPTY, ADMIN_ID,
     esc, initials, safePhoto, isMissing, isAdmin, authTitle, practTitle, decideKind,
-    profileTile, clientGrid, adminLink, calendarHtml, paintHome, previewing, act,
+    profileTile, clientGrid, adminLink, calendarHtml, journalHtml, favHtml, paintHome, previewing, act,
     kind, ensureClient, mount, startPreview, stopPreview, openCalendar, openProfile
   };
 });
