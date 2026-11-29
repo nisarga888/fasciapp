@@ -8,7 +8,7 @@ function lastEmail(){try{return localStorage.getItem(LAST_EMAIL_KEY)||""}catch(e
 function fillLastEmail(){const el=$("#email");if(el&&!el.value)el.value=lastEmail()}
 const CFG=window.FASCIAPP_CONFIG||{};const MSG_ON=!!(CFG.FEATURES&&CFG.FEATURES.messaging);
 var pendingBreath=null,pendingWatch=null,pendingLab=null,labPend=null,MSG_OK=false,msgs=[],chatWith=null,pollT=null,unsub=null,pendingChat=null;
-let me=null,people=[],here=null,map,layer,threads,photoData=null,signUpMode=true,didFit=false,labelZoom=8,lastLabels=null;
+let me=null,people=[],here=null,map,layer,threads,photoData=null,signUpMode=true,authIntent="",openPractitioner=false,didFit=false,labelZoom=8,lastLabels=null;
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const all=()=>DEMO.concat(people);
 const SUG=['BBTRS', 'BBTRS online', 'MER', 'Breathwork', 'Craniosacral', 'Massage', 'Somatic therapy', 'Trauma therapy', 'Yoga'];let myMods=[];
@@ -119,15 +119,23 @@ async function paintFromCache(){await loadPCache();const c=cachedPeople();if(!c|
 
 // navigation
 $("#goLook").onclick=()=>show("map");$("#authLook").onclick=e=>{e.preventDefault();show("map")};
-async function goPractitioner(){if(!me){me=await DB.session().catch(()=>null);hdr()}
- if(me){show("profile");return}fillLastEmail();setMode(false);show("auth")}
+async function goPractitioner(){if(window.FA_SPACE&&FA_SPACE.previewing()){FA_SPACE.stopPreview();return}
+ if(!me){me=await DB.session().catch(()=>null);hdr()}
+ if(me){if(window.FA_SPACE&&await FA_SPACE.kind()==="client"){await FA_SPACE.becomePractitioner();return}show("profile");return}fillLastEmail();setMode(false,"practitioner");show("auth")}
 $("#goPract").onclick=()=>goPractitioner();
+async function goClient(){if(window.FA_SPACE&&FA_SPACE.previewing()){show("profile");return}
+ if(!me){me=await DB.session().catch(()=>null);hdr()}
+ if(me){show("profile");return}fillLastEmail();setMode(true,"client");show("auth")}
+const goClientBtn=$("#goClient");if(goClientBtn)goClientBtn.onclick=()=>goClient();
 $$("[data-go]").forEach(b=>b.onclick=()=>{if(b.closest("#auth")&&pendingLab){const pl=pendingLab;pendingLab=null;faLabAuthHide();labPend={section:pl.section,slug:"",item:null,shared:true};show("learn");return}if(b.closest("#auth"))faLabAuthHide();show(b.dataset.go)});
 const logoHome=$("#logoHome");if(logoHome)logoHome.onclick=()=>show("splash");
 $$("nav button").forEach(b=>b.onclick=()=>{if(b.dataset.t==="list"&&$("#list").classList.contains("active")&&window.faListHome){faListHome();return}show(b.dataset.t)});
 $("#hIn").onclick=()=>{pendingLab=null;faLabAuthHide();fillLastEmail();show("auth")};
 $("#hEdit").onclick=async()=>{if(!me){me=await DB.session().catch(()=>null);hdr()}if(me)show("profile");else{fillLastEmail();show("auth")}};
-async function logout(){closeChat();if(unsub){unsub();unsub=null}msgUid=null;me=null;msgs=[];sess=[];sessLoaded=false;photoData=null;faBbtrsCard(false);hdr();show("splash");$("#unread").hidden=true;DB.signOut().catch(()=>{}).then(()=>refresh())}
+async function logout(){closeChat();if(unsub){unsub();unsub=null}msgUid=null;me=null;msgs=[];sess=[];sessLoaded=false;photoData=null;authIntent="";if(window.FA_SPACE&&FA_SPACE.previewing())FA_SPACE.stopPreview(true);faBbtrsCard(false);const pv=$("#profView");if(pv)delete pv.dataset.space;hdr();show("splash");$("#unread").hidden=true;DB.signOut().catch(()=>{}).then(()=>refresh())}
+window.faLogout=logout;
+window.faReloadProf=()=>{profEdit=false;wantForm=false;loadProf()};
+window.faBecomePractitioner=()=>{openPractitioner=true;const v=$("#profView");if(v)delete v.dataset.space;profEdit=true;wantForm=true;show("profile")};
 $("#hOut").onclick=logout;$("#pOut").onclick=logout;
 
 // auth
@@ -137,13 +145,14 @@ function showForgot(){try{FaCaptcha.mount("forgot")}catch(e){}$("#authForm").hid
 function showResetForm(){show("auth");$("#authForm").hidden=true;$("#forgotForm").hidden=true;$("#resetForm").hidden=false;
  $("#authTitle").textContent="Set new password";$$(".seg").forEach(s=>s.hidden=true);
  $("#authLook").parentElement.hidden=true;$("#resetMsg").textContent="";$("#newPw").value="";$("#newPw2").value="";DB.session().then(s=>{if(s&&s.email)$("#resetUser").value=s.email}).catch(()=>{})}
-function setMode(up){signUpMode=up;showAuthMain();fillLastEmail();$$(".seg").forEach(s=>s.hidden=false);
+function faAuthHeading(up){if(pendingLab)return faLabAuthTitle(up);if(window.FA_SPACE){if(authIntent==="client")return FA_SPACE.authTitle(up);if(authIntent==="practitioner")return FA_SPACE.practTitle(up)}return up?"Create your free account":"Welcome back"}
+function setMode(up,intent){if(intent===undefined)authIntent="";else authIntent=intent||"";signUpMode=up;showAuthMain();fillLastEmail();$$(".seg").forEach(s=>s.hidden=false);
  $("#tabUp").classList.toggle("on",up);$("#tabIn").classList.toggle("on",!up);
- $("#authTitle").textContent=faLabAuthTitle(up);$("#authBtn").textContent=up?"Create account":"Sign in";$("#authMsg").textContent="";
+ $("#authTitle").textContent=faAuthHeading(up);$("#authBtn").textContent=up?"Create account":"Sign in";$("#authMsg").textContent="";
  $("#pw").autocomplete=up?"new-password":"current-password";$("#agreeL").hidden=!up;$("#newsL").hidden=!up;$("#forgotWrap").hidden=up}
-$("#tabUp").onclick=()=>setMode(true);$("#tabIn").onclick=()=>setMode(false);
+$("#tabUp").onclick=()=>setMode(true,authIntent);$("#tabIn").onclick=()=>setMode(false,authIntent);
 $("#forgotLink").onclick=e=>{e.preventDefault();showForgot()};
-$("#forgotBack").onclick=()=>{setMode(false)};
+$("#forgotBack").onclick=()=>{setMode(false,authIntent)};
 $("#forgotForm").onsubmit=async e=>{e.preventDefault();const em=$("#forgotEmail").value.trim().toLowerCase(),m=$("#forgotMsg");
  if(!em){m.textContent="Please enter your email.";return}m.textContent="Sending…";
  $("#forgotSent").hidden=true;
@@ -160,7 +169,7 @@ $("#resetForm").onsubmit=async e=>{e.preventDefault();const a=$("#newPw").value,
   try{const u=new URL(location.href);u.searchParams.delete("reset");history.replaceState({},"",u.pathname+u.search+u.hash.replace(/access_token=[^&]+/g,""))}catch(e){}
   hdr();await refresh();msgInit();setTimeout(()=>show("profile"),600)}catch(err){m.textContent=err.message||"Could not update password."}};
 $("#authForm").onsubmit=async e=>{e.preventDefault();formAuth=true;const em=$("#email").value.trim().toLowerCase(),pw=$("#pw").value,m=$("#authMsg");if(signUpMode&&!$("#agree").checked){m.textContent="Please confirm you are 18+ and accept the Terms and Privacy Policy.";return}m.textContent="…";
- try{me=signUpMode?await DB.signUp(em,pw,{news_optin:!!$("#newsOpt").checked}):await DB.signIn(em,pw);rememberEmail(em);try{if(window.PasswordCredential&&navigator.credentials)navigator.credentials.store(new PasswordCredential({id:em,password:pw,name:em})).catch(()=>{})}catch(x){}m.textContent="";hdr();refresh();msgInit();const next=pendingChat,nb=pendingBreath,nw=pendingWa,wv=pendingWatch,pl=pendingLab,pc=pendingContact;pendingChat=null;pendingBreath=null;pendingWa=null;pendingWatch=null;pendingLab=null;pendingContact=null;clearContactReturn();faLabAuthHide();if(window.FA_PLUS)FA_PLUS.afterAuth();let rateDraft=null;try{rateDraft=JSON.parse(sessionStorage.getItem("fa_rate")||"null")}catch(e){}try{sessionStorage.removeItem("fa_rate")}catch(e){}if(pl&&me){show("learn");setTimeout(()=>{try{faLabArrive(pl.section,pl.slug)}catch(x){}},250)}else if(nw){backToPract(nw,pc)}else if(wv&&me){show("learn");setTimeout(()=>{try{labView("watch");openVideo(wv.id,wv.title)}catch(x){}},250)}else if(nb){show("learn");if(nb!=="lab")setTimeout(()=>{try{FasciBreath.openIntro(nb)}catch(x){}},200)}else if(next){show("inbox");openChat(next)}else if(rateDraft&&rateDraft.id&&window.faReturnToRate){faReturnToRate(rateDraft)}else if((()=>{try{return sessionStorage.getItem("fa_after")==="move"}catch(e){return false}})()){try{sessionStorage.removeItem("fa_after")}catch(e){}faStartMove()}else show("profile")}catch(err){m.textContent=err.message}};
+ try{me=signUpMode?await DB.signUp(em,pw,{news_optin:!!$("#newsOpt").checked,account_type:authIntent==="client"?"client":""}):await DB.signIn(em,pw);if(me&&signUpMode&&authIntent==="client"&&!me.existing&&window.FA_SPACE){try{await FA_SPACE.ensureClient()}catch(x){}}rememberEmail(em);try{if(window.PasswordCredential&&navigator.credentials)navigator.credentials.store(new PasswordCredential({id:em,password:pw,name:em})).catch(()=>{})}catch(x){}m.textContent="";hdr();refresh();msgInit();const next=pendingChat,nb=pendingBreath,nw=pendingWa,wv=pendingWatch,pl=pendingLab,pc=pendingContact;pendingChat=null;pendingBreath=null;pendingWa=null;pendingWatch=null;pendingLab=null;pendingContact=null;clearContactReturn();faLabAuthHide();if(window.FA_PLUS)FA_PLUS.afterAuth();let rateDraft=null;try{rateDraft=JSON.parse(sessionStorage.getItem("fa_rate")||"null")}catch(e){}try{sessionStorage.removeItem("fa_rate")}catch(e){}if(pl&&me){show("learn");setTimeout(()=>{try{faLabArrive(pl.section,pl.slug)}catch(x){}},250)}else if(nw){backToPract(nw,pc)}else if(wv&&me){show("learn");setTimeout(()=>{try{labView("watch");openVideo(wv.id,wv.title)}catch(x){}},250)}else if(nb){show("learn");if(nb!=="lab")setTimeout(()=>{try{FasciBreath.openIntro(nb)}catch(x){}},200)}else if(next){show("inbox");openChat(next)}else if(rateDraft&&rateDraft.id&&window.faReturnToRate){faReturnToRate(rateDraft)}else if((()=>{try{return sessionStorage.getItem("fa_after")==="move"}catch(e){return false}})()){try{sessionStorage.removeItem("fa_after")}catch(e){}faStartMove()}else show("profile")}catch(err){m.textContent=err.message}};
 
 // helpers
 function dist1(p,from){const R=6371,r=x=>x*Math.PI/180,dl=r(p.lat-from[0]),dg=r(p.lng-from[1]);const a=Math.sin(dl/2)**2+Math.cos(r(from[0]))*Math.cos(r(p.lat))*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(a))}
@@ -395,7 +404,10 @@ function renderList(){renderNewJ();const ps=filtered().filter(p=>!nearScope||nea
 let profEdit=false,wantForm=false;
 function faBbtrsCard(on){const el=document.querySelector(".bbtrsEntry");if(el)el.hidden=!on}
 async function faOwnTrainee(){let row=null;try{row=await (window.faTraineeRow?faTraineeRow():null)}catch(e){row=null}return row&&me&&String(row.user_id||"")===String(me.user_id)&&!row.is_test?row:null}
-async function loadProf(){await fillProf();if(!me){faBbtrsCard(false);return}const p=await DB.mine().catch(()=>null);const has=!!(p&&(p.name||p.address||p.city));const own=await faOwnTrainee();faBbtrsCard(!!own);const v=$("#profView"),f=$("#profForm");$("#pCancel").hidden=false;if(has)logCard();else $("#logCard").hidden=true;{const h=document.querySelector("#profile h2");if(h)h.textContent=(!has&&!profEdit)?"My profile":"My practitioner profile"}
+async function loadProf(){await fillProf();if(!me){openPractitioner=false;faBbtrsCard(false);return}
+ if(!openPractitioner&&window.FA_SPACE&&(FA_SPACE.previewing()||await FA_SPACE.kind()==="client")){await FA_SPACE.mount();return}
+ openPractitioner=false;
+ const vSpace=$("#profView");if(vSpace)delete vSpace.dataset.space;const p=await DB.mine().catch(()=>null);const has=!!(p&&(p.name||p.address||p.city));const own=await faOwnTrainee();faBbtrsCard(!!own);const v=$("#profView"),f=$("#profForm");$("#pCancel").hidden=false;if(has)logCard();else $("#logCard").hidden=true;{const h=document.querySelector("#profile h2");if(h)h.textContent=(!has&&!profEdit)?"My profile":(window.FA_SPACE?FA_SPACE.PRACT_NAME:"Practitioner Space")}
  v.dataset.listed=has?"1":"0";v.dataset.traineeHub=own&&!has?"1":"";
  if(!has&&!profEdit){const photo=own&&window.FA_TR&&FA_TR.safePhoto?FA_TR.safePhoto(own.photo):"";profViewB({name:own?String(own.name||"").trim():"",practice_name:"",city:"",country:"",address:"",bio:"",phone:"",email:"",website:"",website2:"",instagram:"",mods:[],locations:[],photo:photo||null,consent:false,whatsapp:false,news_optin:!!(me&&me.news_optin)},v,f);return}
  if(has&&!profEdit){profViewB(p,v,f);return}
@@ -1184,6 +1196,7 @@ bSet.innerHTML=`<div class="peDim"></div><div class="peBox bSetBox" role="dialog
 function bSetPaint(p){const sw=(k,on)=>`<label class="bSw"><input type="checkbox" data-tgl="${k}"${on?" checked":""}><i></i></label>`;
  bSet.querySelector(".bSetL").innerHTML=`<div class="bTgl"><span class="ic">📰</span><span class="sb"><b>FasciApp newsletter</b><small>New videos, free sessions, practitioners near you. Unsubscribe any time.</small></span>${sw("news_optin",!!p.news_optin)}</div>`}
 function bSetOpen(p){bSetPaint(p);bSet.querySelector(".bSetMsg").textContent="";const who=$("#acctWho");if(who)who.textContent=me&&me.email?"Login email: "+me.email:"";bSet.hidden=false;document.body.classList.add("peOpen");if(window.faH)faH.push("pe")}
+window.faOpenAccount=bSetOpen;
 function bSetHide(){bSet.hidden=true;if(!peSec)document.body.classList.remove("peOpen")}
 function bSetClose(){if(bSet.hidden)return;bSetHide();if(window.faH)faH.pop("pe")}
 bSet.addEventListener("click",e=>{if(e.target.closest(".peX")||e.target.closest(".bSetDone")||e.target.classList.contains("peDim"))bSetClose()});
