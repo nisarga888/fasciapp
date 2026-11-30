@@ -40,6 +40,15 @@ test("the break shifts the start times, and a week summarizes", () => {
   assert.equal(BOOK.slotCount(slots), 10);
   assert.equal(BOOK.slotFace("2026-12-01T09:00:00.000Z", "Europe/Warsaw", "Warsaw", "Europe/London"), "10:00 Warsaw · 09:00 your time");
   assert.equal(BOOK.slotFace("2026-12-01T09:00:00.000Z", "Europe/Warsaw", "Warsaw", "Europe/Warsaw"), "10:00");
+  assert.deepEqual(BOOK.weekKeys("2026-11-30", 0), ["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06"]);
+  assert.equal(BOOK.rangeText(BOOK.weekKeys("2026-11-30", 0)), "30 Nov – 6 Dec");
+  assert.equal(BOOK.rangeText(BOOK.weekKeys("2026-11-30", 1)), "7–13 Dec");
+  assert.equal(BOOK.shiftLine("Warsaw", "Europe/Warsaw", 60), "Times in Warsaw time · your time is +1h");
+  assert.equal(BOOK.shiftLine("Warsaw", "Europe/Warsaw", 0), "Times in Warsaw time");
+  const offer = editor.slice(editor.indexOf("function paintOffer"), editor.indexOf("async function linkedUser"));
+  assert.match(offer, /Next 7 days/);
+  assert.match(offer, /class="bkTime"/);
+  assert.equal(offer.includes("slotFace"), false);
 });
 
 test("a guest needs a name and one way to be reached", () => {

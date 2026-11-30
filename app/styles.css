@@ -1495,6 +1495,22 @@ button.csAct{display:block;width:100%;min-height:48px;margin:0 0 10px;border-rad
 .bkNews{display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-size:14px;line-height:1.35}
 .bkNews input{width:18px;height:18px;margin:2px 0 0;flex:none}
 .bkDay{margin:8px 0}
+.bkMeta{margin:4px 0 8px;color:#9fb3b5}
+.bkNav{display:flex;align-items:center;gap:6px;margin:4px 0 8px}
+.bkNav b{flex:1;min-width:0;text-align:center;font-size:15px;font-weight:600;line-height:1.3}
+.bkStep{flex:none;width:44px;height:44px;padding:0;border-radius:12px;border:1px solid #C99E67;background:#02191E;color:#F3EDE4;font-size:24px;line-height:1}
+.bkStep:disabled{opacity:.35}
+.bkWeek{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.bkWeek .bkPill{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:48px;padding:4px 0;border-radius:12px;border:1px solid #C99E6755;background:#02191E;color:#F3EDE4;font:inherit}
+.bkWeek .bkPill small{font-size:10px;line-height:1.1;color:#9fb3b5}
+.bkWeek .bkPill b{font-size:15px;line-height:1.2;font-weight:700}
+.bkWeek .bkPill.on{background:#C99E67;color:#02191E;border-color:#C99E67}
+.bkWeek .bkPill.on small{color:#02191E}
+.bkWeek .bkPill.off,.bkWeek .bkPill:disabled{background:#102226;color:#667476;border-color:#1a3036}
+.bkTimes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.bkTimes .bkTime{min-height:48px;padding:8px 4px;border-radius:12px;border:1px solid #C99E6755;background:#02191E;color:#F3EDE4;font:700 18px/1 inherit}
+.bkTzNote{margin:8px 0 0;font-size:13px;line-height:1.35;color:#9fb3b5;text-align:center}
+.bkEmpty{margin:10px 0 0;color:#9fb3b5;font-size:14px;text-align:center}
 .bkRanges input{font-size:16px}
 .bkIcs{display:inline-block;margin:8px 8px 0 0;text-decoration:none}
 .bkReq p{margin:4px 0}
