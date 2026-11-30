@@ -1479,7 +1479,7 @@ button.csAct{display:block;width:100%;min-height:48px;margin:0 0 10px;border-rad
 .faSwitch{display:block;width:100%;box-sizing:border-box;margin:0 0 12px;border:1px solid #C99E67;background:#02191E;color:#F3EDE4;border-radius:999px;padding:12px 16px;font:inherit;font-size:16px;font-weight:650}
 .bkLab{margin:12px 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#9fb3b5}
 .bkSeg,.bkDays,.bkActs,.bkRanges{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.bkEdit .bkDays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;flex-wrap:nowrap}
+.bkEdit .bkDays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;flex-wrap:nowrap;overflow:visible;padding:4px 3px 4px;margin:0 0 12px}
 .bkEdit .bkDays button{min-height:44px;padding:0 1px;font-size:13px;font-weight:700;line-height:1}
 .bkChips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .bkChips .bkChip{width:100%;min-width:0;padding:8px 0;text-align:center;white-space:nowrap;font-size:14px}
