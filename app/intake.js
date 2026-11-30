@@ -5,15 +5,7 @@ const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 async function sb(){const c=window.FASCIAPP_CONFIG||{};let token="";try{token=(JSON.parse(localStorage.getItem("fasciapp-auth")||"null")||{}).access_token||""}catch(e){}
  return window.supabase.createClient(c.SUPABASE_URL,c.SUPABASE_ANON_KEY,{global:{headers:token?{Authorization:"Bearer "+token}:{}},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}})}
 function me(){try{return window.faMe}catch(e){return null}}
-let credits=null, slug="", list=[];
-function allowed(d){return !!(d&&(d.admin||d.active||d.trial_remaining>0))}
-function creditLabel(d){
-  if(!d)return "";
-  if(d.admin||(d.active&&d.plan!=="single"))return "Unlimited";
-  const n=d.trial_remaining||0;
-  return n+" credit"+(n===1?"":"s")+" left";
-}
-async function loadCredits(){try{const {data}=await (await sb()).rpc("fa_scan_status");credits=data||null}catch(e){credits=null}return credits}
+let list=[];
 function screen(){let s=$("#intake");if(s)return s;s=document.createElement("section");s.id="intake";s.className="screen";document.querySelector("main").appendChild(s);return s}
 function dateOf(iso){try{return new Date(iso).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})}catch(e){return ""}}
 function initials(n){return String(n||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]||"").join("").toUpperCase()}
@@ -26,30 +18,17 @@ function paintCardDot(sel,n){const host=document.querySelector(sel);if(!host)ret
 function paintCards(){const v=document.querySelector("#profView");const client=v&&v.dataset.space==="client";paintCardDot('#faPanels [data-fap="scan"]',client?0:lastCounts.scans);paintCardDot("#inCard [data-inlist]",lastCounts.forms)}
 window.faPaintCardDots=paintCards;
 async function refreshDot(){if(!me()){lastCounts={scans:0,forms:0};paintDot(0);paintCards();return}try{lastCounts=await counts();paintDot(lastCounts.scans+lastCounts.forms);paintCards()}catch(e){}}
-function cardHtml(p){
-  const s=p&&p.slug;if(!s)return "";
-  slug=s;
-  const on=allowed(credits);
-  const left=creditLabel(credits);
-  const share=on?`<div class="inLink"><span>fasciapp.app/intake/${esc(s)}</span><button type="button" class="gold sm" data-incopy>Copy</button></div>
-    <div class="inShare"><a class="inWa" data-inwa href="https://wa.me/?text=${encodeURIComponent("Please fill in your intake form before our session: https://fasciapp.app/intake/"+s)}">WhatsApp</a>
-    <a class="inSms" data-insms href="sms:?&body=${encodeURIComponent("Please fill in your intake form before our session: https://fasciapp.app/intake/"+s)}">SMS</a></div>
-    <p class="inLeft">${esc(left)}</p>`
-    :`<p class="inZero"><b>${esc(left||"0 credits left")}</b></p><p class="inBuyLine">Intake forms use your Body Scan form credits. Buy credits to share your link.</p><button type="button" class="gold" data-inbuy>Buy forms</button>`;
-  return `<div class="inCard"><b>Your client intake link</b><p>Share this link with a client. They fill it in on their phone — no sign-in needed.</p>${share}</div>
-    <button type="button" class="inRow" data-inlist><span><b>Intake forms</b><small>Forms clients send you appear here</small></span><em>›</em></button>`;
+function cardHtml(){
+  return `<button type="button" class="inRow" data-inlist><span><b>Intake forms</b><small>Forms clients send you appear here</small></span><em>›</em></button>`;
 }
 async function mount(){
   const v=$("#profView");if(!v||v.hidden||!me())return;
   const head=v.querySelector(".bHead");if(!head)return;
-  await loadCredits();
-  let p=null;try{p=await DB.mine()}catch(e){}
   let box=$("#inCard");
   if(!box){box=document.createElement("div");box.id="inCard";const panels=$("#faPanels");if(panels)panels.before(box);else head.after(box)}
-  box.innerHTML=cardHtml(p);
+  box.innerHTML=cardHtml();
   refreshDot();
 }
-function copyLink(){const url="https://fasciapp.app/intake/"+slug;const done=()=>{try{showToast("Link copied")}catch(e){}};if(navigator.clipboard)navigator.clipboard.writeText(url).then(done).catch(done);else done()}
 async function openList(){
   if(!me()){show("auth");return}
   const s=screen();s.innerHTML='<button type="button" class="back mapBack" data-inback>‹ My profile</button><p class="inKicker">INTAKE FORMS</p><div id="inBody"><p class="muted">Loading…</p></div>';
@@ -94,8 +73,6 @@ window.faIntakeClient=async function(name,key){const box=$("#inCl");if(!box||!ke
   box.innerHTML='<div class="card inCl"><b>Intake form</b>'+rows.map(x=>'<button type="button" data-inid="'+esc(x.id)+'">'+esc(dateOf(x.created_at))+' ›</button>').join("")+"</div>"};
 document.addEventListener("click",e=>{
   const t=e.target;
-  if(t.closest("[data-incopy]")){copyLink();return}
-  if(t.closest("[data-inbuy]")){if(window.faOpenScanPlans)faOpenScanPlans();else show("scan");return}
   if(t.closest("[data-inlist]")){openList();return}
   if(t.closest("[data-inback]")){show("profile");return}
   if(t.closest("[data-inbacklist]")){openList();return}

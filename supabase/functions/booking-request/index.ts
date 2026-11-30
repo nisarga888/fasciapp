@@ -18,6 +18,16 @@ function clip(v: unknown, n: number) {
   return String(v ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim().slice(0, n);
 }
 
+function realName(v: unknown) {
+  const s = clip(v, 80);
+  if (!s || /^(client|fasciapp member|fasciapp)$/i.test(s)) return "";
+  return s;
+}
+
+function localPart(email: string) {
+  return realName(email.split("@")[0] || "");
+}
+
 async function sha256(text: string) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -136,20 +146,22 @@ async function sendRequestMail(admin: ReturnType<typeof createClient>, id: strin
   const zone = await admin.from("practitioner_availability").select("tz,city_label").eq("user_id", data.practitioner_id).maybeSingle();
   const tz = zone.data?.tz || "UTC";
   const city = String(zone.data?.city_label || "").trim();
-  let name = clip(data.guest_name, 80);
+  let name = realName(data.guest_name);
   let email = clip(data.guest_email, 120);
   let phone = clip(data.guest_phone, 40);
   let whatsapp = clip(data.guest_whatsapp, 40);
   if (data.client_user_id) {
-    const kind = await admin.from("account_kinds").select("display_name").eq("user_id", data.client_user_id).maybeSingle();
+    const labeled = await admin.rpc("fa_client_label", { p_user: data.client_user_id, p_booking: data.guest_name || "" });
+    const kind = await admin.from("account_kinds").select("phone,whatsapp").eq("user_id", data.client_user_id).maybeSingle();
     const prof = await admin.from("practitioners").select("name,email,phone,whatsapp").eq("user_id", data.client_user_id).maybeSingle();
     const user = await admin.auth.admin.getUserById(data.client_user_id);
     const meta = (user.data?.user?.user_metadata || {}) as Record<string, unknown>;
-    name = name || clip(kind.data?.display_name, 80) || clip(prof.data?.name, 80) || clip(meta.full_name || meta.name, 80);
+    name = realName(labeled.data) || name || realName(prof.data?.name) || realName(meta.full_name || meta.name);
     email = email || clip(user.data?.user?.email, 120) || clip(prof.data?.email, 120);
-    phone = phone || clip(prof.data?.phone, 40) || clip(meta.phone, 40) || clip(user.data?.user?.phone, 40);
-    whatsapp = whatsapp || clip(meta.whatsapp, 40) || (prof.data?.whatsapp ? phone : "");
+    phone = phone || clip(kind.data?.phone, 40) || clip(prof.data?.phone, 40) || clip(meta.phone, 40) || clip(user.data?.user?.phone, 40);
+    whatsapp = whatsapp || clip(kind.data?.whatsapp, 40) || clip(meta.whatsapp, 40) || (prof.data?.whatsapp ? phone : "");
   }
+  name = name || localPart(email);
   const shownWa = whatsapp || phone;
   const link = "https://fasciapp.app/app/?open=inbox&booking=" + id;
   const whoLine = esc(name || "Client") + (data.client_user_id ? "" : " · Guest");

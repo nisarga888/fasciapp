@@ -150,4 +150,14 @@ test("booking requests stay private to the practitioner", () => {
   assert.match(names, /split_part\(coalesce\(u\.email, ''\), '@', 1\)/);
   assert.match(names, /planned_sessions/);
   assert.equal(/FasciApp member/.test(names), true);
+  assert.match(fn, /fa_client_label/);
+  assert.match(push, /fa_client_label/);
+  assert.match(push, /clientReach/);
+  const intake = fs.readFileSync(path.join(__dirname, "intake.js"), "utf8");
+  assert.equal(intake.includes("Your client intake link"), false);
+  assert.match(intake, /data-inlist/);
+  const scan = fs.readFileSync(path.join(__dirname, "assessment.html"), "utf8");
+  assert.match(scan, /Send to client/);
+  assert.match(scan, /Your FasciApp intake form/);
+  assert.match(scan, /data-send="mail"/);
 });
