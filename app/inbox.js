@@ -90,7 +90,7 @@ function phoneKind(){const nav=typeof navigator==="undefined"?null:navigator;if(
  return {ios,installed}}
 function pingErr(e){const msg=String(e&&(e.message||e.error_description||e)||"Could not turn pings on.");if(/not allowed|denied|permission/i.test(msg))return "Allow notifications in iPhone Settings > FasciApp";return msg}
 async function workerReg(){if(typeof navigator==="undefined"||!navigator.serviceWorker)throw new Error("Add FasciApp to Home Screen to get pings");
- const reg=await navigator.serviceWorker.register("sw.js?v=0.23.342",{scope:"./",updateViaCache:"none"});
+ const reg=await navigator.serviceWorker.register("sw.js?v=0.23.343",{scope:"./",updateViaCache:"none"});
  const ready=await Promise.race([navigator.serviceWorker.ready,new Promise((_,rej)=>setTimeout(()=>rej(new Error("Open FasciApp from the Home Screen icon so the app can start.")),8000))]);
  const use=reg.pushManager?reg:ready;const script=(use.active&&use.active.scriptURL)||(reg.active&&reg.active.scriptURL)||"";
  if(script&&!/\/sw\.js(?:\?|$)/.test(script))throw new Error("Open FasciApp from the Home Screen icon so the latest app is running.");
@@ -160,23 +160,24 @@ function renderInbox(){const box=$("#convs");
  showDir(true);
  paintConvs();paintPeople();refreshPing();if(window.FA_BOOK)try{FA_BOOK.mountInbox()}catch(e){}
  loadClients().then(paintNames)}
-function openChat(id){pendingChat=null;chatWith=id;$("#chatName").textContent=nameOf(id);$("#chat").hidden=false;renderChat();$("#chatTxt").focus();loadClients().then(()=>{if(chatWith===id)paintNames()});
+let chatSession=null;
+function openChat(id,session){pendingChat=null;chatWith=id;chatSession=session&&session.id?session:null;$("#chatName").textContent=nameOf(id);const sub=$("#chatSub");if(sub){sub.textContent=chatSession&&chatSession.label?chatSession.label:"Message in FasciApp · replies arrive in your Inbox";sub.classList.toggle("chatWhen",!!chatSession)}$("#chat").hidden=false;renderChat();$("#chatTxt").focus();loadClients().then(()=>{if(chatWith===id)paintNames()});
  // realtime only while this thread is open
  if(unsub)unsub();unsub=DB.onMsg?DB.onMsg(ev=>{const m=ev&&ev.new;if(m&&m.id){mergeMsg(m);saveMsgs();paintMsgs()}else pullMsgs()},me.user_id):null;start()}
-function closeChat(){chatWith=null;$("#chat").hidden=true;if(unsub){unsub();unsub=null}}
-function renderChat(){if(!me||!chatWith)return;const all=msgs.filter(m=>(m.sender===chatWith&&m.recipient===me.user_id)||(m.recipient===chatWith&&m.sender===me.user_id));const l=all.slice(-30);
+function closeChat(){chatWith=null;chatSession=null;$("#chat").hidden=true;if(unsub){unsub();unsub=null}}
+function renderChat(){if(!me||!chatWith)return;let all=msgs.filter(m=>(m.sender===chatWith&&m.recipient===me.user_id)||(m.recipient===chatWith&&m.sender===me.user_id));if(chatSession)all=all.filter(m=>m.session_id===chatSession.id);const l=all.slice(-30);
  const b=$("#chatLog");b.innerHTML=l.map(m=>{const note=toolkitNote(m.body);const body=note?toolkitCard(note):esc(m.body);return `<div class="bub ${m.sender===me.user_id?"me":"them"}${note?" card":""}${m.pending?" pend":""}${m.failed?" fail":""}">${body}<small>${m.failed?"Not sent · tap to retry":m.pending?"Sending…":new Date(m.created_at).toLocaleString([], {dateStyle:"short",timeStyle:"short"})}</small></div>`}).join("")||"<p class='muted center'>Say hello 👋</p>";b.scrollTop=b.scrollHeight;
  $$("#chatLog .bub.fail").forEach((d,i)=>d.onclick=()=>{const f=l.filter(m=>m.failed)[i];if(f){f.failed=false;sendNow(f);renderChat()}});
  const unread=l.filter(m=>m.sender===chatWith&&!m.read_at);if(unread.length){const now=new Date().toISOString();unread.forEach(m=>m.read_at=now);saveMsgs();
   const u=msgs.filter(m=>m.recipient===me.user_id&&!m.read_at).length,bd=$("#unread");bd.textContent=u;bd.hidden=!u;DB.markRead(chatWith).catch(()=>{})}}
-function sendNow(tmp){tmp.pending=true;try{const pr=all().find(x=>x.user_id===tmp.recipient);if(pr&&window.FA_ev){const first=!msgs.some(m=>m!==tmp&&!m.failed&&(m.sender===tmp.recipient||m.recipient===tmp.recipient));FA_ev(first?"conversation_start":"message_sent",{pid:pr.id,source:"inbox"})}}catch(e){}DB.sendMsg(tmp.recipient,tmp.body).then(row=>{const i=msgs.indexOf(tmp);if(i>=0)msgs.splice(i,1);mergeMsg(row);saveMsgs();paintMsgs()})
+function sendNow(tmp){tmp.pending=true;try{const pr=all().find(x=>x.user_id===tmp.recipient);if(pr&&window.FA_ev){const first=!msgs.some(m=>m!==tmp&&!m.failed&&(m.sender===tmp.recipient||m.recipient===tmp.recipient));FA_ev(first?"conversation_start":"message_sent",{pid:pr.id,source:"inbox"})}}catch(e){}DB.sendMsg(tmp.recipient,tmp.body,tmp.session_id).then(row=>{const i=msgs.indexOf(tmp);if(i>=0)msgs.splice(i,1);mergeMsg(row);saveMsgs();paintMsgs()})
  .catch(err=>{tmp.pending=false;tmp.failed=true;$("#chatErr").textContent="Could not send: "+err.message;paintMsgs()})}
 function backInbox(){closeChat();if(typeof show==="function")show("inbox")}
 const pingBtn=document.getElementById("msgPingBtn");if(pingBtn)pingBtn.onclick=onPingTap;
 $("#chatBack").onclick=backInbox;
 $("#chatX").onclick=backInbox;
 $("#chatForm").onsubmit=e=>{e.preventDefault();const t=$("#chatTxt"),v=t.value.trim().slice(0,1000);if(!v||!chatWith)return;$("#chatErr").textContent="";
- const tmp={id:"tmp-"+Date.now()+Math.random(),sender:me.user_id,recipient:chatWith,body:v,created_at:new Date().toISOString(),read_at:null,pending:true};
+ const tmp={id:"tmp-"+Date.now()+Math.random(),sender:me.user_id,recipient:chatWith,body:v,session_id:chatSession?chatSession.id:null,created_at:new Date().toISOString(),read_at:null,pending:true};
  msgs.push(tmp);t.value="";renderChat();sendNow(tmp)};
 // open thread without realtime: light 15 s poll; nothing runs when no thread is open
 setInterval(()=>{if(chatWith&&!document.hidden&&!window.RT_OK)pullMsgs()},15000);

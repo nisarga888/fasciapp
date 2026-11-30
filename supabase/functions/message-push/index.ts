@@ -147,18 +147,35 @@ Deno.serve(async (req) => {
   return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json" } });
 });
 
+async function plannedLine(admin: ReturnType<typeof createClient>, sessionId: string) {
+  const row = await admin.from("planned_sessions").select("starts_at,modality,tz,practitioner_id").eq("id", sessionId).maybeSingle();
+  const data = row.data;
+  if (!data?.starts_at) return "";
+  const zone = await admin.from("practitioner_availability").select("city_label").eq("user_id", data.practitioner_id).maybeSingle();
+  const when = whenLine(data.starts_at, data.tz || "UTC", String(zone.data?.city_label || ""));
+  return [when, data.modality || ""].filter(Boolean).join(" · ");
+}
+
 async function mailClient(admin: ReturnType<typeof createClient>, sender: string, recipient: string, messageId: string, previewBody: string) {
-  if (!messageId || !(await isPractitioner(admin, sender)) || await isPractitioner(admin, recipient)) return;
+  if (!messageId) return;
+  const senderPract = await isPractitioner(admin, sender);
+  const recipientPract = await isPractitioner(admin, recipient);
+  if (senderPract === recipientPract) return;
   const who = await admin.auth.admin.getUserById(recipient);
   const to = String(who.data?.user?.email || "").trim();
   if (!to) return;
-  const full = await admin.from("messages").select("body").eq("id", messageId).maybeSingle();
+  const full = await admin.from("messages").select("body,session_id").eq("id", messageId).maybeSingle();
   const text = String(full.data?.body || previewBody || "").trim().slice(0, 2000);
   if (!text) return;
   if (!(await allowMail(admin, sender, to.toLowerCase(), "msg:" + messageId))) return;
   const name = await senderName(admin, sender);
-  const from = await practContact(admin, sender);
-  const session = await sessionLine(admin, sender, recipient, "");
+  const from = senderPract
+    ? await practContact(admin, sender)
+    : String((await admin.auth.admin.getUserById(sender)).data?.user?.email || "").trim();
+  const sessionId = String(full.data?.session_id || "");
+  const session = sessionId
+    ? await plannedLine(admin, sessionId)
+    : await sessionLine(admin, senderPract ? sender : recipient, senderPract ? recipient : sender, "");
   const link = "https://fasciapp.app/app/?chat=" + encodeURIComponent(sender);
   const rows = [
     esc(name) + " wrote to you in FasciApp.",

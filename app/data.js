@@ -167,7 +167,7 @@ function supa(){const sb=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPAB
   async deleteSession(id){chk(await sb.from("sessions").delete().eq("id",id))},
   async msgOk(){const r=await sb.from("messages").select("id").limit(1);return !r.error},
   async msgs(){const s=await sess();if(!s)return[];return chk(await sb.from("messages").select("*").or(`sender.eq.${s.user_id},recipient.eq.${s.user_id}`).order("created_at",{ascending:false}).limit(300)).reverse()},
-  async sendMsg(to,body){const s=await sess();return chk(await sb.from("messages").insert({sender:s.user_id,recipient:to,body}).select().single())},
+  async sendMsg(to,body,sessionId){const s=await sess();const row={sender:s.user_id,recipient:to,body};if(sessionId)row.session_id=sessionId;let r=await sb.from("messages").insert(row).select().single();if(r.error&&sessionId&&/session_id/i.test(r.error.message||""))r=await sb.from("messages").insert({sender:s.user_id,recipient:to,body}).select().single();return chk(r)},
   async unreadCount(){const s=await sess();if(!s)return 0;const r=await sb.from("messages").select("id",{count:"exact",head:true}).eq("recipient",s.user_id).is("read_at",null);if(r.error)throw r.error;return r.count||0},
   async markRead(from){const s=await sess();chk(await sb.from("messages").update({read_at:new Date().toISOString()}).eq("recipient",s.user_id).eq("sender",from).is("read_at",null))},
   async bySlug(slug){const s=await sess().catch(()=>null);const cols="id,user_id,name,mods,address,city,country,lat,lng,website,bio,consent,whatsapp,created_at,locations,practice_name,slug,admin_hidden";

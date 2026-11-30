@@ -73,6 +73,9 @@ test("an empty client calendar says there are no sessions yet", () => {
   const html = SPACE.calendarHtml([{ starts_at: "2026-12-01T10:00:00Z", tz: "Europe/Warsaw", practitioner_name: "Nisarga", modality: "MER" }]);
   assert.match(html, /Nisarga · MER/);
   assert.equal(html.includes("No sessions booked yet"), false);
+  const past = SPACE.calendarHtml([{ starts_at: "2026-11-02T10:00:00Z", tz: "Europe/Warsaw", practitioner_name: "Nisarga", modality: "MER" }]);
+  assert.match(past, /No sessions booked yet/);
+  assert.equal(past.includes("Nisarga"), false);
 });
 
 test("kind stays client only when the account says so, and a listing stays a practitioner", () => {
