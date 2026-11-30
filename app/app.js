@@ -485,6 +485,7 @@ function setupSafariChrome(){const ua=navigator.userAgent||"";
  try{await paintFromCache()}catch(e){}
  me=await DB.session().catch(()=>null);hdr();
  if(window.FA_SPACE&&FA_SPACE.rememberCurrent){try{await FA_SPACE.rememberCurrent()}catch(e){}}
+ if(window.FA_SPACE&&FA_SPACE.syncStored){try{await FA_SPACE.syncStored()}catch(e){}}
  await refresh();
  const linked=applyDeepLink();
  if(linked||new URLSearchParams(location.search).get("reset")==="1"){skipContactReturn=true;clearContactReturn()}
@@ -617,7 +618,7 @@ window.faSession=faSession;
 window.faAuthFor=(up,id)=>{pendingBreath=id||"lab";pendingChat=null;setMode(!!up);show("auth")};
 // ===== Inbox (lazy): inbox.js loads only when Inbox or a Message button is opened =====
 let msgUid=null,lastPull=0,inboxP=null,lastBadge=0;
-function loadInbox(){if(!inboxP)inboxP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="inbox.js?v=0.23.324";s.onload=()=>res(window.FA_INBOX);s.onerror=e=>{inboxP=null;rej(e)};document.head.appendChild(s)});return inboxP}
+function loadInbox(){if(!inboxP)inboxP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="inbox.js?v=0.23.325";s.onload=()=>res(window.FA_INBOX);s.onerror=e=>{inboxP=null;rej(e)};document.head.appendChild(s)});return inboxP}
 async function openChat(id){if(!(me||await faSession())){showGate("msg",id);return}pendingChat=null;loadInbox().then(I=>I.openChat(id)).catch(()=>showToast("Could not open messages"))}
 function closeChat(){if(window.FA_INBOX)FA_INBOX.closeChat()}
 function msgDir(on){["msgFindWrap","msgDir","msgAz"].forEach(id=>{const n=document.getElementById(id);if(n)n.hidden=!on});if(!on){const c=$("#convs");if(c)c.hidden=false}}
