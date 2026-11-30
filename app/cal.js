@@ -1,6 +1,6 @@
 /* v0.23.282 Session times use the device IANA zone. The stored instant is UTC. */
 (function(){
-const BUILD="0.23.350";function browserTz(){try{const z=Intl.DateTimeFormat().resolvedOptions().timeZone;return z&&z.length<80?z:"UTC"}catch(e){return "UTC"}}try{window.FA_BUILD=BUILD}catch(e){}const faU=()=>{try{return me}catch(e){return window.faMe}};let soonOpen=false,vm="month",C=null,list=[],loaded=false,sel=null,wk0=null,editId=null;
+const BUILD="0.23.351";function browserTz(){try{const z=Intl.DateTimeFormat().resolvedOptions().timeZone;return z&&z.length<80?z:"UTC"}catch(e){return "UTC"}}try{window.FA_BUILD=BUILD}catch(e){}const faU=()=>{try{return me}catch(e){return window.faMe}};let soonOpen=false,vm="month",C=null,list=[],loaded=false,sel=null,wk0=null,editId=null;
 const q=s=>document.querySelector(s),E=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function sb(){if(window.scanSb)return window.scanSb;if(!C){const c=window.FASCIAPP_CONFIG||{};C=window.supabase.createClient(c.SUPABASE_URL,c.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:false,detectSessionInUrl:false,storage:window.localStorage,storageKey:"fasciapp-auth"}})}return C}
 function parts(d,zone){return FA_TZ.partsIn(d,zone||browserTz())}
@@ -44,7 +44,7 @@ function profCard(){const v=q("#profView"),h=v&&v.querySelector(".bHead");if(!h)
 window.faPanels=async function(){const v=q("#profView");if(!v)return;const head=v.querySelector(".bHead");let P=q("#faPanels");
  if(!P||!v.contains(P)){if(P)P.remove();P=document.createElement("div");P.id="faPanels";P.className="faPanels";if(head)head.after(P);else v.prepend(P)}
  const pan=(k,ic,t,sub,em)=>'<button type="button" class="faPan" data-fap="'+k+'"><span class="fpIc">'+ic+'</span><span class="fpTx"><b>'+t+'</b><small>'+sub+'</small>'+(em?'<em>'+em+'</em>':'')+'</span><span class="fpAr">›</span></button>';
- const draw=(a,b,c)=>{P.innerHTML=tiles(a,b,c)};
+ const draw=(a,b,c)=>{P.innerHTML=tiles(a,b,c);if(window.faPaintCardDots)faPaintCardDots()};
  draw(P.dataset.a||"",P.dataset.b||"",P.dataset.c||"");
  if(!v.dataset.mode)v.dataset.mode="clean";v.classList.toggle("faClean",v.dataset.mode==="clean");v.classList.toggle("faEdit",v.dataset.mode==="edit");
  let BK=q("#faBack");if(!BK||!v.contains(BK)){BK=document.createElement("button");BK.type="button";BK.id="faBack";BK.className="faBack";BK.textContent="← My profile";BK.onclick=()=>{v.dataset.mode="clean";v.classList.add("faClean");v.classList.remove("faEdit");window.scrollTo(0,0);try{q("#profile").scrollTop=0;q("#profile").scrollIntoView({block:"start"})}catch(x){}};v.prepend(BK)}
