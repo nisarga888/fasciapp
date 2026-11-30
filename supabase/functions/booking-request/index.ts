@@ -112,42 +112,18 @@ Deno.serve(async (req) => {
     return json({ ok: sent });
   }
 
-  if (!/^[0-9a-f-]{36}$/i.test(practitioner)) return json({ error: "Choose a practitioner." }, 400);
-  const email = clip(body.email, 120);
-  const whatsapp = clip(body.whatsapp, 40);
-  const phone = clip(body.phone, 40);
-  const news = body.news === true;
-  if (!email && !whatsapp && !phone) return json({ error: "Add an email, a WhatsApp number, or a phone number." }, 400);
-  const secret = Deno.env.get("TURNSTILE_SECRET") || "";
-  if (!secret) return json({ error: "Booking isn't available right now." }, 503);
-  const ip = (req.headers.get("cf-connecting-ip") || (req.headers.get("x-forwarded-for") || "").split(",")[0] || "").trim();
-  const form = new FormData();
-  form.set("secret", secret);
-  form.set("response", clip(body.token, 2048));
-  if (ip) form.set("remoteip", ip);
-  const check = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: form });
-  const verdict = await check.json().catch(() => ({ success: false }));
-  if (!verdict.success) return json({ error: "Please complete the security check." }, 400);
-  const hash = await sha256("book\n" + ip + "\n" + (req.headers.get("user-agent") || ""));
-  const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-  const recent = await admin.from("booking_rate").select("id", { count: "exact", head: true }).eq("ip_hash", hash).gt("created_at", since);
-  if ((recent.count || 0) >= 5) return json({ error: "Please wait a little while before another request." }, 429);
-  await admin.from("booking_rate").insert({ ip_hash: hash });
-  const placed = await admin.rpc("fa_place_guest_booking", {
-    p_practitioner: practitioner,
-    p_starts: clip(body.starts_at, 40),
-    p_modality: clip(body.modality, 80),
-    p_note: clip(body.note, 500),
-    p_name: clip(body.name, 80),
-    p_email: email,
-    p_phone: phone,
-    p_whatsapp: whatsapp,
-    p_news: news,
-  });
-  if (placed.error) return json({ error: placed.error.message || "That time was just taken." }, 400);
-  if (news && email) await addToNews(email, clip(body.name, 80));
-  await sendRequestMail(admin, String(placed.data || ""));
-  return json({ id: placed.data });
+  if (action === "news") {
+    const header = req.headers.get("authorization") || "";
+    const token = header.replace(/^Bearer\s+/i, "");
+    if (!token) return json({ error: "Sign in first." }, 401);
+    const who = await admin.auth.getUser(token);
+    const user = who.data?.user;
+    if (!user || !user.email) return json({ error: "Sign in first." }, 401);
+    if (body.news === true) await addToNews(user.email, clip(body.name, 80));
+    return json({ ok: true });
+  }
+
+  return json({ error: "Create a free account to request a session." }, 400);
 });
 
 async function sendRequestMail(admin: ReturnType<typeof createClient>, id: string) {

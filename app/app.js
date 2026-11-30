@@ -621,7 +621,7 @@ window.faSession=faSession;
 window.faAuthFor=(up,id)=>{pendingBreath=id||"lab";pendingChat=null;setMode(!!up);show("auth")};
 // ===== Inbox (lazy): inbox.js loads only when Inbox or a Message button is opened =====
 let msgUid=null,lastPull=0,inboxP=null,lastBadge=0;
-function loadInbox(){if(!inboxP)inboxP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="inbox.js?v=0.23.347";s.onload=()=>res(window.FA_INBOX);s.onerror=e=>{inboxP=null;rej(e)};document.head.appendChild(s)});return inboxP}
+function loadInbox(){if(!inboxP)inboxP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="inbox.js?v=0.23.348";s.onload=()=>res(window.FA_INBOX);s.onerror=e=>{inboxP=null;rej(e)};document.head.appendChild(s)});return inboxP}
 async function openChat(id,session){if(!(me||await faSession())){showGate("msg",id);return}pendingChat=null;loadInbox().then(I=>I.openChat(id,session)).catch(()=>showToast("Could not open messages"))}
 function closeChat(){if(window.FA_INBOX)FA_INBOX.closeChat()}
 function msgDir(on){["msgFindWrap","msgDir","msgAz"].forEach(id=>{const n=document.getElementById(id);if(n)n.hidden=!on});if(!on){const c=$("#convs");if(c)c.hidden=false}}
@@ -849,15 +849,47 @@ async function showGate(kind,id){const g=$("#gate");if(!g)return;const had=!!(me
   const person=(p&&p.id&&all().find(x=>String(x.id)===String(p.id)))||p;
   if(person&&person.id&&window.faOpenPract){show("list");faOpenPract(person.id);setTimeout(()=>faOpenContact(all().find(x=>String(x.id)===String(person.id))||person,kind),400)}
   else if(kind==="msg"&&id)openChat(id);return}
- const name=contactName(p);paintGatePerson(p);
- $("#gateH").textContent="Sign up to see contact details";
+ const name=contactName(p);paintGatePerson(p);pendingBook=null;gateMode(true);
+ $("#gateH").textContent="Create your free account";
  $("#gateP").textContent=contactSentence(name);
- g.hidden=false;try{$("#gateUp").focus()}catch(e){}
+ g.hidden=false;if(window.FaCaptcha)FaCaptcha.mount("gate");try{$("#gateEmail").focus()}catch(e){}
  const item={wa:"whatsapp",mail:"email",ig:"instagram",web:"website",phone:"phone",msg:"message",contact:"contact"}[kind]||"contact";
  try{ev("contact_gate",{props:{item},source:"app"})}catch(e){}}
 function hideGate(clear){const g=$("#gate");if(g)g.hidden=true;if(clear){pendingChat=null;pendingWa=null;pendingContact=null;clearContactReturn()}}
-$("#gateUp").onclick=()=>{saveContactReturn(pendingContact);hideGate();setMode(true,"client");show("auth")};
-$("#gateIn").onclick=()=>{saveContactReturn(pendingContact);hideGate();fillLastEmail();setMode(false);show("auth")};
+var pendingBook=null,gateUpMode=true;
+function gateMode(up){gateUpMode=!!up;const a=$("#gateUp"),b=$("#gateIn");if(a)a.classList.toggle("on",gateUpMode);if(b)b.classList.toggle("on",!gateUpMode);
+ ["gateNameL","gateWaL","gatePhL","gateNewsL"].forEach(id=>{const n=$("#"+id);if(n)n.hidden=!gateUpMode});
+ const pw=$("#gatePw");if(pw)pw.setAttribute("autocomplete",gateUpMode?"new-password":"current-password");
+ const go=$("#gateGo");if(go)go.textContent=gateUpMode?"Create account":"Sign in";
+ if(!pendingBook){const h=$("#gateH");if(h)h.textContent=gateUpMode?"Create your free account":"Sign in"}}
+$("#gateUp").onclick=()=>gateMode(true);
+$("#gateIn").onclick=()=>gateMode(false);
+window.faNeedClient=function(job){pendingBook=job||null;pendingContact=null;pendingChat=null;pendingWa=null;const g=$("#gate");if(!g)return;
+ paintGatePerson(job&&job.pid?contactPerson("contact",job.pid):null);gateMode(true);
+ if($("#gateH"))$("#gateH").textContent="Create an account to book";
+ if($("#gateP"))$("#gateP").textContent="It's free. Your request opens next.";
+ g.hidden=false;if(window.FaCaptcha)FaCaptcha.mount("gate");try{$("#gateName").focus()}catch(e){}};
+async function saveClientDetails(name,phone,whatsapp,news){const sb=window.faSb;if(!sb||!me)return;
+ const row={user_id:me.user_id,kind:"client",display_name:String(name||"").slice(0,80),phone:phone?String(phone).slice(0,40):null,whatsapp:whatsapp?String(whatsapp).slice(0,40):null,newsletter_opt_in:!!news,newsletter_opt_in_at:news?new Date().toISOString():null,updated_at:new Date().toISOString()};
+ const r=await sb.from("account_kinds").upsert(row,{onConflict:"user_id"});
+ if(r.error&&/newsletter_opt_in|phone|whatsapp/.test(r.error.message||""))await sb.from("account_kinds").upsert({user_id:me.user_id,kind:"client",display_name:row.display_name,updated_at:row.updated_at},{onConflict:"user_id"});
+ try{await sb.auth.updateUser({data:{name:name||"",phone:phone||null,whatsapp:whatsapp||null}})}catch(e){}}
+async function addNewsList(name){const cfg=window.FASCIAPP_CONFIG||{},sb=window.faSb;if(!sb||!cfg.SUPABASE_URL)return;let token="";try{const s=await sb.auth.getSession();token=s.data&&s.data.session&&s.data.session.access_token||""}catch(e){}if(!token)return;
+ try{await fetch(cfg.SUPABASE_URL+"/functions/v1/booking-request",{method:"POST",headers:{"content-type":"application/json",apikey:cfg.SUPABASE_ANON_KEY||"",authorization:"Bearer "+token},body:JSON.stringify({action:"news",news:true,name:name||""})})}catch(e){}}
+async function resumeClientJob(){const book=pendingBook,contact=pendingContact,chat=pendingChat;pendingBook=null;hideGate(true);
+ if(window.faRepaintSheet)try{faRepaintSheet()}catch(e){}
+ if(book&&window.FA_BOOK&&FA_BOOK.resume){const p=(book.pid&&all().find(x=>String(x.id)===String(book.pid)))||(window.faSheetPerson&&faSheetPerson())||{id:book.pid,user_id:book.uid,name:book.name||"",mods:book.mods||[]};if(!p.user_id&&book.uid)p.user_id=book.uid;await FA_BOOK.resume(p,book.slot);return}
+ if(chat){openChat(chat);return}
+ if(contact&&contact.kind&&contact.kind!=="contact"){const person=contactPerson(contact.kind,contact.kind==="msg"?contact.uid:contact.pid)||(window.faSheetPerson&&faSheetPerson());if(person)faOpenContact(person,contact.kind)}}
+const gateForm=$("#gateForm");if(gateForm)gateForm.addEventListener("submit",async e=>{e.preventDefault();const msg=$("#gateMsg"),email=($("#gateEmail").value||"").trim(),pw=$("#gatePw").value||"",name=($("#gateName").value||"").trim(),whatsapp=($("#gateWa").value||"").trim(),phone=($("#gatePh").value||"").trim(),news=!!($("#gateNews")&&$("#gateNews").checked);
+ if(!email||pw.length<6){if(msg)msg.textContent="Add your email and a password of at least 6 characters.";return}
+ if(gateUpMode&&!name){if(msg)msg.textContent="Add your name.";return}
+ const go=$("#gateGo");if(go)go.disabled=true;if(msg)msg.textContent="";formAuth=true;
+ try{let token;try{token=window.FaCaptcha?await FaCaptcha.token("gate"):undefined}catch(err){token=undefined}
+  me=gateUpMode?await DB.signUp(email,pw,{news_optin:news,account_type:"client",captchaToken:token}):await DB.signIn(email,pw,{captchaToken:token});
+  if(me&&gateUpMode&&!me.existing){try{if(window.FA_SPACE&&FA_SPACE.ensureClient)await FA_SPACE.ensureClient()}catch(err){}await saveClientDetails(name,phone,whatsapp,news);if(news)await addNewsList(name)}
+  rememberEmail(email);if(window.FA_SPACE&&FA_SPACE.rememberCurrent){try{await FA_SPACE.rememberCurrent()}catch(err){}}try{hdr()}catch(err){}try{await refresh()}catch(err){}try{msgInit()}catch(err){}await resumeClientJob()}
+ catch(err){if(msg)msg.textContent=(err&&err.message)||"Could not continue."}formAuth=false;if(go)go.disabled=false});
 $("#gateX").onclick=()=>hideGate(true);$("#gate").addEventListener("click",e=>{if(e.target.id==="gate")hideGate(true)});
 document.addEventListener("click",e=>{const t=e.target.closest("[data-gate]");if(!t)return;e.preventDefault();const r=t.closest("[data-pid]");showGate(t.dataset.gate,r&&r.dataset.pid)},true);
 (function(){const btn=$("#labBtn"),sh=$("#labSheet"),dim=$("#labDim");if(!btn||!sh)return;
@@ -1068,8 +1100,7 @@ function faCityKey(name){const n=faCity(name);if(!n)return "";if(window.FA_SHARE
   const t=document.createElement("div");t.innerHTML=card(p);const cbs=t.querySelector(".cbs"),tel=t.querySelector("a.tel");const ig=faIg(p);
   const web=me?((p.website&&faWebOk(p.website)?`<div class="ptWeb">🌐 ${link(p.website)}</div>`:"")+(p.website2&&faWebOk(p.website2)?`<div class="ptWeb">🌐 ${link(p.website2)}</div>`:"")):"";
   if(me)return web+(tel?`<div class="ptWeb">📞 ${tel.outerHTML}</div>`:"")+(ig?`<div class="ptWeb"><a class="igl" href="https://instagram.com/${esc(ig)}" target="_blank" rel="noopener">${IG} @${esc(ig)}</a></div>`:"")+(cbs?cbs.outerHTML:"");
-  const hint=cbs?`<button type="button" class="ptContactHint" data-gate="contact">Sign up free to see contact details</button>`:"";
-  return cbs?`<div class="ptLock ptLockQuiet">${cbs.outerHTML}${hint}</div>`:""}
+  return cbs?`<div class="ptLock ptLockQuiet">${cbs.outerHTML}</div>`:""}
  function paint(){const p=cur.list[cur.i];if(!p)return;const many=cur.list.length>1;
   const backRes=sh.querySelector(".ptBackRes"),backCo=sh.querySelector(".ptBackCo");
   if(backRes)backRes.hidden=cur.kind==="country"||cur.kind==="share";
@@ -1095,6 +1126,7 @@ function faCityKey(name){const n=faCity(name);if(!n)return "";if(window.FA_SHARE
  // v0.23.100: my own listing exactly as a logged-out visitor sees it (no view stat)
  window.faPreviewMe=p=>{const sv=me;me=null;try{sh.classList.add("selfPrev");open([p],0,"My profile","self_preview")}finally{me=sv}};
  window.faOpenPract=id=>{const p=all().find(x=>x.id===id);if(p)open([p],0,"")};
+ window.faRepaintSheet=()=>{if(!sh.hidden)paint()};
  window.faSheetPerson=()=>cur.list[cur.i]||null;
  window.faOpenSlug=function(slug){slug=String(slug||"").trim().toLowerCase();const known=all().find(x=>x.slug===slug&&x.consent!==false&&!x.admin_hidden);
   const go=person=>{if(!person||person.consent===false||person.admin_hidden){show("list");showToast("That profile isn't available");return}show("list");open([person],0,"","share_link","share")};

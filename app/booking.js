@@ -7,6 +7,8 @@
   if (root) root.FA_BOOK = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const DAYSHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const DAYFULL = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
@@ -268,7 +270,7 @@
     const days = DAYS.map((name, i) => {
       const on = ownPlan(state.slots[i], (state.extra || [])[i], state.minutes, state.gap).kept.length ? " on" : "";
       const view = i === state.view ? " view" : "";
-      return '<button type="button" data-day="' + i + '" class="' + (on + view).trim() + '">' + name + "</button>";
+      return '<button type="button" data-day="' + i + '" class="' + (on + view).trim() + '" aria-label="' + DAYFULL[i] + '">' + DAYSHORT[i] + "</button>";
     }).join("");
     const picked = state.slots[state.view] || [];
     const extra = state.extra[state.view] || [];
@@ -283,7 +285,6 @@
     return '<div class="bkEdit"><div class="bkHead"><b>Your availability</b><button type="button" class="bkX" data-close aria-label="Close">×</button></div><p class="muted">Clients can request a time. You accept it into this calendar. Times are in your time zone.</p>'
       + '<label class="lbl">Time zone<select id="bkTz">' + zones + "</select></label>"
       + '<p class="bkLab">Session length</p><div class="bkSeg">' + seg("len", state.minutes, [[60, "60 min"], [90, "90 min"]]) + "</div>"
-      + '<p class="bkLab">Break between sessions</p><div class="bkSeg">' + seg("gap", state.gap, [[0, "None"], [15, "15 min"], [30, "30 min"]]) + "</div>"
       + '<p class="bkLab">Days</p><div class="bkDays">' + days + "</div>"
       + '<div class="bkChips">' + chips + '</div><div class="bkOwnRow" id="bkOwnList">' + own + '</div><div class="bkPick"><select id="bkHour" aria-label="Hour">' + optList("Hour", 24, 1) + '</select><select id="bkMin" aria-label="Minutes">' + optList("Min", 60, 5) + '</select><button type="button" class="gold" id="bkAdd">Add</button></div><p class="bkSaved" id="bkSaved" aria-live="polite"></p><p class="bkWarn" id="bkWarn">' + (plan.extraOff.length ? esc(plan.extraOff.map(clock).join(", ")) + (plan.extraOff.length > 1 ? " overlap" : " overlaps") + " another session. Remove it, or turn off the other time." : esc(state.warn || "")) + '</p><button type="button" class="bkCopy" data-copy>Copy to all days</button>'
       + '<label class="lbl">City on the booking card<input id="bkCity" maxlength="80" value="' + esc(state.city) + '" placeholder="e.g. Warsaw"></label>'
@@ -457,8 +458,7 @@
     if (t.dataset.close != null || t.dataset.cancel != null) return closeEditor();
     if (t.id === "bkSave") return saveEditor();
     if (t.id === "bkAdd") return addFromPick();
-    if (t.dataset.bk === "len") state.minutes = Number(t.dataset.v);
-    if (t.dataset.bk === "gap") state.gap = Number(t.dataset.v);
+    if (t.dataset.bk === "len") { state.minutes = Number(t.dataset.v); state.gap = 0; }
     if (t.dataset.bk) settle();
     if (t.dataset.day != null && t.dataset.slot == null) state.view = Number(t.dataset.day);
     if (t.dataset.copy != null) {
@@ -528,7 +528,7 @@
     if (r.error) { host.innerHTML = missing(r.error) ? "" : '<p class="msg">' + esc(r.error.message) + "</p>"; host.dataset.ready = "1"; return; }
     if (r.data) {
       state.minutes = r.data.session_minutes;
-      state.gap = r.data.break_minutes;
+      state.gap = 0;
       state.tz = r.data.tz || state.tz;
       state.city = r.data.city_label || "";
       state.slots = DAYS.map(() => []);
@@ -598,16 +598,16 @@
     } catch (e) {}
   }
   function requestSheet(p, offer, slot) {
+    if (!(me() && me().user_id)) {
+      if (window.faNeedClient) window.faNeedClient({ kind: "book", pid: p.id || "", uid: p.user_id || "", slot: slot, name: p.name || "", mods: p.mods || [] });
+      return;
+    }
     const mods = (p.mods || []).filter(Boolean);
-    const signed = !!(me() && me().user_id);
     const mod = mods.length ? '<div class="bkSeg">' + mods.map((m, i) => '<button type="button" data-mod="' + esc(m) + '"' + (i ? "" : ' class="on"') + ">" + esc(m) + "</button>").join("") + "</div>" : "";
-    const fields = signed
-      ? mod + '<label class="lbl">Note, if you want<textarea id="bkNote" maxlength="500" rows="3" placeholder="Anything they should know"></textarea></label>'
-      : '<label class="lbl">Name<input id="bkName" maxlength="80" autocomplete="name"></label><p class="bkLab">How can they reach you? Add at least one.</p><label class="lbl">Email<input id="bkEmail" type="email" maxlength="120" autocomplete="email"></label><label class="lbl">WhatsApp<input id="bkWhatsapp" maxlength="40" autocomplete="tel"></label><label class="lbl">Phone<input id="bkPhone" maxlength="40" autocomplete="tel"></label><label class="lbl">Note, if you want<textarea id="bkNote" maxlength="500" rows="3"></textarea></label><p class="muted">' + esc(p.name || "This practitioner") + ' may use this email, WhatsApp, or phone to contact you about this session.</p><label class="bkNews"><input id="bkNews" type="checkbox" checked> Send me FasciApp news</label><div id="tsBook"></div>';
+    const fields = mod + '<label class="lbl">Note, if you want<textarea id="bkNote" maxlength="500" rows="3" placeholder="Anything they should know"></textarea></label>';
     const d = sheet('<p><b>' + esc(slotFace(slot, offer.tz, offer.city_label, zone())) + "</b><br>" + offer.session_minutes + " min · " + esc(placeName(offer.tz, offer.city_label)) + ' time</p>' + fields + '<p class="muted">This is a request, not an instant booking.</p><button type="button" class="gold" id="bkSend">Request this session</button><p class="msg" id="bkErr"></p>', "Request this session");
     let modality = mods[0] || "";
     d.querySelectorAll("[data-mod]").forEach(b => b.onclick = () => { modality = b.dataset.mod; d.querySelectorAll("[data-mod]").forEach(x => x.classList.toggle("on", x === b)); });
-    if (!signed && window.FaCaptcha) FaCaptcha.mount("book");
     const send = d.querySelector("#bkSend");
     send.onclick = async () => {
       const note = (d.querySelector("#bkNote") || {}).value || "";
@@ -615,40 +615,21 @@
       const client = sb();
       if (!client) return;
       send.disabled = true;
-      if (signed) {
-        const r = await client.rpc("fa_place_booking", { p_practitioner: p.user_id, p_starts: slot, p_modality: modality, p_note: note });
-        send.disabled = false;
-        if (r.error) { if (err) err.textContent = r.error.message; return; }
-        mail(r.data);
-        d.innerHTML = '<div class="ptPopDim" data-bkx></div><div class="ptPopBox bkSheet">' + confirmHtml(p.name || "Your practitioner", slot, offer.session_minutes, offer.tz) + "</div>";
-        attachIcs(d, p.name || "Practitioner", slot, offer.session_minutes);
-        d.onclick = e => { if (e.target.closest("[data-bkx]")) d.remove(); };
-        return;
-      }
-      const name = (d.querySelector("#bkName") || {}).value || "";
-      const email = (d.querySelector("#bkEmail") || {}).value || "";
-      const whatsapp = (d.querySelector("#bkWhatsapp") || {}).value || "";
-      const phone = (d.querySelector("#bkPhone") || {}).value || "";
-      const bad = guestOk(name, email, whatsapp, phone);
-      const news = !!((d.querySelector("#bkNews") || {}).checked);
-      if (bad) { send.disabled = false; if (err) err.textContent = bad; return; }
-      const token = window.FaCaptcha ? await FaCaptcha.token("book") : "";
-      const cfg = window.FASCIAPP_CONFIG || {};
-      let res;
-      try {
-        res = await fetch(cfg.SUPABASE_URL + "/functions/v1/booking-request", {
-          method: "POST",
-          headers: { "content-type": "application/json", apikey: cfg.SUPABASE_ANON_KEY || "", authorization: "Bearer " + (cfg.SUPABASE_ANON_KEY || "") },
-          body: JSON.stringify({ practitioner_id: p.user_id, starts_at: slot, modality: modality, note: note, name: name, email: email, whatsapp: whatsapp, phone: phone, news: news, token: token || "" })
-        });
-      } catch (e) { send.disabled = false; if (err) err.textContent = "Could not send that request."; return; }
-      const data = await res.json().catch(() => ({}));
+      const r = await client.rpc("fa_place_booking", { p_practitioner: p.user_id, p_starts: slot, p_modality: modality, p_note: note });
       send.disabled = false;
-      if (!res.ok) { if (err) err.textContent = data.error || "Could not send that request."; return; }
+      if (r.error) { if (err) err.textContent = r.error.message; return; }
+      mail(r.data);
       d.innerHTML = '<div class="ptPopDim" data-bkx></div><div class="ptPopBox bkSheet">' + confirmHtml(p.name || "Your practitioner", slot, offer.session_minutes, offer.tz) + "</div>";
       attachIcs(d, p.name || "Practitioner", slot, offer.session_minutes);
       d.onclick = e => { if (e.target.closest("[data-bkx]")) d.remove(); };
     };
+  }
+  async function resume(person, slot) {
+    const client = sb();
+    if (!client || !person || !person.user_id || !slot) return;
+    const r = await client.rpc("fa_booking_offer", { p_user: person.user_id });
+    if (r.error || !r.data) return;
+    requestSheet(Object.assign({}, person, { user_id: person.user_id }), r.data, slot);
   }
   function paintOffer(box, p, offer, preview) {
     const tz = offer.tz || "UTC";
@@ -805,5 +786,5 @@
       setTimeout(promptProfile, 800);
     };
   }
-  return { slotsFor, startTimes, mapSlots, tidySlots, blockedStarts, ownPlan, slotFace, daySpan, slotCount, guestOk, clock, minsOf, requestWhen, weekKeys, rangeText, shiftLine, tzShiftMin, mountCal, mountProfile, mountInbox, openEditor };
+  return { slotsFor, startTimes, mapSlots, tidySlots, blockedStarts, ownPlan, slotFace, daySpan, slotCount, guestOk, clock, minsOf, requestWhen, weekKeys, rangeText, shiftLine, tzShiftMin, mountCal, mountProfile, mountInbox, openEditor, resume };
 });

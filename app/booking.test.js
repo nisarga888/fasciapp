@@ -35,6 +35,9 @@ test("the break shifts the start times, and a week summarizes", () => {
   assert.match(editor, /data-drop/);
   assert.equal(editor.includes('type="time"'), false);
   assert.equal(editor.includes("data-own"), false);
+  assert.equal(editor.includes("Break between sessions"), false);
+  assert.match(editor, /DAYSHORT = \["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"\]/);
+  assert.match(editor, /aria-label="' \+ DAYFULL\[i\] \+ '"/);
   const slots = [[9 * 60, 10 * 60], [9 * 60, 10 * 60], [9 * 60, 10 * 60], [9 * 60, 10 * 60], [9 * 60, 10 * 60], [], []];
   assert.equal(BOOK.daySpan(slots), "Mon–Fri");
   assert.equal(BOOK.slotCount(slots), 10);
@@ -59,8 +62,11 @@ test("a guest needs a name and one way to be reached", () => {
   assert.equal(BOOK.guestOk("Ada", "", "", "+48 600"), "");
   assert.equal(BOOK.guestOk("Ada", "ada@example.com", "", ""), "");
   const src = fs.readFileSync(path.join(__dirname, "booking.js"), "utf8");
-  assert.match(src, /id="bkNews" type="checkbox" checked/);
-  assert.match(src, /Send me FasciApp news/);
+  assert.equal(src.includes("fa_place_guest_booking"), false);
+  assert.match(src, /faNeedClient/);
+  const gate = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  assert.match(gate, /id="gateNews" type="checkbox" checked/);
+  assert.match(gate, /Send me FasciApp news/);
 });
 
 test("booking requests stay private to the practitioner", () => {
@@ -89,16 +95,16 @@ test("booking requests stay private to the practitioner", () => {
   const link = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261130240000_accept_client_email.sql"), "utf8");
   assert.match(link, /select u\.email into mail from auth\.users/);
   const fn = fs.readFileSync(path.join(__dirname, "../supabase/functions/booking-request/index.ts"), "utf8");
-  assert.match(fn, /TURNSTILE_SECRET/);
   assert.match(fn, /BREVO_API_KEY/);
   assert.match(fn, /listIds: \[4\]/);
   assert.match(fn, /body\.news === true/);
-  assert.match(fn, /Add an email, a WhatsApp number, or a phone number/);
+  assert.match(fn, /action === "news"/);
+  assert.match(fn, /Create a free account to request a session/);
+  assert.equal(fn.includes("fa_place_guest_booking"), false);
   const news = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261130210000_booking_guest_news.sql"), "utf8");
   assert.match(news, /newsletter_opt_in boolean not null default false/);
   assert.match(news, /newsletter_opt_in_at timestamptz/);
   assert.match(news, /p_news boolean/);
-  assert.match(fn, /booking_rate/);
   assert.match(fn, /Open in FasciApp/);
   assert.match(fn, /mailto:/);
   assert.match(fn, /https:\/\/wa\.me\//);
