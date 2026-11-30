@@ -1470,7 +1470,8 @@ body.modInfoOpen>main{overflow:hidden}
 .bkChips .bkChip{width:100%;min-width:0;padding:8px 2px;text-align:center}
 .bkSeg button,.bkDays button,.bkChip{border:1px solid #C99E6755;background:#02191E;color:#F3EDE4;border-radius:999px;padding:8px 12px;font:inherit}
 .bkSeg button.on,.bkDays button.on,.bkChip.on{background:#C99E67;color:#02191E;border-color:#C99E67}
-.bkChip.off{opacity:.4;pointer-events:none}
+.bkChips button.bkChip.off,
+.bkChips button.bkChip:disabled{background:#102226;color:#667476;border-color:#1a3036;opacity:1;pointer-events:none}
 .bkDays button.view{box-shadow:0 0 0 2px #F3EDE4}
 .bkCopy{display:inline-block;margin:8px 0 0;padding:0;border:0;background:none;color:#C99E67;font:inherit;font-size:14px}
 .bkEdit select{width:100%;box-sizing:border-box;font-size:16px;margin:0}
