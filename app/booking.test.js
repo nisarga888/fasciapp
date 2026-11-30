@@ -142,4 +142,12 @@ test("booking requests stay private to the practitioner", () => {
   assert.match(book, /p_minutes: state\.minutes, p_break: state\.gap/);
   assert.match(app, /FA_BOOK\.mountProfile\(scr,p,\{preview:own\}\)/);
   assert.equal(app.includes("if(!own&&window.FA_BOOK)"), false);
+  assert.match(fs.readFileSync(path.join(__dirname, "index.html"), "utf8"), /id="authName"/);
+  assert.match(app, /Add your name\./);
+  assert.match(book, /id="bkName"/);
+  const names = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261130310000_client_names.sql"), "utf8");
+  assert.match(names, /function public\.fa_client_label/);
+  assert.match(names, /split_part\(coalesce\(u\.email, ''\), '@', 1\)/);
+  assert.match(names, /planned_sessions/);
+  assert.equal(/FasciApp member/.test(names), true);
 });
