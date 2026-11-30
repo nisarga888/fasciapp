@@ -1465,7 +1465,9 @@ body.modInfoOpen>main{overflow:hidden}
 .msgPingNote{margin:6px 2px 0;font-size:13px;line-height:1.35;color:#e7c27a}
 .bkEdit,.bkCard,.bkReq{background:#0a2a30;border:1px solid #C99E6755;border-radius:16px;padding:14px;margin:0 0 14px;color:#F3EDE4}
 .bkLab{margin:12px 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#9fb3b5}
-.bkSeg,.bkDays,.bkChips,.bkActs,.bkRanges{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bkSeg,.bkDays,.bkActs,.bkRanges{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bkChips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.bkChips .bkChip{width:100%;min-width:0;padding:8px 2px;text-align:center}
 .bkSeg button,.bkDays button,.bkChip{border:1px solid #C99E6755;background:#02191E;color:#F3EDE4;border-radius:999px;padding:8px 12px;font:inherit}
 .bkSeg button.on,.bkDays button.on,.bkChip.on{background:#C99E67;color:#02191E;border-color:#C99E67}
 .bkChip.off{opacity:.4;pointer-events:none}

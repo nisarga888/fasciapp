@@ -22,7 +22,7 @@
     return h * 60 + min;
   }
   const STARTS = [];
-  for (let h = 8; h <= 18; h++) STARTS.push(h * 60);
+  for (let h = 9; h <= 18; h++) STARTS.push(h * 60);
   function slotsFor(ranges, minutes, gap) {
     const step = Number(minutes) + Number(gap);
     const out = [];
@@ -36,7 +36,7 @@
         guard += 1;
       }
     });
-    return out.filter(t => t >= 8 * 60 && t <= 18 * 60 && t % 60 === 0);
+    return out.filter(t => t >= 9 * 60 && t <= 18 * 60 && t % 60 === 0);
   }
   function overlaps(a, b, minutes, gap) {
     return a !== b && Math.abs(a - b) < Number(minutes) + Number(gap);
@@ -289,7 +289,7 @@
       state.slots = DAYS.map(() => []);
       (r.data.slots || r.data.hours || []).forEach(h => {
         if (h.end_min) slotsFor([[h.start_min, h.end_min]], state.minutes, state.gap).forEach(t => state.slots[h.weekday].push(t));
-        else if (h.start_min >= 8 * 60 && h.start_min <= 18 * 60) state.slots[h.weekday].push(h.start_min);
+        else if (h.start_min >= 9 * 60 && h.start_min <= 18 * 60) state.slots[h.weekday].push(h.start_min);
       });
       settle();
     }
