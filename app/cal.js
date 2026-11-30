@@ -1,6 +1,6 @@
 /* v0.23.282 Session times use the device IANA zone. The stored instant is UTC. */
 (function(){
-const BUILD="0.23.344";function browserTz(){try{const z=Intl.DateTimeFormat().resolvedOptions().timeZone;return z&&z.length<80?z:"UTC"}catch(e){return "UTC"}}try{window.FA_BUILD=BUILD}catch(e){}const faU=()=>{try{return me}catch(e){return window.faMe}};let soonOpen=false,vm="month",C=null,list=[],loaded=false,sel=null,wk0=null,editId=null;
+const BUILD="0.23.345";function browserTz(){try{const z=Intl.DateTimeFormat().resolvedOptions().timeZone;return z&&z.length<80?z:"UTC"}catch(e){return "UTC"}}try{window.FA_BUILD=BUILD}catch(e){}const faU=()=>{try{return me}catch(e){return window.faMe}};let soonOpen=false,vm="month",C=null,list=[],loaded=false,sel=null,wk0=null,editId=null;
 const q=s=>document.querySelector(s),E=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function sb(){if(window.scanSb)return window.scanSb;if(!C){const c=window.FASCIAPP_CONFIG||{};C=window.supabase.createClient(c.SUPABASE_URL,c.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:false,detectSessionInUrl:false,storage:window.localStorage,storageKey:"fasciapp-auth"}})}return C}
 function parts(d,zone){return FA_TZ.partsIn(d,zone||browserTz())}
@@ -243,9 +243,9 @@ function setMod(f,m){m=m||"MER";const std=m==="MER"||m==="BBTRS";f.mod.value=std
 function getMod(f){return f.mod.value==="Other"?(f.modo.value.trim().slice(0,40)||"Other"):(f.mod.value||"MER")}
 {const f=q("#calForm");if(f)f.mod.addEventListener("change",()=>{q("#calOthL").hidden=f.mod.value!=="Other"})}
 const MODS=["MER","BBTRS"],modK=m=>MODS.includes(m)?m:"Other";
-function paintSoon(){const N=q("#calSoon");if(!N)return;const now=new Date(),A=list.filter(s=>s.t>now).sort((a,b)=>a.t-b.t),n=A.length,open=soonOpen&&n>3,rows=open?A:A.slice(0,3);
+function paintSoon(){const N=q("#calSoon");if(!N)return;const now=new Date(),A=list.filter(s=>s.t>now).sort((a,b)=>a.t-b.t),open=soonOpen&&A.length>2,rows=open?A:A.slice(0,2);
  const line=s=>{const face=slotFace(s),date=fmt(s.t,{day:"numeric",month:"short"}),mod=(s.modality||"").trim();return '<button type="button" class="csRow'+(s.id===A[0].id?' next':'')+'" data-id="'+s.id+'"><span class="csWhen">'+E(date)+'</span><span class="csDot" aria-hidden="true">·</span><span class="csTime">'+E(face.time)+'</span><span class="csDot" aria-hidden="true">·</span><span class="csWho">'+E(s.client_name||"Client")+'</span>'+(mod?'<span class="csDot" aria-hidden="true">·</span><span class="csMod">'+E(mod)+'</span>':'')+'</button>'};
- N.innerHTML='<div class="csH"><b>Upcoming · '+n+' session'+(n===1?'':'s')+'</b>'+(open?'<button type="button" class="csX" data-soon="close" aria-label="Close">×</button>':'')+'</div>'+(n?rows.map(line).join(''):'<p class="csEmpty">No sessions planned yet.</p>')+(n>3&&!open?'<button type="button" class="csAll" data-soon="all">Show all</button>':'')}
+ N.innerHTML='<div class="csH"><b>Upcoming</b>'+(open?'<button type="button" class="csX" data-soon="close" aria-label="Close">×</button>':'')+'</div>'+(A.length?rows.map(line).join(''):'<p class="csEmpty">No sessions planned yet.</p>')+(A.length>2&&!open?'<button type="button" class="csAll" data-soon="all">View all booked</button>':'')}
 let hubC=[];
 async function paintCl(){const L=q("#calCl");if(!L)return;let C;try{C=await cData()}catch(e){return}hubC=C;
  const A=[...C].sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:"base"}));
