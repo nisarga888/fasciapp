@@ -23,9 +23,48 @@ async function sha256(text: string) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+function esc(s: string) {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] || c));
+}
+
+function mailLink(email: string) {
+  const clean = email.replace(/[\s<>"']/g, "");
+  if (!clean || !clean.includes("@")) return "";
+  return `<a href="mailto:${esc(clean)}">${esc(email)}</a>`;
+}
+
+function waLink(phone: string) {
+  const digits = phone.replace(/[^\d]/g, "");
+  if (!digits) return "";
+  return `<a href="https://wa.me/${digits}">${esc(phone)}</a>`;
+}
+
+function whenLine(iso: string, tz: string, city: string) {
+  const d = new Date(iso);
+  const zone = tz || "UTC";
+  let parts: Intl.DateTimeFormatPart[] = [];
+  try {
+    parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: zone,
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(d);
+  } catch {
+    return d.toISOString().slice(0, 16).replace("T", " ") + " UTC";
+  }
+  const get = (t: string) => parts.find((p) => p.type === t)?.value || "";
+  const place = city.trim() || zone.split("/").pop()?.replace(/_/g, " ") || zone;
+  return `${get("weekday")} ${get("day")} ${get("month")} ${get("year")}, ${get("hour")}:${get("minute")} (${place} time)`;
+}
+
 function mailHtml(title: string, rows: string[], link: string) {
   const body = rows.map((row) => `<p style="margin:0 0 8px;font-size:15px;line-height:1.45;color:#243233">${row}</p>`).join("");
-  return `<div style="background:#f6efe4;padding:24px;font-family:Georgia,serif"><div style="max-width:480px;margin:0 auto;background:#fff;border-radius:16px;padding:24px"><p style="margin:0 0 8px;letter-spacing:.14em;font-size:12px;color:#8A6537">FASCIAPP</p><h1 style="margin:0 0 12px;font-size:22px;color:#02191E">${title}</h1>${body}<p style="margin:18px 0 0"><a href="${link}" style="display:inline-block;background:#C99E67;color:#02191E;text-decoration:none;border-radius:999px;padding:10px 16px;font-weight:700">Open in FasciApp</a></p></div></div>`;
+  return `<div style="background:#f6efe4;padding:24px;font-family:Georgia,serif"><div style="max-width:480px;margin:0 auto;background:#fff;border-radius:16px;padding:24px"><p style="margin:0 0 8px;letter-spacing:.14em;font-size:12px;color:#8A6537">FASCIAPP</p><h1 style="margin:0 0 12px;font-size:22px;color:#02191E">${title}</h1>${body}<p style="margin:18px 0 0"><a href="${esc(link)}" style="display:inline-block;background:#C99E67;color:#02191E;text-decoration:none;border-radius:999px;padding:10px 16px;font-weight:700">Open in FasciApp</a></p></div></div>`;
 }
 
 async function addToNews(email: string, name: string) {
@@ -69,27 +108,8 @@ Deno.serve(async (req) => {
 
   if (action === "mail") {
     const id = clip(body.id, 40);
-    const row = await admin.from("booking_requests").select("practitioner_id,guest_name,guest_email,guest_phone,guest_whatsapp,starts_at,session_minutes,modality,note,client_user_id").eq("id", id).maybeSingle();
-    const data = row.data;
-    if (!data) return json({ ok: false });
-    const who = await admin.auth.admin.getUserById(data.practitioner_id);
-    const to = who.data?.user?.email || "";
-    const when = new Date(data.starts_at).toUTCString();
-    const whoName = data.guest_name || "A signed-in client";
-    const contact = [
-      data.guest_email ? "Email: " + data.guest_email : "",
-      data.guest_whatsapp ? "WhatsApp: " + data.guest_whatsapp : "",
-      data.guest_phone ? "Phone: " + data.guest_phone : "",
-    ].filter(Boolean).join(" · ");
-    const rows = [
-      whoName + (data.client_user_id ? "" : " · Guest"),
-      when + " · " + data.session_minutes + " min",
-      data.modality || "",
-      data.note || "",
-      contact,
-    ].filter(Boolean);
-    await sendMail(to, "New session request", mailHtml("New session request", rows, "https://fasciapp.app/app/?inbox=1"), rows.join("\n") + "\n\nhttps://fasciapp.app/app/?inbox=1");
-    return json({ ok: true });
+    const sent = await sendRequestMail(admin, id);
+    return json({ ok: sent });
   }
 
   if (!/^[0-9a-f-]{36}$/i.test(practitioner)) return json({ error: "Choose a practitioner." }, 400);
@@ -126,15 +146,57 @@ Deno.serve(async (req) => {
   });
   if (placed.error) return json({ error: placed.error.message || "That time was just taken." }, 400);
   if (news && email) await addToNews(email, clip(body.name, 80));
-  const who = await admin.auth.admin.getUserById(practitioner);
-  const to = who.data?.user?.email || "";
-  const rows = [
-    clip(body.name, 80) + " · Guest",
-    clip(body.starts_at, 40),
-    clip(body.modality, 80),
-    clip(body.note, 500),
-    [email && "Email: " + email, whatsapp && "WhatsApp: " + whatsapp, phone && "Phone: " + phone].filter(Boolean).join(" · "),
-  ].filter(Boolean);
-  await sendMail(to, "New session request", mailHtml("New session request", rows, "https://fasciapp.app/app/?inbox=1"), rows.join("\n"));
+  await sendRequestMail(admin, String(placed.data || ""));
   return json({ id: placed.data });
 });
+
+async function sendRequestMail(admin: ReturnType<typeof createClient>, id: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return false;
+  const row = await admin.from("booking_requests").select("practitioner_id,guest_name,guest_email,guest_phone,guest_whatsapp,starts_at,session_minutes,modality,note,client_user_id").eq("id", id).maybeSingle();
+  const data = row.data;
+  if (!data) return false;
+  const who = await admin.auth.admin.getUserById(data.practitioner_id);
+  const to = who.data?.user?.email || "";
+  const zone = await admin.from("practitioner_availability").select("tz,city_label").eq("user_id", data.practitioner_id).maybeSingle();
+  const tz = zone.data?.tz || "UTC";
+  const city = String(zone.data?.city_label || "").trim();
+  let name = clip(data.guest_name, 80);
+  let email = clip(data.guest_email, 120);
+  let phone = clip(data.guest_phone, 40);
+  let whatsapp = clip(data.guest_whatsapp, 40);
+  if (data.client_user_id) {
+    const kind = await admin.from("account_kinds").select("display_name").eq("user_id", data.client_user_id).maybeSingle();
+    const prof = await admin.from("practitioners").select("name,email,phone,whatsapp").eq("user_id", data.client_user_id).maybeSingle();
+    const user = await admin.auth.admin.getUserById(data.client_user_id);
+    const meta = (user.data?.user?.user_metadata || {}) as Record<string, unknown>;
+    name = name || clip(kind.data?.display_name, 80) || clip(prof.data?.name, 80) || clip(meta.full_name || meta.name, 80);
+    email = email || clip(user.data?.user?.email, 120) || clip(prof.data?.email, 120);
+    phone = phone || clip(prof.data?.phone, 40) || clip(meta.phone, 40) || clip(user.data?.user?.phone, 40);
+    whatsapp = whatsapp || clip(meta.whatsapp, 40) || (prof.data?.whatsapp ? phone : "");
+  }
+  const shownWa = whatsapp || phone;
+  const link = "https://fasciapp.app/app/?open=inbox&booking=" + id;
+  const whoLine = esc(name || "Client") + (data.client_user_id ? "" : " · Guest");
+  const when = esc(whenLine(data.starts_at, tz, city) + " · " + data.session_minutes + " min");
+  const htmlRows = [
+    whoLine,
+    when,
+    data.modality ? esc(String(data.modality)) : "",
+    data.note ? esc(String(data.note)) : "",
+    email ? "Email: " + mailLink(email) : "",
+    shownWa ? "WhatsApp: " + waLink(shownWa) : "",
+    phone && whatsapp && phone.replace(/[^\d]/g, "") !== whatsapp.replace(/[^\d]/g, "") ? "Phone: " + waLink(phone) : "",
+  ].filter(Boolean);
+  const textRows = [
+    (name || "Client") + (data.client_user_id ? "" : " · Guest"),
+    whenLine(data.starts_at, tz, city) + " · " + data.session_minutes + " min",
+    data.modality || "",
+    data.note || "",
+    email ? "Email: " + email : "",
+    shownWa ? "WhatsApp: " + shownWa : "",
+    phone && phone !== shownWa ? "Phone: " + phone : "",
+    link,
+  ].filter(Boolean);
+  await sendMail(to, "New session request", mailHtml("New session request", htmlRows, link), textRows.join("\n"));
+  return true;
+}

@@ -104,6 +104,16 @@
   function zone() {
     try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch (e) { return "UTC"; }
   }
+  function requestWhen(iso, tz, city) {
+    const d = new Date(iso);
+    let parts = [];
+    try {
+      parts = new Intl.DateTimeFormat("en-GB", { timeZone: tz || "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d);
+    } catch (e) { return whenLabel(iso, tz); }
+    const get = t => (parts.find(p => p.type === t) || {}).value || "";
+    const place = String(city || "").trim() || String(tz || "UTC").split("/").pop().replace(/_/g, " ");
+    return get("weekday") + " " + get("day") + " " + get("month") + " " + get("year") + ", " + get("hour") + ":" + get("minute") + " (" + place + " time)";
+  }
   function whenLabel(iso, tz) {
     const d = new Date(iso);
     try {
@@ -496,13 +506,28 @@
     if (!rows.length) { host.innerHTML = ""; return; }
     host.innerHTML = '<h3 class="msgDirH">Booking requests</h3>' + rows.map(row => {
       const guest = !row.client_user_id;
-      const name = row.guest_name || "Client";
-      const wa = phoneLink(row.guest_whatsapp || row.guest_phone);
-      const tel = String(row.guest_phone || "").trim();
-      const extra = guest ? '<p class="muted">Guest · can’t reply in the app</p>' + (row.guest_email ? '<a class="ghost sm" href="mailto:' + esc(row.guest_email) + '">Email</a>' : "") + (wa ? '<a class="ghost sm" href="' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp</a>' : "") + (tel ? '<a class="ghost sm" href="tel:' + esc(tel) + '">Phone</a>' : "") : "";
-      return '<article class="bkReq" data-id="' + esc(row.id) + '"><b>' + esc(name) + "</b><p>" + esc(whenLabel(row.starts_at, zone())) + " · " + row.session_minutes + " min" + (row.modality ? " · " + esc(row.modality) : "") + "</p>" + (row.note ? "<p>" + esc(row.note) + "</p>" : "") + extra
+      const name = row.client_name || row.guest_name || "Client";
+      const email = String(row.client_email || row.guest_email || "").trim();
+      const phone = String(row.client_phone || row.guest_phone || "").trim();
+      const whatsapp = String(row.client_whatsapp || row.guest_whatsapp || "").trim();
+      const waShown = whatsapp || phone;
+      const wa = phoneLink(waShown);
+      const second = phone && whatsapp && phone.replace(/[^\d]/g, "") !== whatsapp.replace(/[^\d]/g, "") ? phoneLink(phone) : "";
+      const links = (email ? '<a href="mailto:' + esc(email) + '">' + esc(email) + "</a>" : "")
+        + (wa ? (email ? " · " : "") + '<a href="' + esc(wa) + '" target="_blank" rel="noopener">' + esc(waShown) + "</a>" : "")
+        + (second ? " · " + '<a href="' + esc(second) + '" target="_blank" rel="noopener">' + esc(phone) + "</a>" : "");
+      const extra = (guest ? '<p class="muted">Guest · can’t reply in the app</p>' : "") + (links ? "<p>" + links + "</p>" : "");
+      const when = requestWhen(row.starts_at, row.tz || zone(), row.city_label || "");
+      const hit = window.faBookingFocus && window.faBookingFocus === row.id ? " bkHit" : "";
+      return '<article class="bkReq' + hit + '" data-id="' + esc(row.id) + '"><b>' + esc(name) + "</b><p>" + esc(when) + " · " + row.session_minutes + " min" + (row.modality ? " · " + esc(row.modality) : "") + "</p>" + (row.note ? "<p>" + esc(row.note) + "</p>" : "") + extra
         + '<div class="bkActs"><button type="button" class="gold sm" data-accept>Accept</button><button type="button" class="ghost sm" data-suggest>Suggest a time</button>' + (guest ? "" : '<button type="button" class="ghost sm" data-reply>Reply</button>') + "</div></article>";
     }).join("");
+    const focus = window.faBookingFocus;
+    if (focus) {
+      const card = host.querySelector('[data-id="' + focus + '"]');
+      if (card) requestAnimationFrame(() => card.scrollIntoView({ block: "center" }));
+      window.faBookingFocus = "";
+    }
     host.onclick = async e => {
       const card = e.target.closest(".bkReq");
       if (!card) return;
@@ -531,5 +556,5 @@
       setTimeout(promptProfile, 800);
     };
   }
-  return { slotsFor, startTimes, mapSlots, tidySlots, blockedStarts, slotFace, daySpan, slotCount, guestOk, clock, mountCal, mountProfile, mountInbox, openEditor };
+  return { slotsFor, startTimes, mapSlots, tidySlots, blockedStarts, slotFace, daySpan, slotCount, guestOk, clock, requestWhen, mountCal, mountProfile, mountInbox, openEditor };
 });
