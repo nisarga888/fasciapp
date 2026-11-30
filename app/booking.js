@@ -21,6 +21,8 @@
     if (h > 23 || min > 59) return null;
     return h * 60 + min;
   }
+  const STARTS = [];
+  for (let h = 8; h <= 18; h++) STARTS.push(h * 60);
   function slotsFor(ranges, minutes, gap) {
     const step = Number(minutes) + Number(gap);
     const out = [];
@@ -34,7 +36,35 @@
         guard += 1;
       }
     });
-    return out;
+    return out.filter(t => t >= 8 * 60 && t <= 18 * 60 && t % 60 === 0);
+  }
+  function overlaps(a, b, minutes, gap) {
+    return a !== b && Math.abs(a - b) < Number(minutes) + Number(gap);
+  }
+  function tidySlots(selected, minutes, gap) {
+    const kept = [];
+    (selected || []).slice().sort((a, b) => a - b).forEach(t => {
+      if (kept.every(s => !overlaps(s, t, minutes, gap))) kept.push(t);
+    });
+    return kept;
+  }
+  function blockedStarts(selected, minutes, gap) {
+    const off = [];
+    STARTS.forEach(t => {
+      if ((selected || []).some(s => overlaps(s, t, minutes, gap))) off.push(t);
+    });
+    return off;
+  }
+  function placeName(tz, city) {
+    const named = String(city || "").trim();
+    if (named) return named;
+    const cityPart = String(tz || "").split("/").pop().replace(/_/g, " ");
+    return cityPart || "local";
+  }
+  function slotFace(iso, practTz, city, viewerTz) {
+    const there = timeLabel(iso, practTz);
+    if (!viewerTz || viewerTz === practTz) return there;
+    return there + " " + placeName(practTz, city) + " · " + timeLabel(iso, viewerTz) + " your time";
   }
   function guestOk(name, email, phone) {
     if (!String(name || "").trim()) return "Add your name.";
@@ -76,92 +106,162 @@
     return /fa_booking|fa_my_availability|fa_save_availability|fa_place_booking|fa_my_booking|schema cache|does not exist|PGRST202/i.test(String(err && err.message || err || ""));
   }
   function blank() {
-    const days = [true, true, true, true, true, false, false];
-    const ranges = {};
-    days.forEach((on, i) => { if (on) ranges[i] = [[9 * 60, 17 * 60]]; });
-    return { minutes: 60, gap: 0, days, ranges, tz: zone(), city: "" };
+    return { minutes: 60, gap: 0, view: 0, slots: DAYS.map(() => []), tz: zone(), city: "" };
+  }
+  function zoneChoices() {
+    let list = ["UTC"];
+    try { if (Intl.supportedValuesOf) list = Intl.supportedValuesOf("timeZone"); } catch (e) {}
+    if (state.tz && list.indexOf(state.tz) < 0) list = [state.tz].concat(list);
+    return list;
   }
   let state = blank();
+  let saved = null;
+  let editing = false;
+  let wantOpen = false;
+  let calLoading = false;
   let offerToken = 0;
+  function cloneState(src) {
+    src = src || state;
+    return { minutes: src.minutes, gap: src.gap, view: src.view, tz: src.tz, city: src.city, slots: src.slots.map(day => day.slice()) };
+  }
+  function applyState(src) {
+    state.minutes = src.minutes;
+    state.gap = src.gap;
+    state.view = src.view;
+    state.tz = src.tz;
+    state.city = src.city;
+    state.slots = src.slots.map(day => day.slice());
+  }
+  function daySpan(slots) {
+    const on = [];
+    (slots || []).forEach((day, i) => { if (day && day.length) on.push(i); });
+    if (!on.length) return "";
+    const parts = [];
+    let start = on[0], prev = on[0];
+    for (let i = 1; i <= on.length; i++) {
+      const cur = on[i];
+      if (cur === prev + 1) { prev = cur; continue; }
+      parts.push(start === prev ? DAYS[start] : DAYS[start] + "–" + DAYS[prev]);
+      start = prev = cur;
+    }
+    return parts.join(", ");
+  }
+  function slotCount(slots) {
+    return (slots || []).reduce((n, day) => n + (day ? day.length : 0), 0);
+  }
+  function summaryHtml() {
+    const n = slotCount(state.slots);
+    if (!n) return '<div class="bkSum"><span>Availability</span><button type="button" class="ghost sm" id="bkOpen">Add your availability</button></div>';
+    return '<div class="bkSum"><span>Availability · ' + esc(daySpan(state.slots)) + " · " + n + " slot" + (n === 1 ? "" : "s") + '</span><button type="button" class="ghost sm" id="bkOpen">Edit</button></div>';
+  }
 
   function editorHtml() {
     const seg = (group, value, opts) => opts.map(([v, label]) => '<button type="button" data-bk="' + group + '" data-v="' + v + '"' + (Number(value) === Number(v) ? ' class="on"' : "") + ">" + label + "</button>").join("");
-    const days = DAYS.map((name, i) => '<button type="button" data-day="' + i + '"' + (state.days[i] ? ' class="on"' : "") + ">" + name + "</button>").join("");
-    const ranges = DAYS.map((name, i) => {
-      if (!state.days[i]) return "";
-      const rows = (state.ranges[i] || [[9 * 60, 17 * 60]]).map((range, n) => '<label>' + name + ' <input type="time" data-time="start" data-day="' + i + '" data-n="' + n + '" value="' + clock(range[0]) + '"></label><label>to <input type="time" data-time="end" data-day="' + i + '" data-n="' + n + '" value="' + clock(range[1]) + '"></label>' + ((state.ranges[i] || []).length > 1 ? '<button type="button" data-drop="' + i + '" data-n="' + n + '" aria-label="Remove hours">×</button>' : ""));
-      const chips = slotsFor(state.ranges[i] || [], state.minutes, state.gap).map(t => '<span class="bkChip">' + clock(t) + "</span>").join("");
-      return '<div class="bkDay"><div class="bkRanges">' + rows.join("") + '</div><button type="button" class="ghost sm" data-add="' + i + '">+ Add hours</button><div class="bkChips">' + chips + "</div></div>";
+    const days = DAYS.map((name, i) => {
+      const on = (state.slots[i] || []).length ? " on" : "";
+      const view = i === state.view ? " view" : "";
+      return '<button type="button" data-day="' + i + '" class="' + (on + view).trim() + '">' + name + "</button>";
     }).join("");
-    return '<div class="bkEdit"><b>Your availability</b><p class="muted">Clients can request a time. You accept it into this calendar. Times use ' + esc(state.tz) + ".</p>"
+    const picked = state.slots[state.view] || [];
+    const blocked = blockedStarts(picked, state.minutes, state.gap);
+    const chips = STARTS.map(t => {
+      const on = picked.indexOf(t) >= 0;
+      const off = !on && blocked.indexOf(t) >= 0;
+      return '<button type="button" class="bkChip' + (on ? " on" : "") + (off ? " off" : "") + '" data-slot="' + t + '"' + (off ? " disabled" : "") + ">" + clock(t) + "</button>";
+    }).join("");
+    const zones = zoneChoices().map(z => '<option value="' + esc(z) + '"' + (z === state.tz ? " selected" : "") + ">" + esc(z) + "</option>").join("");
+    return '<div class="bkEdit"><div class="bkHead"><b>Your availability</b><button type="button" class="bkX" data-close aria-label="Close">×</button></div><p class="muted">Clients can request a time. You accept it into this calendar. Times are in your time zone.</p>'
+      + '<label class="lbl">Time zone<select id="bkTz">' + zones + "</select></label>"
       + '<p class="bkLab">Session length</p><div class="bkSeg">' + seg("len", state.minutes, [[60, "60 min"], [90, "90 min"]]) + "</div>"
       + '<p class="bkLab">Break between sessions</p><div class="bkSeg">' + seg("gap", state.gap, [[0, "None"], [15, "15 min"], [30, "30 min"]]) + "</div>"
       + '<p class="bkLab">Days</p><div class="bkDays">' + days + "</div>"
-      + ranges
+      + '<div class="bkChips">' + chips + '</div><button type="button" class="bkCopy" data-copy>Copy to all days</button>'
       + '<label class="lbl">City on the booking card<input id="bkCity" maxlength="80" value="' + esc(state.city) + '" placeholder="e.g. Warsaw"></label>'
-      + '<button type="button" class="gold" id="bkSave">Save availability</button><p class="msg" id="bkMsg"></p></div>';
+      + '<div class="bkFoot"><button type="button" class="ghost" data-cancel>Cancel</button><button type="button" class="gold" id="bkSave">Save availability</button></div><p class="msg" id="bkMsg"></p></div>';
   }
-  function readRanges() {
+  function readFields() {
     const box = document.getElementById("bookEdit");
     if (!box) return;
     const city = box.querySelector("#bkCity");
+    const tz = box.querySelector("#bkTz");
     if (city) state.city = city.value;
-    box.querySelectorAll("[data-time]").forEach(input => {
-      const day = Number(input.getAttribute("data-day"));
-      const n = Number(input.getAttribute("data-n"));
-      const value = minsOf(input.value);
-      if (!state.ranges[day] || !state.ranges[day][n] || value == null) return;
-      const which = input.getAttribute("data-time") === "end" ? 1 : 0;
-      state.ranges[day][n][which] = value;
-    });
+    if (tz) state.tz = tz.value;
+  }
+  function paintHost() {
+    const host = document.getElementById("bookEdit");
+    if (!host) return;
+    if (!editing) {
+      host.innerHTML = summaryHtml();
+      host.onclick = e => { if (e.target.closest("#bkOpen")) openEditor(); };
+      return;
+    }
+    paintEditor();
+  }
+  function openEditor() {
+    editing = true;
+    wantOpen = false;
+    paintHost();
+    const el = document.getElementById("bookEdit");
+    if (el) el.scrollIntoView({ block: "start" });
+  }
+  function closeEditor() {
+    if (saved) applyState(saved);
+    else applyState(blank());
+    editing = false;
+    paintHost();
   }
   function paintEditor() {
     const host = document.getElementById("bookEdit");
     if (!host) return;
-    readRanges();
+    readFields();
     host.innerHTML = editorHtml();
     host.onclick = onEditor;
+    const tz = host.querySelector("#bkTz");
+    if (tz) tz.onchange = () => { state.tz = tz.value; };
+    const city = host.querySelector("#bkCity");
+    if (city) city.oninput = () => { state.city = city.value; };
+  }
+  function settle() {
+    state.slots = state.slots.map(day => tidySlots(day, state.minutes, state.gap));
   }
   function onEditor(e) {
     const t = e.target.closest("button");
     if (!t || !t.closest("#bookEdit")) return;
-    readRanges();
+    readFields();
+    if (t.dataset.close != null || t.dataset.cancel != null) return closeEditor();
     if (t.id === "bkSave") return saveEditor();
     if (t.dataset.bk === "len") state.minutes = Number(t.dataset.v);
     if (t.dataset.bk === "gap") state.gap = Number(t.dataset.v);
-    if (t.dataset.day != null && t.dataset.time == null && t.dataset.add == null && t.dataset.drop == null) {
-      const day = Number(t.dataset.day);
-      state.days[day] = !state.days[day];
-      if (state.days[day] && !(state.ranges[day] || []).length) state.ranges[day] = [[9 * 60, 17 * 60]];
-    }
-    if (t.dataset.add != null) {
-      const day = Number(t.dataset.add);
-      const rows = state.ranges[day] || [];
-      const last = rows.length ? rows[rows.length - 1][1] : 9 * 60;
-      rows.push([last, Math.min(24 * 60, last + 180)]);
-      state.ranges[day] = rows;
-    }
-    if (t.dataset.drop != null) {
-      const day = Number(t.dataset.drop);
-      state.ranges[day].splice(Number(t.dataset.n), 1);
+    if (t.dataset.bk) settle();
+    if (t.dataset.day != null && t.dataset.slot == null) state.view = Number(t.dataset.day);
+    if (t.dataset.copy != null) state.slots = state.slots.map(() => (state.slots[state.view] || []).slice());
+    if (t.dataset.slot != null && !t.disabled) {
+      const start = Number(t.dataset.slot);
+      const day = state.slots[state.view] || [];
+      const at = day.indexOf(start);
+      if (at >= 0) day.splice(at, 1);
+      else if (blockedStarts(day, state.minutes, state.gap).indexOf(start) < 0) day.push(start);
+      day.sort((a, b) => a - b);
+      state.slots[state.view] = day;
     }
     paintEditor();
   }
   async function saveEditor() {
     const msg = document.getElementById("bkMsg");
+    readFields();
+    settle();
     const hours = [];
-    state.days.forEach((on, day) => {
-      if (!on) return;
-      (state.ranges[day] || []).forEach(range => {
-        if (range[1] > range[0]) hours.push({ weekday: day, start_min: range[0], end_min: range[1] });
-      });
+    state.slots.forEach((day, weekday) => {
+      day.forEach(start => hours.push({ weekday: weekday, start_min: start }));
     });
-    if (!hours.length) { if (msg) msg.textContent = "Turn on a day and add hours."; return; }
+    if (!hours.length) { if (msg) msg.textContent = "Choose at least one start time."; return; }
     const client = sb();
     if (!client) return;
     const r = await client.rpc("fa_save_availability", { p_minutes: state.minutes, p_break: state.gap, p_tz: state.tz, p_city: state.city, p_hours: hours });
     if (r.error) { if (msg) msg.textContent = missing(r.error) ? "Availability isn't on the server yet." : r.error.message; return; }
-    if (msg) msg.textContent = "Saved. Your profile now shows Book a session.";
+    saved = cloneState();
+    editing = false;
+    paintHost();
     if (window.showToast) window.showToast("Availability saved");
   }
   async function mountCal() {
@@ -174,24 +274,30 @@
       const title = cal.querySelector("h2");
       if (title) title.after(host); else cal.prepend(host);
     }
+    if (host.dataset.ready === "1" || calLoading) return;
     const client = sb();
     if (!client) return;
+    calLoading = true;
     const r = await client.rpc("fa_my_availability");
-    if (r.error) { host.innerHTML = missing(r.error) ? "" : '<p class="msg">' + esc(r.error.message) + "</p>"; return; }
+    calLoading = false;
+    if (r.error) { host.innerHTML = missing(r.error) ? "" : '<p class="msg">' + esc(r.error.message) + "</p>"; host.dataset.ready = "1"; return; }
     if (r.data) {
       state.minutes = r.data.session_minutes;
       state.gap = r.data.break_minutes;
       state.tz = r.data.tz || state.tz;
       state.city = r.data.city_label || "";
-      state.days = DAYS.map(() => false);
-      state.ranges = {};
-      (r.data.hours || []).forEach(h => {
-        state.days[h.weekday] = true;
-        state.ranges[h.weekday] = state.ranges[h.weekday] || [];
-        state.ranges[h.weekday].push([h.start_min, h.end_min]);
+      state.slots = DAYS.map(() => []);
+      (r.data.slots || r.data.hours || []).forEach(h => {
+        if (h.end_min) slotsFor([[h.start_min, h.end_min]], state.minutes, state.gap).forEach(t => state.slots[h.weekday].push(t));
+        else if (h.start_min >= 8 * 60 && h.start_min <= 18 * 60) state.slots[h.weekday].push(h.start_min);
       });
+      settle();
     }
-    paintEditor();
+    saved = cloneState();
+    editing = wantOpen;
+    wantOpen = false;
+    host.dataset.ready = "1";
+    paintHost();
   }
   function promptProfile() {
     const view = document.querySelector("#profView");
@@ -207,7 +313,7 @@
       btn.id = "bkPrompt";
       btn.className = "ghost";
       btn.textContent = "Add your availability";
-      btn.onclick = () => { if (window.show) window.show("cal"); setTimeout(() => { const el = document.getElementById("bookEdit"); if (el) el.scrollIntoView({ block: "start" }); }, 300); };
+      btn.onclick = () => { wantOpen = true; if (window.show) window.show("cal"); setTimeout(() => openEditor(), 300); };
       const grid = view.querySelector(".faGrid");
       if (grid) grid.after(btn);
     }).catch(() => {});
@@ -247,7 +353,7 @@
     const fields = signed
       ? mod + '<label class="lbl">Note, if you want<textarea id="bkNote" maxlength="500" rows="3" placeholder="Anything they should know"></textarea></label>'
       : '<label class="lbl">Name<input id="bkName" maxlength="80" autocomplete="name"></label><label class="lbl">Email<input id="bkEmail" type="email" maxlength="120" autocomplete="email"></label><label class="lbl">WhatsApp<input id="bkPhone" maxlength="40" autocomplete="tel"></label><label class="lbl">Note, if you want<textarea id="bkNote" maxlength="500" rows="3"></textarea></label><p class="muted">' + esc(p.name || "This practitioner") + ' may use this email or WhatsApp to contact you about this session.</p><div id="tsBook"></div>';
-    const d = sheet('<p><b>' + esc(whenLabel(slot, offer.tz)) + "</b><br>" + offer.session_minutes + " min" + (offer.city_label ? " · " + esc(offer.city_label) + " time" : "") + '</p>' + fields + '<p class="muted">This is a request, not an instant booking.</p><button type="button" class="gold" id="bkSend">Request this session</button><p class="msg" id="bkErr"></p>', "Request this session");
+    const d = sheet('<p><b>' + esc(slotFace(slot, offer.tz, offer.city_label, zone())) + "</b><br>" + offer.session_minutes + " min · " + esc(placeName(offer.tz, offer.city_label)) + ' time</p>' + fields + '<p class="muted">This is a request, not an instant booking.</p><button type="button" class="gold" id="bkSend">Request this session</button><p class="msg" id="bkErr"></p>', "Request this session");
     let modality = mods[0] || "";
     d.querySelectorAll("[data-mod]").forEach(b => b.onclick = () => { modality = b.dataset.mod; d.querySelectorAll("[data-mod]").forEach(x => x.classList.toggle("on", x === b)); });
     if (!signed && window.FaCaptcha) FaCaptcha.mount("book");
@@ -308,7 +414,7 @@
       const day = days[i];
       const host = box.querySelector("#bkSlots");
       if (!host || !day) return;
-      host.innerHTML = day.slots.map(iso => '<button type="button" class="bkChip" data-slot="' + esc(iso) + '">' + esc(timeLabel(iso, tz)) + "</button>").join("");
+      host.innerHTML = day.slots.map(iso => '<button type="button" class="bkChip" data-slot="' + esc(iso) + '">' + esc(slotFace(iso, tz, offer.city_label, zone())) + "</button>").join("");
       host.querySelectorAll("[data-slot]").forEach(b => b.onclick = () => requestSheet(p, offer, b.dataset.slot));
     };
     if (days.length) paintSlots(0);
@@ -388,5 +494,5 @@
       setTimeout(promptProfile, 800);
     };
   }
-  return { slotsFor, guestOk, clock, mountCal, mountProfile, mountInbox };
+  return { slotsFor, tidySlots, blockedStarts, slotFace, daySpan, slotCount, guestOk, clock, mountCal, mountProfile, mountInbox, openEditor };
 });

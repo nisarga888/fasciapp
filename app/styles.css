@@ -1468,7 +1468,15 @@ body.modInfoOpen>main{overflow:hidden}
 .bkSeg,.bkDays,.bkChips,.bkActs,.bkRanges{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .bkSeg button,.bkDays button,.bkChip{border:1px solid #C99E6755;background:#02191E;color:#F3EDE4;border-radius:999px;padding:8px 12px;font:inherit}
 .bkSeg button.on,.bkDays button.on,.bkChip.on{background:#C99E67;color:#02191E;border-color:#C99E67}
-.bkChip.off{opacity:.4}
+.bkChip.off{opacity:.4;pointer-events:none}
+.bkDays button.view{box-shadow:0 0 0 2px #F3EDE4}
+.bkCopy{display:inline-block;margin:8px 0 0;padding:0;border:0;background:none;color:#C99E67;font:inherit;font-size:14px}
+.bkEdit select{width:100%;box-sizing:border-box;font-size:16px;margin:0}
+.bkSum{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#0a2a30;border:1px solid #C99E6755;border-radius:16px;padding:12px 14px;margin:0 0 14px;color:#F3EDE4}
+.bkHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bkX{width:36px;height:36px;border-radius:50%;border:1px solid #C99E6755;background:none;color:#C99E67;font-size:22px;line-height:1;padding:0;flex:none}
+.bkFoot{display:flex;gap:8px;margin-top:12px}
+.bkFoot .gold{flex:1}
 .bkDay{margin:8px 0}
 .bkRanges input{font-size:16px}
 .bkIcs{display:inline-block;margin:8px 8px 0 0;text-decoration:none}
