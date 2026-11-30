@@ -21,8 +21,32 @@
     if (h > 23 || min > 59) return null;
     return h * 60 + min;
   }
-  const STARTS = [];
-  for (let h = 9; h <= 18; h++) STARTS.push(h * 60);
+  const OPEN = 9 * 60;
+  const CLOSE = 19 * 60;
+  function startTimes(minutes, gap) {
+    const length = Number(minutes) === 90 ? 90 : 60;
+    const br = Number(gap) === 15 || Number(gap) === 30 ? Number(gap) : 0;
+    const step = length + br;
+    const out = [];
+    for (let t = OPEN; t + length <= CLOSE && out.length < 16; t += step) out.push(t);
+    return out;
+  }
+  function mapSlots(selected, minutes, gap) {
+    const grid = startTimes(minutes, gap);
+    const picked = [];
+    (selected || []).forEach(raw => {
+      const t = Number(raw);
+      let best = null;
+      let bestDist = 1e9;
+      grid.forEach(n => {
+        const d = Math.abs(n - t);
+        if (best == null || d < bestDist || (d === bestDist && n < best)) { best = n; bestDist = d; }
+      });
+      if (best != null && picked.indexOf(best) < 0) picked.push(best);
+    });
+    picked.sort((a, b) => a - b);
+    return picked;
+  }
   function slotsFor(ranges, minutes, gap) {
     const step = Number(minutes) + Number(gap);
     const out = [];
@@ -50,7 +74,7 @@
   }
   function blockedStarts(selected, minutes, gap) {
     const off = [];
-    STARTS.forEach(t => {
+    startTimes(minutes, gap).forEach(t => {
       if ((selected || []).some(s => overlaps(s, t, minutes, gap))) off.push(t);
     });
     return off;
@@ -164,11 +188,9 @@
       return '<button type="button" data-day="' + i + '" class="' + (on + view).trim() + '">' + name + "</button>";
     }).join("");
     const picked = state.slots[state.view] || [];
-    const blocked = blockedStarts(picked, state.minutes, state.gap);
-    const chips = STARTS.map(t => {
+    const chips = startTimes(state.minutes, state.gap).map(t => {
       const on = picked.indexOf(t) >= 0;
-      const off = !on && blocked.indexOf(t) >= 0;
-      return '<button type="button" class="bkChip' + (on ? " on" : "") + (off ? " off" : "") + '" data-slot="' + t + '"' + (off ? " disabled" : "") + ">" + clock(t) + "</button>";
+      return '<button type="button" class="bkChip' + (on ? " on" : "") + '" data-slot="' + t + '">' + clock(t) + "</button>";
     }).join("");
     const zones = zoneChoices().map(z => '<option value="' + esc(z) + '"' + (z === state.tz ? " selected" : "") + ">" + esc(z) + "</option>").join("");
     return '<div class="bkEdit"><div class="bkHead"><b>Your availability</b><button type="button" class="bkX" data-close aria-label="Close">×</button></div><p class="muted">Clients can request a time. You accept it into this calendar. Times are in your time zone.</p>'
@@ -223,7 +245,7 @@
     if (city) city.oninput = () => { state.city = city.value; };
   }
   function settle() {
-    state.slots = state.slots.map(day => tidySlots(day, state.minutes, state.gap));
+    state.slots = state.slots.map(day => mapSlots(day, state.minutes, state.gap));
   }
   function onEditor(e) {
     const t = e.target.closest("button");
@@ -236,12 +258,12 @@
     if (t.dataset.bk) settle();
     if (t.dataset.day != null && t.dataset.slot == null) state.view = Number(t.dataset.day);
     if (t.dataset.copy != null) state.slots = state.slots.map(() => (state.slots[state.view] || []).slice());
-    if (t.dataset.slot != null && !t.disabled) {
+    if (t.dataset.slot != null) {
       const start = Number(t.dataset.slot);
-      const day = state.slots[state.view] || [];
+      const day = (state.slots[state.view] || []).slice();
       const at = day.indexOf(start);
       if (at >= 0) day.splice(at, 1);
-      else if (blockedStarts(day, state.minutes, state.gap).indexOf(start) < 0) day.push(start);
+      else if (startTimes(state.minutes, state.gap).indexOf(start) >= 0) day.push(start);
       day.sort((a, b) => a - b);
       state.slots[state.view] = day;
     }
@@ -290,7 +312,7 @@
       state.slots = DAYS.map(() => []);
       (r.data.slots || r.data.hours || []).forEach(h => {
         if (h.end_min) slotsFor([[h.start_min, h.end_min]], state.minutes, state.gap).forEach(t => state.slots[h.weekday].push(t));
-        else if (h.start_min >= 9 * 60 && h.start_min <= 18 * 60) state.slots[h.weekday].push(h.start_min);
+        else if (h.start_min != null && h.weekday >= 0 && h.weekday <= 6) state.slots[h.weekday].push(Number(h.start_min));
       });
       settle();
     }
@@ -498,5 +520,5 @@
       setTimeout(promptProfile, 800);
     };
   }
-  return { slotsFor, tidySlots, blockedStarts, slotFace, daySpan, slotCount, guestOk, clock, mountCal, mountProfile, mountInbox, openEditor };
+  return { slotsFor, startTimes, mapSlots, tidySlots, blockedStarts, slotFace, daySpan, slotCount, guestOk, clock, mountCal, mountProfile, mountInbox, openEditor };
 });
