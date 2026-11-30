@@ -29,15 +29,19 @@ test("Client Space keeps its name in one constant and the home buttons follow it
 test("a client profile is four tiles, with scans only when the account has some", () => {
   const grid = SPACE.clientGrid();
   assert.equal((grid.match(/class="ltile/g) || []).length, 4);
-  assert.match(grid, /My Profile/);
+  assert.match(grid, /<b>Profile<\/b>/);
   assert.match(grid, />Journal</);
   assert.match(grid, />Favourites</);
-  assert.match(grid, /My Calendar/);
+  assert.match(grid, /<b>Calendar<\/b>/);
+  assert.match(grid, /Gratitude, day by day/);
+  assert.equal(grid.includes("My Profile"), false);
+  assert.equal(grid.includes("My Calendar"), false);
+  assert.equal(grid.includes("How your body feels today"), false);
   assert.equal(grid.includes("My Journal"), false);
   assert.equal(grid.includes("My Favourites"), false);
-  assert.ok(grid.indexOf("My Profile") < grid.indexOf(">Journal<"));
+  assert.ok(grid.indexOf("<b>Profile</b>") < grid.indexOf(">Journal<"));
   assert.ok(grid.indexOf(">Journal<") < grid.indexOf(">Favourites<"));
-  assert.ok(grid.indexOf(">Favourites<") < grid.indexOf("My Calendar"));
+  assert.ok(grid.indexOf(">Favourites<") < grid.indexOf("<b>Calendar</b>"));
   assert.match(grid, /Fascia Lab/);
   assert.match(grid, /I'm a practitioner – add me to the map/);
   assert.equal(grid.includes("My Toolkit"), false);
@@ -91,7 +95,7 @@ test("the admin preview uses the same admin id and the SQL hides the test listin
   assert.equal(SPACE.adminLink("00000000-0000-4000-8000-000000000000"), "");
   assert.equal(SPACE.clientGrid().includes("Preview Client Space"), false);
   const preview = SPACE.clientGrid({ preview: true, name: "Ada" });
-  assert.match(preview, /My Profile/);
+  assert.match(preview, /<b>Profile<\/b>/);
   assert.match(preview, /Back to my profile/);
   assert.match(preview, /details are not loaded yet/);
   assert.equal(preview.includes("Nisarga"), false);
@@ -113,8 +117,10 @@ test("the admin preview uses the same admin id and the SQL hides the test listin
   assert.match(favs, /FasciApp Lab/);
   assert.equal(favs.includes("Remove"), false);
   assert.match(SPACE.journalHtml([]), /No journal entries yet/);
-  assert.match(fs.readFileSync(path.join(__dirname, "client-space.js"), "utf8"), /fa_admin_client_preview/);
   const spaceSrc = fs.readFileSync(path.join(__dirname, "client-space.js"), "utf8");
+  assert.match(spaceSrc, /fa_admin_client_preview/);
+  assert.match(spaceSrc, /FA_JOURNAL\.open\(preview \? \{ gratitude:/);
+  assert.equal(spaceSrc.includes("return openJournal()"), false);
   const prepare = spaceSrc.slice(spaceSrc.indexOf("async function prepare"), spaceSrc.indexOf("function toast"));
   assert.match(prepare, /client\.rpc\("fa_admin_client_preview"\)|loadPreview\(/);
   assert.ok(prepare.indexOf("if (preview)") < prepare.indexOf("DB.mine"));
@@ -124,6 +130,9 @@ test("the admin preview uses the same admin id and the SQL hides the test listin
   assert.equal(parsed.name, "Eryk Dobosz");
   assert.match(parsed.photo, /cdn\.example\.com/);
   assert.equal(parsed.journal.length, 1);
+  assert.deepEqual(parsed.gratitude, []);
+  const withThanks = SPACE.previewFromRpc({ gratitude: [{ day: "2026-11-28", line1: "Tea", line2: "", line3: "", thoughts: "" }] });
+  assert.equal(withThanks.gratitude[0].line1, "Tea");
   const blank = SPACE.previewFromRpc({ name: "", photo: "https://cdn.example.com/out.jpg", journal: [], favourites: [], sessions: [] });
   assert.equal(blank.name, "");
   assert.match(blank.photo, /out\.jpg/);
@@ -166,6 +175,10 @@ test("the admin preview uses the same admin id and the SQL hides the test listin
   assert.match(nextSql, /split_part/);
   assert.match(nextSql, /security definer/);
   assert.match(nextSql, /is distinct from admin_id/);
+  const thanksSql = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261130140000_admin_preview_gratitude.sql"), "utf8");
+  assert.match(thanksSql, /gratitude_entries/);
+  assert.match(thanksSql, /'gratitude'/);
+  assert.match(thanksSql, /is distinct from admin_id/);
   assert.equal(/password/i.test(nextSql), false);
   const photoSql = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261129240000_admin_client_preview_photo.sql"), "utf8");
   assert.match(photoSql, /function public\.fa_profile_photo\(src text\)/);
@@ -204,7 +217,8 @@ test("the admin preview uses the same admin id and the SQL hides the test listin
   assert.equal((cal.match(/adminLink/g) || []).length, 0);
   assert.match(cal, /id="faClientPreview"/);
   assert.match(cal, /Preview Client Space/);
-  assert.match(cal, /L\.after\(b\);P\.append\(b\)/);
+  assert.match(cal, /L\.after\(b\)/);
+  assert.equal(cal.includes("P.append(b)"), false);
   assert.equal(cal.includes("Switch account"), false);
   assert.equal(cal.includes("Add account"), false);
   assert.equal(/<\/div>'\+\(window\.FA_SPACE\?FA_SPACE\.adminLink/.test(cal), false);

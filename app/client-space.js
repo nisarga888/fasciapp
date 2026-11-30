@@ -57,7 +57,7 @@
   }
   function profileTile(o) {
     o = o || {};
-    const title = o.title || "My Profile";
+    const title = o.title || "Profile";
     const sub = o.sub || "Photo, name and details";
     const fap = o.fap || "edit";
     const name = o.name || "";
@@ -71,7 +71,7 @@
   function iconTile(fap, bg, icon, title, sub) {
     return '<button type="button" class="ltile faT" data-fap="' + esc(fap) + '" style="--tb:' + bg + '"><span class="ltIc" aria-hidden="true">' + icon + '</span><span class="faTt"><b>' + esc(title) + "</b><small>" + esc(sub) + "</small></span></button>";
   }
-  let model = { name: "", photo: "", email: "", scans: 0, preview: false, home: false, live: false, journal: [], favourites: [], sessions: [] };
+  let model = { name: "", photo: "", email: "", scans: 0, preview: false, home: false, live: false, journal: [], gratitude: [], favourites: [], sessions: [] };
   let preview = false;
   function previewing() { return preview; }
   function whenLabel(iso, tz) {
@@ -125,10 +125,10 @@
       ? '<button type="button" class="csSwitchLink" data-fap="switchadmin">Switch to practitioner account</button>'
       : "";
     return banner + back + '<div class="faHead"><span class="faHeadTx"><b>' + esc(name) + "</b><small>" + esc(NAME) + '</small></span></div><div class="faGrid">'
-      + profileTile({ photo: model.photo, name: name, title: "My Profile", sub: "Your name and photo", fap: "cprofile" })
-      + iconTile("journal", "#c99e67", "✎", "Journal", "How your body feels today")
+      + profileTile({ photo: model.photo, name: name, title: "Profile", sub: "Your name and photo", fap: "cprofile" })
+      + iconTile("journal", "#c99e67", "✎", "Journal", "Gratitude, day by day")
       + iconTile("favs", "#3d2c3a", "♥", "Favourites", "Links you saved")
-      + iconTile("ccal", "#16695f", "📅", "My Calendar", "Sessions booked for you")
+      + iconTile("ccal", "#16695f", "📅", "Calendar", "Sessions booked for you")
       + scans
       + '</div><div class="csLinks">' + extra + "</div>"
       + '<button type="button" class="bCard" data-bact="login"><span class="ic">🔐</span><span class="sb"><b>Login &amp; security</b><p>' + esc(model.email || "The email and password you use to sign in.") + "</p></span><span class=\"ed\">Edit</span></button>";
@@ -242,6 +242,7 @@
       photo: who.photo,
       user_id: data.user_id || previewUserId(data),
       journal: rowsOf(data.journal, 80),
+      gratitude: rowsOf(data.gratitude, 400),
       favourites: rowsOf(data.favourites, 80),
       sessions: rowsOf(data.sessions, 100)
     };
@@ -398,6 +399,7 @@
         live: !!got,
         switchAdmin: false,
         journal: got ? got.journal : [],
+        gratitude: got ? got.gratitude : [],
         favourites: got ? got.favourites : [],
         sessions: got ? got.sessions : []
       };
@@ -601,7 +603,7 @@
   function act(f) {
     if (f === "cprofile") return openProfile();
     if (f === "ccal") return openCalendar();
-    if (f === "journal") { if (preview) return openJournal(); if (window.FA_JOURNAL) return window.FA_JOURNAL.open(); return; }
+    if (f === "journal") { if (window.FA_JOURNAL) return window.FA_JOURNAL.open(preview ? { gratitude: model.gratitude || [], notes: model.journal || [] } : undefined); return; }
     if (f === "favs") { if (preview) return openFavourites(); if (window.FA_KEEP) return window.FA_KEEP.open(); return; }
     if (f === "clab") { if (window.show) window.show("learn"); return; }
     if (f === "cpract") return becomePractitioner();
