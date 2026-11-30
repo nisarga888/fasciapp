@@ -51,7 +51,7 @@ const MOODS = [
     { type: "proverb", text: "This too shall pass.", by: "traditional proverb" }
   ]},
   { id: "tense", label: "Angry/tense", practices: [
-    { kind: "gift", id: "physiological-sigh", title: "Physiological Sigh", line: "In through the nose, sigh out through the mouth." },
+    { kind: "lab", id: "longer", title: "Longer exhale", line: "Breathe through the nose. In 4 · out 6 · 5 min." },
     { kind: "gift", id: "4-6-calming", title: "4-6 Calming Breath", line: "Breathe through the nose. 4s in · 6s out." },
     { kind: "lab", id: "longer", title: "Longer exhale", line: "Breathe through the nose. In 4 · out 6 · 5 min." }
   ], cards: [

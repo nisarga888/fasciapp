@@ -19,7 +19,7 @@ const HEART = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true
 const SHARE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="12" r="2.2"/><circle cx="17" cy="6.5" r="2.2"/><circle cx="17" cy="17.5" r="2.2"/><path d="M8.1 11.1 14.8 7.7M8.1 12.9l6.7 3.4"/></svg>';
 const ICONS = { lab: "✦", section: "✦", mood: "♡", journey: "☾", gift: "≋", toolkit: "▣", web: "↗", quote: "“", journal: "✎" };
 const CLUSTERS = [
-  { id: "gifts", title: "Breathe Now", line: "Twelve short breaths, all free", icon: "≋", url: "https://fasciapp.app/lab/breathing/gifts" },
+  { id: "gifts", title: "Breathe Now", line: "Ten short breaths, all free", icon: "≋", url: "https://fasciapp.app/lab/breathing/gifts" },
   { id: "mood", title: "Mood Shift", line: "A gentle sheet for how you feel right now", icon: "♡", url: "https://fasciapp.app/lab/mood" },
   { id: "breath", title: "Breathing practices", line: "Coherent breathing, a longer exhale, box and 4-7-8", icon: "〜", url: "https://fasciapp.app/lab/breathing" },
   { id: "journey", title: "21-day Breath Journey", line: "21 gentle days. Day 1 is free", icon: "☾", url: "https://fasciapp.app/lab/journey" },

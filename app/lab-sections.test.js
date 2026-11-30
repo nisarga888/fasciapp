@@ -10,7 +10,7 @@ const JOURNEY = require("./journey.js");
 const SHARE = require("./share.js");
 
 test("the twelve breath gifts are free and share a Lab path", () => {
-  assert.equal(GIFTS.GIFTS.length, 12);
+  assert.equal(GIFTS.GIFTS.length, 10);
   GIFTS.GIFTS.forEach(g => {
     assert.equal(GIFTS.bySlug(g.slug).title, g.title);
     assert.ok(g.rounds >= 1 && g.phases.length >= 2);
@@ -23,7 +23,11 @@ test("the twelve breath gifts are free and share a Lab path", () => {
   assert.equal(GIFTS.giftNote("a@b.c"), "A breath gift for you");
   assert.equal(GIFTS.bySlug("4-8-sleep").title, "Extended Exhale · 4-8");
   assert.equal(GIFTS.bySlug("gentle-2-4").path, "Breathe through the nose");
-  assert.deepEqual(GIFTS.bySlug("coherent-55").phases, [["In through the nose", 3000], ["Out through the nose", 3000]]);
+  assert.equal(GIFTS.bySlug("coherent-55"), null);
+  assert.equal(GIFTS.bySlug("physiological-sigh"), null);
+  assert.equal(GIFTS.fullPractice("coherent-55"), "coherent");
+  assert.equal(GIFTS.fullPractice("physiological-sigh"), "longer");
+  assert.equal(GIFTS.GIFTS.some(g => /Physiological Sigh|Coherent Breathing/.test(g.title)), false);
   assert.deepEqual(GIFTS.bySlug("grounding-3").phases, [["In through the nose", 3000], ["Out through the nose", 3000]]);
   assert.equal(GIFTS.bySlug("grounding-3").title, "3-3 Grounding Breath");
   GIFTS.GIFTS.forEach(g => {
@@ -39,7 +43,6 @@ test("the twelve breath gifts are free and share a Lab path", () => {
   assert.match(GIFTS.cardHtml(GIFTS.bySlug("alternate-nostril")), /data-pulse="right"/);
   assert.match(GIFTS.cardHtml(GIFTS.bySlug("grounding-3")), /<line /);
   assert.equal(GIFTS.bySlug("4-7-8").phases[2][0], "Out through the mouth");
-  assert.equal(GIFTS.bySlug("physiological-sigh").phases[2][0], "Out through the mouth");
   assert.equal(GIFTS.phaseTarget("Hold", 1.18), 1.18);
   assert.equal(GIFTS.phaseTarget("Out through the nose", 1), 0.72);
   assert.equal(GIFTS.easeInOut(0), 0);
@@ -49,6 +52,8 @@ test("the twelve breath gifts are free and share a Lab path", () => {
   assert.equal(JOURNAL.tagOf("evening"), "Evening wind-down");
   assert.match(JOURNAL.promptFor(JOURNAL.localDay(new Date(2026, 10, 27))), /./);
   assert.ok(GIFTS.pack("pack-restless-evening").gifts.includes("4-8-sleep"));
+  assert.ok(GIFTS.pack("pack-restless-evening").gifts.includes("grounding-3"));
+  assert.equal(GIFTS.pack("pack-restless-evening").gifts.includes("coherent-55"), false);
 });
 
 test("mood shift stays gentle and rotates", () => {

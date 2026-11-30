@@ -1,4 +1,4 @@
-/* Breathe Now: twelve short breaths. All free. Separate from the longer Lab practices. */
+/* Breathe Now: ten short breaths. All free. Separate from the longer Lab practices. */
 (function(root, factory){
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -13,8 +13,6 @@ const GIFTS = [
   { slug: "4-6-calming", title: "4-6 Calming Breath", tag: "Quiet pause", timing: "4s in · 6s out · 4 rounds", length: "about 40s", use: "When you need a quiet pause to soften", path: NOSE, rounds: 4, phases: [[IN, 4000], [OUT, 6000]] },
   { slug: "box-4", title: "Box Breathing · 4-4-4-4", tag: "Busy mind", timing: "4s in / hold / out / hold · 3 rounds", length: "about 48s", use: "When your mind feels scattered or busy", path: NOSE, rounds: 3, phases: [[IN, 4000], ["Hold", 4000], [OUT, 4000], ["Hold", 4000]] },
   { slug: "4-7-8", title: "4-7-8 Breathing", tag: "Wind down", timing: "4s in · 7s hold · 8s out · 2 rounds", length: "about 38s", use: "When you’re winding down after a full day", path: MOUTH, rounds: 2, phases: [[IN, 4000], ["Hold", 7000], [OUT_MOUTH, 8000]] },
-  { slug: "coherent-55", title: "Coherent Breathing · 3-3", tag: "Even calm", timing: "3s in · 3s out · 4 rounds", length: "about 24s", use: "When you want even, balanced calm", path: NOSE, rounds: 4, phases: [[IN, 3000], [OUT, 3000]] },
-  { slug: "physiological-sigh", title: "Physiological Sigh", tag: "Release", timing: "2.5s in · 1.5s top-up · 6s out · 4 rounds", length: "about 40s", use: "When tension sits in the chest or shoulders", path: "In through the nose, sigh out through the mouth", rounds: 4, phases: [[IN, 2500], ["Top-up through the nose", 1500], [OUT_MOUTH, 6000]] },
   { slug: "4-8-sleep", title: "Extended Exhale · 4-8", tag: "Nightstand", timing: "4s in · 8s out · 4 rounds", length: "about 48s", use: "When you can’t sleep, at the nightstand", path: NOSE, rounds: 4, phases: [[IN, 4000], [OUT, 8000]] },
   { slug: "triangle-4", title: "Triangle Breathing · 4-4-4", tag: "Midday", timing: "4s in · 4s hold · 4s out · 4 rounds", length: "about 48s", use: "When you need a simple midday anchor", path: NOSE, rounds: 4, phases: [[IN, 4000], ["Hold", 4000], [OUT, 4000]] },
   { slug: "belly-5", title: "5-5 Belly Breathing", tag: "Belly", timing: "5s in · 5s out · 4 rounds", length: "about 40s", use: "When shoulders and ribs feel tight", path: NOSE, rounds: 4, phases: [[IN, 5000], [OUT, 5000]] },
@@ -28,11 +26,13 @@ const PACKS = {
     slug: "pack-restless-evening",
     title: "A restless evening",
     line: "Three short breaths for the nightstand.",
-    gifts: ["4-8-sleep", "4-7-8", "coherent-55"]
+    gifts: ["4-8-sleep", "4-7-8", "grounding-3"]
   }
 };
 function esc(s){ return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+const FULL = { "coherent-55": "coherent", "physiological-sigh": "longer" };
 function bySlug(slug){ return GIFTS.find(g => g.slug === slug) || null; }
+function fullPractice(slug){ return FULL[slug] || ""; }
 function pack(slug){ return PACKS[slug] || null; }
 function giftFrom(label){
   const raw = String(label || "");
@@ -84,8 +84,6 @@ function motif(slug){
   if (slug === "4-6-calming") inner = wave("M8 148C52 108 78 188 128 148s62-44 100 0 58 40 84 0") + orb(108, 92, 26, "#5FC9C3");
   else if (slug === "box-4") inner = '<rect x="104" y="44" width="112" height="112" rx="10" fill="none" stroke="#C99E67" stroke-width="2.5"/>' + orb(160, 100, 9, "#C99E67");
   else if (slug === "4-7-8") inner = '<g data-pulse><circle cx="160" cy="100" r="22" fill="none" stroke="#9C8FD6" stroke-width="3"/><circle cx="160" cy="100" r="40" fill="none" stroke="#9C8FD6" stroke-width="2.2" opacity=".75"/><circle cx="160" cy="100" r="58" fill="none" stroke="#9C8FD6" stroke-width="1.6" opacity=".45"/></g>';
-  else if (slug === "coherent-55") inner = '<circle cx="160" cy="100" r="62" fill="none" stroke="#C99E67" stroke-width="1.6" opacity=".85"/>' + orb(160, 100, 34, "#5FC9C3");
-  else if (slug === "physiological-sigh") inner = wave("M16 156C70 126 110 176 168 146s70-20 130 8") + orb(132, 92, 28, "#5FC9C3") + orb(184, 78, 16, "#B7F3EE", "top");
   else if (slug === "4-8-sleep") inner = '<path d="M78 128C110 62 210 62 242 128" fill="none" stroke="#C99E67" stroke-width="2.5" stroke-linecap="round"/>' + orb(160, 118, 28, "#9FE0DA");
   else if (slug === "triangle-4") inner = '<polygon points="160,36 252,164 68,164" fill="none" stroke="#C99E67" stroke-width="2.5" stroke-linejoin="round"/>' + orb(160, 118, 12, "#5FC9C3");
   else if (slug === "belly-5") inner = '<g data-pulse><ellipse cx="160" cy="100" rx="86" ry="38" fill="#5FC9C333"/><ellipse cx="160" cy="100" rx="70" ry="30" fill="#5FC9C3"/></g>';
@@ -105,6 +103,11 @@ function shell(inner, label){
 }
 function open(slug, opts){
   opts = opts || {};
+  const moved = fullPractice(slug);
+  if (moved) {
+    if (typeof window !== "undefined" && window.FasciBreath && FasciBreath.openIntro) FasciBreath.openIntro(moved);
+    return { slug: moved, moved: true };
+  }
   const g = bySlug(slug);
   if (!g || typeof document === "undefined") return null;
   const note = giftNote(opts.from);
@@ -210,5 +213,5 @@ function cardHtml(g){
     + '<span class="giftArt">' + motif(g.slug) + '<span class="breathUseTag">' + esc(g.tag) + "</span></span>"
     + "<b>" + esc(g.title) + "</b><small>" + esc(g.timing) + "</small><small>" + esc(g.path) + "</small></button>";
 }
-return { GIFTS, PACKS, bySlug, pack, giftFrom, giftUrl, giftNote, totalMs, phaseTarget, easeInOut, cardHtml, open, openPack, close };
+return { GIFTS, PACKS, bySlug, fullPractice, pack, giftFrom, giftUrl, giftNote, totalMs, phaseTarget, easeInOut, cardHtml, open, openPack, close };
 });
