@@ -139,9 +139,9 @@
   function openGifts(slug, from){
     if (!window.FA_GIFTS) return;
     if (slug && FA_GIFTS.pack(slug)) return FA_GIFTS.openPack(slug);
-    if (slug && FA_GIFTS.bySlug(slug)) return FA_GIFTS.open(slug, { from });
+    if (slug && (FA_GIFTS.fullPractice(slug) || FA_GIFTS.bySlug(slug))) return FA_GIFTS.open(slug, { from });
     const root = sheet(
-      top("Breathe Now", { kind: "section", ref: "breathing", title: "Breathe Now", line: "Twelve short breaths", url: "https://fasciapp.app/lab/breathing", source: "FasciApp Lab", shareKey: "sec:breathing" }) + '<p class="plusUse">Twelve short breaths. All free. A taste of a longer practice, not the full Lab timer.</p><div class="giftGrid">'
+      top("Breathe Now", { kind: "section", ref: "breathing", title: "Breathe Now", line: "Ten short breaths", url: "https://fasciapp.app/lab/breathing", source: "FasciApp Lab", shareKey: "sec:breathing" }) + '<p class="plusUse">Ten short breaths. All free. A taste of a longer practice, not the full Lab timer.</p><div class="giftGrid">'
       + FA_GIFTS.GIFTS.map(g => FA_GIFTS.cardHtml(g)).join("") + "</div>",
       "Breathe Now"
     );
