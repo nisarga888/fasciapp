@@ -6,9 +6,19 @@ const BOOK = require("./booking.js");
 
 test("availability slots stay inside the hours and leave the break", () => {
   assert.deepEqual(BOOK.slotsFor([[9 * 60, 12 * 60]], 60, 0), [9 * 60, 10 * 60, 11 * 60]);
-  assert.deepEqual(BOOK.slotsFor([[9 * 60, 12 * 60]], 60, 30), [9 * 60, 10 * 60 + 30]);
+  assert.deepEqual(BOOK.slotsFor([[9 * 60, 12 * 60]], 60, 30), [9 * 60]);
   assert.deepEqual(BOOK.slotsFor([[9 * 60, 10 * 60]], 90, 0), []);
   assert.equal(BOOK.clock(9 * 60 + 30), "09:30");
+});
+
+test("a 90-minute session blocks the neighbouring hours, and a week summarizes", () => {
+  assert.deepEqual(BOOK.blockedStarts([9 * 60], 90, 0), [8 * 60, 10 * 60]);
+  assert.deepEqual(BOOK.tidySlots([9 * 60, 10 * 60, 12 * 60], 90, 0), [9 * 60, 12 * 60]);
+  const slots = [[9 * 60, 10 * 60], [9 * 60, 10 * 60], [9 * 60, 10 * 60], [9 * 60, 10 * 60], [9 * 60, 10 * 60], [], []];
+  assert.equal(BOOK.daySpan(slots), "Mon–Fri");
+  assert.equal(BOOK.slotCount(slots), 10);
+  assert.equal(BOOK.slotFace("2026-12-01T09:00:00.000Z", "Europe/Warsaw", "Warsaw", "Europe/London"), "10:00 Warsaw · 09:00 your time");
+  assert.equal(BOOK.slotFace("2026-12-01T09:00:00.000Z", "Europe/Warsaw", "Warsaw", "Europe/Warsaw"), "10:00");
 });
 
 test("a guest needs a name and one way to be reached", () => {
@@ -28,6 +38,10 @@ test("booking requests stay private to the practitioner", () => {
   assert.match(sql, /interval '12 hours'/);
   assert.match(sql, /interval '28 days'/);
   assert.match(sql, /status in \('requested', 'accepted'\)/);
+  const next = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261130190000_booking_slots.sql"), "utf8");
+  assert.match(next, /availability_slots/);
+  assert.match(next, /at time zone a\.tz/);
+  assert.match(next, /drop table if exists public\.availability_hours/);
   const fn = fs.readFileSync(path.join(__dirname, "../supabase/functions/booking-request/index.ts"), "utf8");
   assert.match(fn, /TURNSTILE_SECRET/);
   assert.match(fn, /BREVO_API_KEY/);
