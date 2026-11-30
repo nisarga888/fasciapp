@@ -1414,6 +1414,22 @@ body.modInfoOpen>main{overflow:hidden}
 .gjDay b{font-size:14px;font-weight:650}
 .gjDay.blank,.gjDay.soon{background:transparent;color:#c3b4a4}
 .gjDay.isToday{border-color:#C99E67;box-shadow:inset 0 0 0 1px #C99E67}
+.gjDay.has{background:#f8efe0}
+.gjDay.a1.has{background:#e7f4f2}
+.gjDay.a2.has{background:#f8eef0}
+.gjDay.a0.has.isToday{box-shadow:inset 4px 0 0 #C99E67,inset 0 0 0 1px #C99E67}
+.gjDay.a1.has.isToday{box-shadow:inset 4px 0 0 #2F9E96,inset 0 0 0 1px #C99E67}
+.gjDay.a2.has.isToday{box-shadow:inset 4px 0 0 #C47B8A,inset 0 0 0 1px #C99E67}
+.gjDay.a0.has{box-shadow:inset 4px 0 0 #C99E67}
+.gjDay.a1.has{box-shadow:inset 4px 0 0 #2F9E96}
+.gjDay.a2.has{box-shadow:inset 4px 0 0 #C47B8A}
+.gjList{margin-top:14px}
+.gjRow{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;margin:0 0 8px;padding:10px 12px;border:0;border-left:4px solid #C99E67;border-radius:12px;background:#fff;color:#3c2f24;font:inherit}
+.gjRow.a1{border-left-color:#2F9E96;background:#f4fbfa}
+.gjRow.a2{border-left-color:#C47B8A;background:#fdf6f7}
+.gjRow b{font-size:13px;font-weight:700}
+.gjRow.a0 b{color:#8A6537}.gjRow.a1 b{color:#2F9E96}.gjRow.a2 b{color:#C47B8A}
+.gjRow small{font-size:14px;line-height:1.35;color:#3c2f24}
 .gjDay.isPick{background:#f3e4c8}
 .gjCloud{width:16px;height:11px;margin-top:2px;display:block}
 .gjCloud path{fill:#F3E6D0;stroke:#C9A56A;stroke-width:1}
