@@ -112,7 +112,7 @@
   function clientGridHtml() {
     if (model.home) return homeBlock();
     const name = model.name || "Your name";
-    const scans = model.scans > 0 ? iconTile("scan", "#4a3f5e", "◎", "My Scans", "Assessments you already have") : "";
+    const scans = model.scans > 0 ? iconTile("scan", "#4a3f5e", "◎", "Scans", "Assessments you already have") : "";
     const banner = model.preview
       ? (model.live
         ? '<p class="csPrevNote">Previewing: ' + esc(name) + " (" + esc(NAME) + ", read-only)</p>"
@@ -126,8 +126,8 @@
       : "";
     return banner + back + '<div class="faHead"><span class="faHeadTx"><b>' + esc(name) + "</b><small>" + esc(NAME) + '</small></span></div><div class="faGrid">'
       + profileTile({ photo: model.photo, name: name, title: "My Profile", sub: "Your name and photo", fap: "cprofile" })
-      + iconTile("journal", "#c99e67", "✎", "My Journal", "How your body feels today")
-      + iconTile("favs", "#3d2c3a", "♥", "My Favourites", "Links you saved")
+      + iconTile("journal", "#c99e67", "✎", "Journal", "How your body feels today")
+      + iconTile("favs", "#3d2c3a", "♥", "Favourites", "Links you saved")
       + iconTile("ccal", "#16695f", "📅", "My Calendar", "Sessions booked for you")
       + scans
       + '</div><div class="csLinks">' + extra + "</div>"

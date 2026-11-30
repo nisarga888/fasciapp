@@ -42,14 +42,14 @@ test("My Toolkit links stay on the practitioner slug and only accept http(s)", (
   assert.match(app, /nav\.type==="reload"/);
   assert.match(app, /toolkitOnce/);
   assert.match(app, /openPublic\(key,taken\.focus/);
-  assert.match(profile, /My Toolkit/);
+  assert.match(profile, />Toolkit</);
   assert.match(profile, /"mylab"/);
-  assert.match(profile, /My Favourites/);
+  assert.match(profile, /"Favourites"/);
   assert.match(profile, /"favs"/);
-  assert.match(profile, /My Journal/);
+  assert.match(profile, /"Journal"/);
   assert.match(profile, /"journal"/);
   assert.match(profile, /dataset\.listed==="1"/);
-  assert.match(profile, /My Scans/);
+  assert.match(profile, /"Scans"/);
   assert.equal(/My Space/.test(profile), false);
   assert.equal(/mySpaceSoon/.test(profile), false);
   const sql = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261127160000_practitioner_lab.sql"), "utf8");

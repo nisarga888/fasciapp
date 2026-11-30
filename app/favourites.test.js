@@ -59,7 +59,7 @@ test("the picker and the saved list are A to Z, skipping a leading number", () =
   assert.deepEqual(names, ordered);
   assert.equal(names.includes("Box breathing"), false);
   assert.equal(names.includes("Box Breathing · 4-4-4-4"), false);
-  ["Breath Gifts", "Mood Shift", "Breathing practices", "21-day Breath Journey", "E-books / Reading", "Listen", "Watch", "E-courses", "Free live sessions", "Blog", "Quote of the week"].forEach(name => {
+  ["Breathe Now", "Mood Shift", "Breathing practices", "21-day Breath Journey", "E-books / Reading", "Listen", "Watch", "E-courses", "Free live sessions", "Blog", "Quote of the week"].forEach(name => {
     assert.equal(names.includes(name), true, name);
   });
   assert.equal(FAV.clusterOf({ kind: "web", ref: "https://a.example", title: "A" }), "web");
@@ -70,14 +70,17 @@ test("the picker and the saved list are A to Z, skipping a leading number", () =
   assert.equal(FAV.clusterOf({ kind: "lab", ref: "watch/intro", title: "Intro" }), "watch");
   assert.equal(FAV.clusterOf({ kind: "lab", ref: "books/blog", title: "Blog", url: "https://fasciapp.app/lab/books/blog" }), "blog");
   assert.equal(FAV.clusterOf({ kind: "lab", ref: "books/feel-to-heal", title: "Feel to Heal" }), "books");
-  assert.equal(FAV.clusterOf({ kind: "section", ref: "gifts", title: "Breath Gifts" }), "gifts");
+  assert.equal(FAV.clusterOf({ kind: "section", ref: "gifts", title: "Breathe Now" }), "gifts");
+  assert.equal(FAV.clusterOf({ kind: "section", ref: "breathing", title: "Breathe Now" }), "gifts");
+  assert.equal(FAV.clusterOf({ kind: "section", ref: "breathing", title: "Breath Gifts" }), "gifts");
+  assert.equal(FAV.clusterOf({ kind: "section", ref: "breathing", title: "Breathing practices" }), "breath");
   const groups = FAV.groupsOf([
     { kind: "web", ref: "https://z.example", title: "Zebra link", source: "web" },
     { kind: "gift", ref: "box-4", title: "Box Breathing · 4-4-4-4", source: "FasciApp Lab" },
     { kind: "toolkit", ref: "1", title: "Private sessions", source: "from Aisha" },
     { kind: "section", ref: "listen", title: "Listen", source: "FasciApp Lab" }
   ]);
-  assert.deepEqual(groups.map(g => g.title), ["Breath Gifts", "From practitioners", "Listen", "Web links"].sort((a, b) => FAV.byTitle({ title: a }, { title: b })));
+  assert.deepEqual(groups.map(g => g.title), ["Breathe Now", "From practitioners", "Listen", "Web links"].sort((a, b) => FAV.byTitle({ title: a }, { title: b })));
   const src = fs.readFileSync(path.join(__dirname, "favourites.js"), "utf8");
   assert.match(src, /sorted\(readLocal/);
   assert.match(src, /Paste a web address/);
@@ -100,7 +103,7 @@ test("old Lab links for the journal and the quote still open, and the journey ca
   assert.match(journal, /preset\("journal"\)/);
   assert.equal(/data-keep-line="\$\{/.test(journal), false);
   const profile = fs.readFileSync(path.join(__dirname, "cal.js"), "utf8");
-  assert.match(profile, /My Favourites/);
+  assert.match(profile, /"Favourites"/);
   assert.match(profile, /listed==="1"/);
   const sql = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261129193000_user_favourites.sql"), "utf8");
   assert.match(sql, /user_id uuid not null references auth\.users/);

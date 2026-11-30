@@ -16,12 +16,31 @@ async function pullMsgs(){if(!MSG_OK||!me)return;lastPull=Date.now();let got;try
  saveMsgs();paintMsgs()}
 function convs(){const c={};msgs.forEach(m=>{const o=m.sender===me.user_id?m.recipient:m.sender;(c[o]=c[o]||[]).push(m)});
  return Object.entries(c).map(([o,l])=>({o,last:l[l.length-1],un:l.filter(m=>m.recipient===me.user_id&&!m.read_at).length})).sort((a,b)=>b.last.created_at.localeCompare(a.last.created_at))}
+function showDir(on){["msgFindWrap","msgDir","msgAz"].forEach(id=>{const n=document.getElementById(id);if(n)n.hidden=!on});const c=$("#convs");if(c&&!on)c.hidden=false}
+function personName(p){const n=String(p&&p.name||"").trim();return n||String(p&&p.practice_name||"").trim()||"FasciApp member"}
+function personLetter(p){const ch=String(azKey(p)||"").charAt(0).toLocaleUpperCase();return /^[A-Z]$/.test(ch)?ch:"#"}
+function messagePeople(){const mine=me&&me.user_id,seen=new Set();
+ return all().filter(p=>p&&p.user_id&&p.user_id!==mine&&p.consent!==false&&!p.admin_hidden).sort((a,b)=>azKey(a).localeCompare(azKey(b),undefined,{sensitivity:"base"})).filter(p=>seen.has(p.user_id)?false:(seen.add(p.user_id),true))}
+function paintPeople(){const box=$("#msgPeople"),rail=$("#msgAz"),find=$("#msgFind");if(!box)return;
+ const q=String(find&&find.value||"").trim(),f=fold(q);
+ const rows=messagePeople().filter(p=>!f||fold(personName(p)+" "+(p.name||"")+" "+(p.practice_name||"")).includes(f));
+ const groups=[];rows.forEach(p=>{const L=personLetter(p);let g=groups[groups.length-1];if(!g||g.L!==L)groups.push(g={L,rows:[]});g.rows.push(p)});
+ const conv=$("#convs");if(conv)conv.hidden=!!q;
+ box.innerHTML=groups.map(g=>`<div class="msgLet" id="msgL-${g.L==="#"?"num":g.L}">${esc(g.L)}</div>`+g.rows.map(p=>{const name=personName(p);return `<button type="button" class="msgPerson" data-c="${esc(p.user_id)}">${av({name:name,photo:p.photo})}<b>${esc(name)}</b></button>`}).join("")).join("")||`<p class="muted">${q?"No one matches that search.":"No one to message yet."}</p>`;
+ if(!rail)return;const have=new Set(groups.map(g=>g.L));
+ rail.innerHTML=[..."ABCDEFGHIJKLMNOPQRSTUVWXYZ","#"].map(L=>`<button type="button" data-jump="${L}" class="${have.has(L)?"":"off"}" tabindex="-1">${L}</button>`).join("")}
+function jumpLetter(clientY){const rail=$("#msgAz");if(!rail)return;const btns=[...rail.children];if(!btns.length)return;const r=rail.getBoundingClientRect();
+ let i=Math.floor((clientY-r.top)/Math.max(r.height,1)*btns.length);i=Math.max(0,Math.min(btns.length-1,i));let btn=btns[i];
+ if(btn.classList.contains("off")){for(let d=1;d<btns.length;d++){if(btns[i-d]&&!btns[i-d].classList.contains("off")){btn=btns[i-d];break}if(btns[i+d]&&!btns[i+d].classList.contains("off")){btn=btns[i+d];break}}}
+ const L=btn.getAttribute("data-jump"),el=document.getElementById("msgL-"+(L==="#"?"num":L)),main=document.querySelector("main");
+ if(el&&main){const top=el.getBoundingClientRect().top-main.getBoundingClientRect().top+main.scrollTop;main.scrollTo(0,Math.max(0,top-54))}}
 function renderInbox(){const box=$("#convs");
- if(!me){box.innerHTML=`<div class="card center"><p>Sign in to see messages and chat with practitioners.</p><button type="button" class="gold big1" data-go="auth">Sign in</button></div>`;
+ if(!me){showDir(false);box.innerHTML=`<div class="card center"><p>Sign in to see messages and chat with practitioners.</p><button type="button" class="gold big1" data-go="auth">Sign in</button></div>`;
   box.querySelector("[data-go]")&&(box.querySelector("[data-go]").onclick=()=>show("auth"));return}
- if(!MSG_OK){box.innerHTML="<p class=muted>Messaging is not available right now. Try again later.</p>";return}
- const cs=convs();box.innerHTML=cs.map(c=>{const p=all().find(x=>x.user_id===c.o)||{name:nameOf(c.o)};return `<div class="item conv" data-c="${esc(c.o)}"><div class="row">${av(p)}<div><b>${esc(p.name)}</b>${c.un?` <span class="badge">${c.un}</span>`:""}<br><small class=muted>${esc(c.last.body.slice(0,80))}</small></div></div></div>`}).join("")||"<p class=muted>No messages yet. Open a practitioner on the map and tap Message.</p>";
- $$("#convs .conv").forEach(d=>d.onclick=()=>openChat(d.dataset.c))}
+ if(!MSG_OK){showDir(false);box.innerHTML="<p class=muted>Messaging is not available right now. Try again later.</p>";return}
+ showDir(true);
+ const cs=convs();box.innerHTML=cs.map(c=>{const p=all().find(x=>x.user_id===c.o)||{name:nameOf(c.o)};return `<div class="item conv" data-c="${esc(c.o)}"><div class="row">${av(p)}<div><b>${esc(p.name||nameOf(c.o))}</b>${c.un?` <span class="badge">${c.un}</span>`:""}<br><small class=muted>${esc(c.last.body.slice(0,80))}</small></div></div></div>`}).join("")||"<p class=muted>No messages yet. Open a practitioner on the map and tap Message.</p>";
+ $$("#convs .conv").forEach(d=>d.onclick=()=>openChat(d.dataset.c));paintPeople()}
 function openChat(id){pendingChat=null;chatWith=id;$("#chatName").textContent=nameOf(id);$("#chat").hidden=false;renderChat();$("#chatTxt").focus();
  // realtime only while this thread is open
  if(unsub)unsub();unsub=DB.onMsg?DB.onMsg(ev=>{const m=ev&&ev.new;if(m&&m.id){mergeMsg(m);saveMsgs();paintMsgs()}else pullMsgs()},me.user_id):null;start()}
@@ -39,5 +58,12 @@ $("#chatForm").onsubmit=e=>{e.preventDefault();const t=$("#chatTxt"),v=t.value.t
  msgs.push(tmp);t.value="";renderChat();sendNow(tmp)};
 // open thread without realtime: light 15 s poll; nothing runs when no thread is open
 setInterval(()=>{if(chatWith&&!document.hidden&&!window.RT_OK)pullMsgs()},15000);
-window.FA_INBOX={openChat,closeChat,renderInbox:()=>{renderInbox();start()},start};
+const find=$("#msgFind");if(find)find.addEventListener("input",()=>paintPeople());
+const peopleBox=$("#msgPeople");if(peopleBox)peopleBox.addEventListener("click",e=>{const b=e.target.closest(".msgPerson");if(b)openChat(b.dataset.c)});
+const rail=$("#msgAz");if(rail){const go=y=>{if(y==null)return;jumpLetter(y)};
+ rail.addEventListener("touchstart",e=>{if(!e.touches[0])return;e.preventDefault();go(e.touches[0].clientY)},{passive:false});
+ rail.addEventListener("touchmove",e=>{if(!e.touches[0])return;e.preventDefault();go(e.touches[0].clientY)},{passive:false});
+ rail.addEventListener("pointerdown",e=>{if(e.pointerType==="touch")return;rail.setPointerCapture&&rail.setPointerCapture(e.pointerId);go(e.clientY)});
+ rail.addEventListener("pointermove",e=>{if(e.pointerType==="touch"||!(e.buttons&1))return;go(e.clientY)})}
+window.FA_INBOX={openChat,closeChat,renderInbox:()=>{renderInbox();start()},start,messagePeople};
 })();
