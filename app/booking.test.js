@@ -24,11 +24,15 @@ test("a 90-minute session blocks the neighbouring hours, and a week summarizes",
 });
 
 test("a guest needs a name and one way to be reached", () => {
-  assert.equal(BOOK.guestOk("", "a@b.co", ""), "Add your name.");
-  assert.equal(BOOK.guestOk("Ada", "", ""), "Add an email or a WhatsApp number.");
-  assert.equal(BOOK.guestOk("Ada", "not-an-email", ""), "That email does not look right.");
-  assert.equal(BOOK.guestOk("Ada", "", "+48 600"), "");
-  assert.equal(BOOK.guestOk("Ada", "ada@example.com", ""), "");
+  assert.equal(BOOK.guestOk("", "a@b.co", "", ""), "Add your name.");
+  assert.equal(BOOK.guestOk("Ada", "", "", ""), "Add an email, a WhatsApp number, or a phone number.");
+  assert.equal(BOOK.guestOk("Ada", "not-an-email", "", ""), "That email does not look right.");
+  assert.equal(BOOK.guestOk("Ada", "", "+48 600", ""), "");
+  assert.equal(BOOK.guestOk("Ada", "", "", "+48 600"), "");
+  assert.equal(BOOK.guestOk("Ada", "ada@example.com", "", ""), "");
+  const src = fs.readFileSync(path.join(__dirname, "booking.js"), "utf8");
+  assert.match(src, /id="bkNews" type="checkbox" checked/);
+  assert.match(src, /Send me FasciApp news/);
 });
 
 test("booking requests stay private to the practitioner", () => {
@@ -50,6 +54,13 @@ test("booking requests stay private to the practitioner", () => {
   const fn = fs.readFileSync(path.join(__dirname, "../supabase/functions/booking-request/index.ts"), "utf8");
   assert.match(fn, /TURNSTILE_SECRET/);
   assert.match(fn, /BREVO_API_KEY/);
+  assert.match(fn, /listIds: \[4\]/);
+  assert.match(fn, /body\.news === true/);
+  assert.match(fn, /Add an email, a WhatsApp number, or a phone number/);
+  const news = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261130210000_booking_guest_news.sql"), "utf8");
+  assert.match(news, /newsletter_opt_in boolean not null default false/);
+  assert.match(news, /newsletter_opt_in_at timestamptz/);
+  assert.match(news, /p_news boolean/);
   assert.match(fn, /booking_rate/);
   assert.match(fn, /Open in FasciApp/);
 });

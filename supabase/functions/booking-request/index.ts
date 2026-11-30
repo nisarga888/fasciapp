@@ -28,6 +28,16 @@ function mailHtml(title: string, rows: string[], link: string) {
   return `<div style="background:#f6efe4;padding:24px;font-family:Georgia,serif"><div style="max-width:480px;margin:0 auto;background:#fff;border-radius:16px;padding:24px"><p style="margin:0 0 8px;letter-spacing:.14em;font-size:12px;color:#8A6537">FASCIAPP</p><h1 style="margin:0 0 12px;font-size:22px;color:#02191E">${title}</h1>${body}<p style="margin:18px 0 0"><a href="${link}" style="display:inline-block;background:#C99E67;color:#02191E;text-decoration:none;border-radius:999px;padding:10px 16px;font-weight:700">Open in FasciApp</a></p></div></div>`;
 }
 
+async function addToNews(email: string, name: string) {
+  const key = Deno.env.get("BREVO_API_KEY") || "";
+  if (!key || !email) return;
+  await fetch("https://api.brevo.com/v3/contacts", {
+    method: "POST",
+    headers: { "api-key": key, "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ email, listIds: [4], updateEnabled: true, attributes: name ? { FIRSTNAME: name } : undefined }),
+  });
+}
+
 async function sendMail(to: string, subject: string, html: string, text: string) {
   const key = Deno.env.get("BREVO_API_KEY") || "";
   if (!key || !to) return;
@@ -59,14 +69,18 @@ Deno.serve(async (req) => {
 
   if (action === "mail") {
     const id = clip(body.id, 40);
-    const row = await admin.from("booking_requests").select("practitioner_id,guest_name,guest_email,guest_phone,starts_at,session_minutes,modality,note,client_user_id").eq("id", id).maybeSingle();
+    const row = await admin.from("booking_requests").select("practitioner_id,guest_name,guest_email,guest_phone,guest_whatsapp,starts_at,session_minutes,modality,note,client_user_id").eq("id", id).maybeSingle();
     const data = row.data;
     if (!data) return json({ ok: false });
     const who = await admin.auth.admin.getUserById(data.practitioner_id);
     const to = who.data?.user?.email || "";
     const when = new Date(data.starts_at).toUTCString();
     const whoName = data.guest_name || "A signed-in client";
-    const contact = [data.guest_email, data.guest_phone].filter(Boolean).join(" · ");
+    const contact = [
+      data.guest_email ? "Email: " + data.guest_email : "",
+      data.guest_whatsapp ? "WhatsApp: " + data.guest_whatsapp : "",
+      data.guest_phone ? "Phone: " + data.guest_phone : "",
+    ].filter(Boolean).join(" · ");
     const rows = [
       whoName + (data.client_user_id ? "" : " · Guest"),
       when + " · " + data.session_minutes + " min",
@@ -79,6 +93,11 @@ Deno.serve(async (req) => {
   }
 
   if (!/^[0-9a-f-]{36}$/i.test(practitioner)) return json({ error: "Choose a practitioner." }, 400);
+  const email = clip(body.email, 120);
+  const whatsapp = clip(body.whatsapp, 40);
+  const phone = clip(body.phone, 40);
+  const news = body.news === true;
+  if (!email && !whatsapp && !phone) return json({ error: "Add an email, a WhatsApp number, or a phone number." }, 400);
   const secret = Deno.env.get("TURNSTILE_SECRET") || "";
   if (!secret) return json({ error: "Booking isn't available right now." }, 503);
   const ip = (req.headers.get("cf-connecting-ip") || (req.headers.get("x-forwarded-for") || "").split(",")[0] || "").trim();
@@ -100,10 +119,13 @@ Deno.serve(async (req) => {
     p_modality: clip(body.modality, 80),
     p_note: clip(body.note, 500),
     p_name: clip(body.name, 80),
-    p_email: clip(body.email, 120),
-    p_phone: clip(body.phone, 40),
+    p_email: email,
+    p_phone: phone,
+    p_whatsapp: whatsapp,
+    p_news: news,
   });
   if (placed.error) return json({ error: placed.error.message || "That time was just taken." }, 400);
+  if (news && email) await addToNews(email, clip(body.name, 80));
   const who = await admin.auth.admin.getUserById(practitioner);
   const to = who.data?.user?.email || "";
   const rows = [
@@ -111,7 +133,7 @@ Deno.serve(async (req) => {
     clip(body.starts_at, 40),
     clip(body.modality, 80),
     clip(body.note, 500),
-    [clip(body.email, 120), clip(body.phone, 40)].filter(Boolean).join(" · "),
+    [email && "Email: " + email, whatsapp && "WhatsApp: " + whatsapp, phone && "Phone: " + phone].filter(Boolean).join(" · "),
   ].filter(Boolean);
   await sendMail(to, "New session request", mailHtml("New session request", rows, "https://fasciapp.app/app/?inbox=1"), rows.join("\n"));
   return json({ id: placed.data });
