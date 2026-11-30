@@ -1,7 +1,8 @@
-// Inbox Web Push. Called by a Database Webhook on public.messages INSERT.
-// Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (mailto:hello@fasciapp.app).
-// The webhook Authorization bearer must be the service role key, or MESSAGE_PUSH_SECRET if you set one.
-// Deploy with Verify JWT off if the webhook sends that secret instead of a user JWT.
+// Inbox Web Push. The database trigger posts each new message here.
+// VAPID keys and the hook secret are read from private.push_config through
+// fa_push_config(), which only the service role can call.
+// Deploy with verify_jwt = false. SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY
+// are provided by the platform.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 
@@ -25,23 +26,21 @@ async function senderName(admin: ReturnType<typeof createClient>, id: string) {
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("ok");
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-  const secret = Deno.env.get("MESSAGE_PUSH_SECRET") || "";
-  const auth = req.headers.get("authorization") || "";
-  const bearer = auth.replace(/^Bearer\s+/i, "");
-  if (!bearer || (bearer !== service && (!secret || bearer !== secret))) return new Response("no", { status: 401 });
-  const pub = Deno.env.get("VAPID_PUBLIC_KEY") || "";
-  const priv = Deno.env.get("VAPID_PRIVATE_KEY") || "";
-  if (!pub || !priv) return new Response(JSON.stringify({ skipped: "vapid" }), { headers: { "content-type": "application/json" } });
+  const url = Deno.env.get("SUPABASE_URL") || "";
+  if (!service || !url) return new Response(JSON.stringify({ skipped: "env" }), { status: 500, headers: { "content-type": "application/json" } });
+  const admin = createClient(url, service);
+  const cfg = await admin.rpc("fa_push_config");
+  const conf = Array.isArray(cfg.data) ? cfg.data[0] : cfg.data;
+  const secret = req.headers.get("x-push-secret") || "";
+  if (cfg.error || !conf || !conf.hook_secret || secret !== conf.hook_secret) return new Response("no", { status: 401 });
   let body: any = {};
   try { body = await req.json(); } catch { body = {}; }
-  const row = body.record || body;
-  const sender = String(row.sender || "");
-  const recipient = String(row.recipient || "");
+  const sender = String(body.sender || "");
+  const recipient = String(body.recipient || "");
   if (!sender || !recipient || sender === recipient) return new Response(JSON.stringify({ skipped: "self" }), { headers: { "content-type": "application/json" } });
-  const admin = createClient(Deno.env.get("SUPABASE_URL") || "", service);
-  webpush.setVapidDetails(Deno.env.get("VAPID_SUBJECT") || "mailto:hello@fasciapp.app", pub, priv);
+  webpush.setVapidDetails(conf.vapid_subject || "mailto:hello@fasciapp.app", conf.vapid_public, conf.vapid_private);
   const name = await senderName(admin, sender);
-  const text = preview(String(row.body || ""));
+  const text = preview(String(body.body || ""));
   const subs = await admin.from("push_subscriptions").select("endpoint,p256dh,auth").eq("user_id", recipient);
   const payload = JSON.stringify({ title: name, body: text, url: "./?chat=" + encodeURIComponent(sender), tag: "fa-" + sender });
   for (const sub of subs.data || []) {
