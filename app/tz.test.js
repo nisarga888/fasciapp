@@ -73,7 +73,10 @@ test("the calendar no longer reads typed times as Warsaw", () => {
   assert.equal(cal.includes("NEXT SESSION"), false);
   assert.equal(cal.includes("Show less"), false);
   assert.equal(cal.includes("calNx"), false);
-  assert.match(cal, /Upcoming · /);
+  assert.match(cal, /<b>Upcoming<\/b>/);
+  assert.equal(cal.includes("Upcoming ·"), false);
   assert.match(cal, /data-soon="close"/);
-  assert.match(cal, /Show all/);
+  assert.match(cal, /View all booked/);
+  assert.equal(cal.includes("Show all"), false);
+  assert.match(cal, /slice\(0,2\)/);
 });
