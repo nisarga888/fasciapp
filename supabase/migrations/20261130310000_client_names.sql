@@ -197,6 +197,7 @@ as $$
   from public.booking_requests r
   left join public.practitioners pr on pr.user_id = r.client_user_id
   left join auth.users u on u.id = r.client_user_id
+  left join public.practitioner_availability a on a.user_id = r.practitioner_id
   where (select auth.uid()) is not null
     and r.practitioner_id = (select auth.uid())
     and r.status in ('requested', 'suggested');
