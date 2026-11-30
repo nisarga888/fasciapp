@@ -38,6 +38,7 @@ test("My Toolkit links stay on the practitioner slug and only accept http(s)", (
   assert.match(fs.readFileSync(path.join(__dirname, "my-lab.js"), "utf8"), /'s Toolkit/);
   const profile = fs.readFileSync(path.join(__dirname, "cal.js"), "utf8");
   assert.match(profile, /data-toolkit-share/);
+  assert.equal(fs.readFileSync(path.join(__dirname, "app.js"), "utf8").includes("FA_MYLAB.mountListing"), false);
   const app = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
   assert.match(app, /function takeToolkitLink/);
   assert.match(app, /fa_toolkit_once/);
