@@ -431,16 +431,19 @@ async function saveThanks(day, entry){
     return { ok: true, where: "phone" };
   }
 }
+const GJ_CLOUD = '<svg class="gjCloud" viewBox="0 0 24 16" aria-hidden="true"><path d="M6.2 13.2h11.2a3.6 3.6 0 0 0 .3-7.2 4.6 4.6 0 0 0-8.8 1.1 3 3 0 0 0-2.7 6.1z"/></svg>';
+function thoughtPeek(text){
+  const lines = String(text || "").split(/\n/).map(s => s.trim()).filter(Boolean);
+  if (!lines.length) return "";
+  return lines.slice(0, 3).join("\n");
+}
 function thanksHtml(state){
   const today = localDay();
-  const cur = cleanGratitude(state.gmap[state.day] || emptyThanks());
-  const days = Object.keys(state.gmap || {}).filter(d => filledGratitude(state.gmap[d]));
-  const n = streakCount(days, today);
+  const cur = cleanGratitude((state.gmap && state.gmap[state.day]) || emptyThanks());
+  const mode = state.gview || "write";
+  const savedDays = Object.keys(state.gmap || {}).filter(d => filledGratitude(state.gmap[d]));
+  const n = streakCount(savedDays, today);
   const pill = n > 0 ? '<span class="gjPill">' + n + "-day streak</span>" : "";
-  const lines = [1, 2, 3].map(i => {
-    const key = "line" + i;
-    return '<label class="gjCard g' + i + '"><span>' + i + '</span><input data-gj="' + key + '" maxlength="160" enterkeyhint="next" autocomplete="off" placeholder="Something small is enough" value="' + esc(cur[key]) + '"></label>';
-  }).join("");
   const cells = gratitudeMonth(state.gy, state.gm);
   const now = parseDay(today);
   const atCap = state.gy > now.getFullYear() || (state.gy === now.getFullYear() && state.gm >= now.getMonth());
@@ -448,24 +451,38 @@ function thanksHtml(state){
     if (!d) return '<span class="gjDay blank"></span>';
     const num = parseDay(d).getDate();
     const future = parseDay(d) > now;
-    const on = d === state.day ? " isPick" : "";
     const gold = d === today ? " isToday" : "";
-    const dot = filledGratitude(state.gmap[d]) ? '<i class="gjDot"></i>' : "";
+    const pick = d === state.day && mode === "preview" ? " isPick" : "";
+    const cloud = filledGratitude(state.gmap[d]) ? GJ_CLOUD : "";
     if (future) return '<span class="gjDay soon"><b>' + num + "</b></span>";
-    return '<button type="button" class="gjDay' + gold + on + '" data-gj-day="' + d + '"><b>' + num + "</b>" + dot + "</button>";
+    return '<button type="button" class="gjDay' + gold + pick + '" data-gj-day="' + d + '"><b>' + num + "</b>" + cloud + "</button>";
   }).join("");
   const dow = ["S", "M", "T", "W", "T", "F", "S"].map(l => "<span>" + l + "</span>").join("");
+  const month = '<div class="gjMonth"><button type="button" data-gj-month="-1" aria-label="Previous month">‹</button><b>' + esc(MONTHS[state.gm] + " " + state.gy) + '</b><button type="button" data-gj-month="1" aria-label="Next month"' + (atCap ? " disabled" : "") + ">›</button></div>"
+    + '<div class="gjDow">' + dow + '</div><div class="gjGrid">' + grid + "</div>";
+  let body = "";
+  if (mode === "write") {
+    const lines = [1, 2, 3].map(i => {
+      const key = "line" + i;
+      return '<label class="gjCard g' + i + '"><span>' + i + '</span><input data-gj="' + key + '" maxlength="160" enterkeyhint="next" autocomplete="off" placeholder="Something small is enough" value="' + esc(cur[key]) + '"></label>';
+    }).join("");
+    body = '<button type="button" class="gjBack" data-gj-cal>Month</button>'
+      + "<h2>Three things I'm grateful for.</h2>"
+      + lines
+      + '<label class="gjThoughts"><span>Daily thoughts / insights <small>Optional</small></span><textarea data-gj="thoughts" maxlength="2000" rows="4" placeholder="A few lines, if you want">' + esc(cur.thoughts) + "</textarea></label>"
+      + '<button type="button" class="gjSave" data-gj-save>' + (state.on ? "Save today" : "Create a free account to save") + "</button>"
+      + '<p class="gjSaved" id="gjMsg"></p>';
+  } else {
+    const entry = cleanGratitude(state.gmap[state.day] || emptyThanks());
+    const bits = [1, 2, 3].filter(i => entry["line" + i]).map(i => "<p><b>" + i + "</b> " + esc(entry["line" + i]) + "</p>").join("");
+    const peek = thoughtPeek(entry.thoughts);
+    const card = mode === "preview" ? '<article class="gjPeek"><div class="gjPeekTop"><b>' + esc(pretty(state.day)) + '</b><button type="button" data-gj-shut aria-label="Close preview">✕</button></div>' + bits + (peek ? "<p>" + esc(peek) + "</p>" : "") + '<button type="button" class="gjSave" data-gj-edit>Edit</button></article>' : "";
+    body = card + month + '<p class="gjSaved" id="gjMsg">' + esc(state.gnote || "") + "</p>";
+  }
   return '<div class="ptPopDim" data-jx></div><div class="ptPopBox gjSheet" role="dialog" aria-modal="true" aria-label="Gratitude Journal">'
     + '<button type="button" class="ptPopX gjX" data-jx aria-label="Close">✕</button>'
-    + '<div class="gjPage"><div class="gjTop"><p class="gjDate">' + esc(pretty(state.day)) + "</p>" + pill + "</div>"
-    + "<h2>Three things I'm grateful for.</h2>"
-    + lines
-    + '<label class="gjThoughts"><span>Daily thoughts / insights <small>Optional</small></span><textarea data-gj="thoughts" maxlength="2000" rows="4" placeholder="A few lines, if you want">' + esc(cur.thoughts) + "</textarea></label>"
-    + '<button type="button" class="gjSave" data-gj-save>' + (state.on ? "Save today" : "Create a free account to save") + "</button>"
-    + '<p class="gjSaved" id="gjMsg"></p>'
-    + '<div class="gjMonth"><button type="button" data-gj-month="-1" aria-label="Previous month">‹</button><b>' + esc(MONTHS[state.gm] + " " + state.gy) + '</b><button type="button" data-gj-month="1" aria-label="Next month"' + (atCap ? " disabled" : "") + ">›</button></div>"
-    + '<div class="gjDow">' + dow + "</div>"
-    + '<div class="gjGrid">' + grid + "</div>"
+    + '<div class="gjPage"><div class="gjTop"><p class="gjDate">' + esc(pretty(mode === "write" ? state.day : localDay())) + "</p>" + pill + "</div>"
+    + body
     + '<button type="button" class="gjOld" data-gj-old>Body weather and earlier notes</button>'
     + "</div></div>";
 }
@@ -489,9 +506,12 @@ async function onSaveThanks(state, root){
   const res = await saveThanks(state.day, entry);
   if (btn) btn.disabled = false;
   if (!res.ok) { say("Could not save. Try again."); return; }
+  state.gview = "month";
+  state.gnote = res.where === "phone" ? "Saved on this phone" : "Saved";
+  const saved = parseDay(state.day);
+  state.gy = saved.getFullYear();
+  state.gm = saved.getMonth();
   paint(root, state);
-  const el = root.querySelector("#gjMsg");
-  if (el) el.textContent = res.where === "phone" ? "Saved on this phone" : "Saved";
 }
 function entriesOf(byDay){
   return Object.keys(byDay).map(day => ({ day, w: byDay[day].w, areas: byDay[day].areas, intensity: byDay[day].intensity, note: byDay[day].note }));
@@ -739,8 +759,18 @@ function onClick(e, state){
   if (e.target.closest("[data-gj-save]")) { onSaveThanks(state, root); return; }
   if (e.target.closest("[data-gj-old]")) { readThanks(root, state); state.view = "today"; paint(root, state); return; }
   if (e.target.closest("[data-gj-back]")) { state.view = "thanks"; paint(root, state); return; }
+  if (e.target.closest("[data-gj-cal]") || e.target.closest("[data-gj-shut]")) { readThanks(root, state); state.gview = "month"; state.gnote = ""; paint(root, state); return; }
+  if (e.target.closest("[data-gj-edit]")) { state.gview = "write"; state.gnote = ""; paint(root, state); return; }
   const dayBtn = e.target.closest("[data-gj-day]");
-  if (dayBtn) { readThanks(root, state); state.day = dayBtn.getAttribute("data-gj-day"); paint(root, state); return; }
+  if (dayBtn) {
+    readThanks(root, state);
+    const picked = dayBtn.getAttribute("data-gj-day");
+    state.day = picked;
+    state.gnote = "";
+    state.gview = picked !== localDay() && filledGratitude(state.gmap[picked]) ? "preview" : "write";
+    paint(root, state);
+    return;
+  }
   const gjMonth = e.target.closest("[data-gj-month]");
   if (gjMonth && !gjMonth.disabled) {
     readThanks(root, state);
@@ -848,6 +878,8 @@ async function open(){
     y: opened.getFullYear(),
     m: opened.getMonth(),
     gmap: thanks.map || {},
+    gview: filledGratitude((thanks.map || {})[day]) ? "month" : "write",
+    gnote: "",
     gy: opened.getFullYear(),
     gm: opened.getMonth()
   };

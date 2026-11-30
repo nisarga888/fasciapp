@@ -1415,7 +1415,15 @@ body.modInfoOpen>main{overflow:hidden}
 .gjDay.blank,.gjDay.soon{background:transparent;color:#c3b4a4}
 .gjDay.isToday{border-color:#C99E67;box-shadow:inset 0 0 0 1px #C99E67}
 .gjDay.isPick{background:#f3e4c8}
-.gjDot{width:6px;height:6px;border-radius:50%;background:#C99E67;margin-top:3px}
+.gjCloud{width:16px;height:11px;margin-top:2px;display:block}
+.gjCloud path{fill:#F3E6D0;stroke:#C9A56A;stroke-width:1}
+.gjBack{border:0;background:none;color:#8A6537;font:inherit;font-size:14px;font-weight:650;padding:0 0 8px}
+.gjPeek{background:#fff;border-radius:16px;padding:12px 14px;margin:0 0 12px;box-shadow:0 6px 16px #00000014}
+.gjPeekTop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.gjPeekTop b{font-size:15px}
+.gjPeekTop button{width:32px;height:32px;border-radius:50%;border:1px solid #e4d3bc;background:#fff;color:#3c2f24;padding:0}
+.gjPeek p{margin:6px 0;font-size:15px;line-height:1.35;white-space:pre-wrap}
+.gjPeek .gjSave{margin-top:8px}
 .gjOld,.gjHop{border:0;background:none;color:#8A6537;font:inherit;font-size:14px;font-weight:650;text-decoration:underline;text-underline-offset:3px;padding:8px 0}
 .gjHop{width:auto;margin:0;text-decoration:none;border:1px solid #C99E6755;border-radius:999px;padding:4px 10px;font-size:12px}
 .tkSend{display:block;width:100%;margin:0 0 10px}
