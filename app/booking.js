@@ -66,11 +66,12 @@
     if (!viewerTz || viewerTz === practTz) return there;
     return there + " " + placeName(practTz, city) + " · " + timeLabel(iso, viewerTz) + " your time";
   }
-  function guestOk(name, email, phone) {
+  function guestOk(name, email, whatsapp, phone) {
     if (!String(name || "").trim()) return "Add your name.";
     const em = String(email || "").trim();
+    const wa = String(whatsapp || "").trim();
     const ph = String(phone || "").trim();
-    if (!em && !ph) return "Add an email or a WhatsApp number.";
+    if (!em && !wa && !ph) return "Add an email, a WhatsApp number, or a phone number.";
     if (em && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return "That email does not look right.";
     return "";
   }
@@ -352,7 +353,7 @@
     const mod = mods.length ? '<div class="bkSeg">' + mods.map((m, i) => '<button type="button" data-mod="' + esc(m) + '"' + (i ? "" : ' class="on"') + ">" + esc(m) + "</button>").join("") + "</div>" : "";
     const fields = signed
       ? mod + '<label class="lbl">Note, if you want<textarea id="bkNote" maxlength="500" rows="3" placeholder="Anything they should know"></textarea></label>'
-      : '<label class="lbl">Name<input id="bkName" maxlength="80" autocomplete="name"></label><label class="lbl">Email<input id="bkEmail" type="email" maxlength="120" autocomplete="email"></label><label class="lbl">WhatsApp<input id="bkPhone" maxlength="40" autocomplete="tel"></label><label class="lbl">Note, if you want<textarea id="bkNote" maxlength="500" rows="3"></textarea></label><p class="muted">' + esc(p.name || "This practitioner") + ' may use this email or WhatsApp to contact you about this session.</p><div id="tsBook"></div>';
+      : '<label class="lbl">Name<input id="bkName" maxlength="80" autocomplete="name"></label><p class="bkLab">How can they reach you? Add at least one.</p><label class="lbl">Email<input id="bkEmail" type="email" maxlength="120" autocomplete="email"></label><label class="lbl">WhatsApp<input id="bkWhatsapp" maxlength="40" autocomplete="tel"></label><label class="lbl">Phone<input id="bkPhone" maxlength="40" autocomplete="tel"></label><label class="lbl">Note, if you want<textarea id="bkNote" maxlength="500" rows="3"></textarea></label><p class="muted">' + esc(p.name || "This practitioner") + ' may use this email, WhatsApp, or phone to contact you about this session.</p><label class="bkNews"><input id="bkNews" type="checkbox" checked> Send me FasciApp news</label><div id="tsBook"></div>';
     const d = sheet('<p><b>' + esc(slotFace(slot, offer.tz, offer.city_label, zone())) + "</b><br>" + offer.session_minutes + " min · " + esc(placeName(offer.tz, offer.city_label)) + ' time</p>' + fields + '<p class="muted">This is a request, not an instant booking.</p><button type="button" class="gold" id="bkSend">Request this session</button><p class="msg" id="bkErr"></p>', "Request this session");
     let modality = mods[0] || "";
     d.querySelectorAll("[data-mod]").forEach(b => b.onclick = () => { modality = b.dataset.mod; d.querySelectorAll("[data-mod]").forEach(x => x.classList.toggle("on", x === b)); });
@@ -376,8 +377,10 @@
       }
       const name = (d.querySelector("#bkName") || {}).value || "";
       const email = (d.querySelector("#bkEmail") || {}).value || "";
+      const whatsapp = (d.querySelector("#bkWhatsapp") || {}).value || "";
       const phone = (d.querySelector("#bkPhone") || {}).value || "";
-      const bad = guestOk(name, email, phone);
+      const bad = guestOk(name, email, whatsapp, phone);
+      const news = !!((d.querySelector("#bkNews") || {}).checked);
       if (bad) { send.disabled = false; if (err) err.textContent = bad; return; }
       const token = window.FaCaptcha ? await FaCaptcha.token("book") : "";
       const cfg = window.FASCIAPP_CONFIG || {};
@@ -386,7 +389,7 @@
         res = await fetch(cfg.SUPABASE_URL + "/functions/v1/booking-request", {
           method: "POST",
           headers: { "content-type": "application/json", apikey: cfg.SUPABASE_ANON_KEY || "", authorization: "Bearer " + (cfg.SUPABASE_ANON_KEY || "") },
-          body: JSON.stringify({ practitioner_id: p.user_id, starts_at: slot, modality: modality, note: note, name: name, email: email, phone: phone, token: token || "" })
+          body: JSON.stringify({ practitioner_id: p.user_id, starts_at: slot, modality: modality, note: note, name: name, email: email, whatsapp: whatsapp, phone: phone, news: news, token: token || "" })
         });
       } catch (e) { send.disabled = false; if (err) err.textContent = "Could not send that request."; return; }
       const data = await res.json().catch(() => ({}));
@@ -461,8 +464,9 @@
     host.innerHTML = '<h3 class="msgDirH">Booking requests</h3>' + rows.map(row => {
       const guest = !row.client_user_id;
       const name = row.guest_name || "Client";
-      const wa = phoneLink(row.guest_phone);
-      const extra = guest ? '<p class="muted">Guest · can’t reply in the app</p>' + (row.guest_email ? '<a class="ghost sm" href="mailto:' + esc(row.guest_email) + '">Email</a>' : "") + (wa ? '<a class="ghost sm" href="' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp</a>' : "") : "";
+      const wa = phoneLink(row.guest_whatsapp || row.guest_phone);
+      const tel = String(row.guest_phone || "").trim();
+      const extra = guest ? '<p class="muted">Guest · can’t reply in the app</p>' + (row.guest_email ? '<a class="ghost sm" href="mailto:' + esc(row.guest_email) + '">Email</a>' : "") + (wa ? '<a class="ghost sm" href="' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp</a>' : "") + (tel ? '<a class="ghost sm" href="tel:' + esc(tel) + '">Phone</a>' : "") : "";
       return '<article class="bkReq" data-id="' + esc(row.id) + '"><b>' + esc(name) + "</b><p>" + esc(whenLabel(row.starts_at, zone())) + " · " + row.session_minutes + " min" + (row.modality ? " · " + esc(row.modality) : "") + "</p>" + (row.note ? "<p>" + esc(row.note) + "</p>" : "") + extra
         + '<div class="bkActs"><button type="button" class="gold sm" data-accept>Accept</button><button type="button" class="ghost sm" data-suggest>Suggest a time</button>' + (guest ? "" : '<button type="button" class="ghost sm" data-reply>Reply</button>') + "</div></article>";
     }).join("");

@@ -1479,6 +1479,8 @@ body.modInfoOpen>main{overflow:hidden}
 .bkX{width:36px;height:36px;border-radius:50%;border:1px solid #C99E6755;background:none;color:#C99E67;font-size:22px;line-height:1;padding:0;flex:none}
 .bkFoot{display:flex;gap:8px;margin-top:12px}
 .bkFoot .gold{flex:1}
+.bkNews{display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-size:14px;line-height:1.35}
+.bkNews input{width:18px;height:18px;margin:2px 0 0;flex:none}
 .bkDay{margin:8px 0}
 .bkRanges input{font-size:16px}
 .bkIcs{display:inline-block;margin:8px 8px 0 0;text-decoration:none}
