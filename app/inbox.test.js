@@ -10,7 +10,7 @@ test("the inbox people list uses the public profiles chat can already message", 
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   assert.match(html, /placeholder="Search people"/);
   assert.match(html, /id="msgAz"/);
-  assert.match(app, /inbox\.js\?v=0\.23\.326/);
+  assert.match(app, /inbox\.js\?v=0\.23\.327/);
   assert.match(app, /FA_SPACE\.syncStored/);
   assert.equal(/account_kinds|auth\.users|from\("messages"\)/.test(src), false);
   assert.match(src, /p\.consent!==false&&!p\.admin_hidden/);
@@ -80,6 +80,12 @@ test("the inbox people list uses the public profiles chat can already message", 
   assert.equal(card.title, "Morning stretch");
   assert.equal(sandbox.window.FA_INBOX.toolkitText(card.title, card.url), "Morning stretch\nhttps://fasciapp.app/p/nisarga/toolkit?r=abc");
   assert.equal(sandbox.window.FA_INBOX.toolkitNote("Hello\nthere"), null);
+  assert.equal(sandbox.window.FA_INBOX.notePreview("Morning stretch\nhttps://fasciapp.app/p/nisarga/toolkit?r=abc"), "Morning stretch");
+  const now = new Date().toISOString();
+  assert.equal(sandbox.window.FA_INBOX.shouldPing({ id: "1", sender: "me", recipient: "ada", body: "Hi", created_at: now }, "me", "", false), false);
+  assert.equal(sandbox.window.FA_INBOX.shouldPing({ id: "2", sender: "ada", recipient: "me", body: "Hi", created_at: now, read_at: now }, "me", "", false), false);
+  assert.equal(sandbox.window.FA_INBOX.shouldPing({ id: "3", sender: "ada", recipient: "me", body: "Hi", created_at: now }, "me", "ada", true), false);
+  assert.equal(sandbox.window.FA_INBOX.shouldPing({ id: "4", sender: "ada", recipient: "me", body: "Hi", created_at: now }, "me", "ada", false), true);
   const sql = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261130090000_message_clients.sql"), "utf8");
   assert.match(sql, /function public\.fa_message_clients\(\)/);
   assert.match(sql, /security definer/);

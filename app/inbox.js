@@ -14,12 +14,12 @@ function saveMsgs(){try{localStorage.setItem(MKEY(),JSON.stringify(msgs.filter(m
 function paintMsgs(){if(!me)return;const un=msgs.filter(m=>m.recipient===me.user_id&&!m.read_at).length;const b=$("#unread");b.textContent=un;b.hidden=!un;
  if(chatWith)renderChat();if($("#inbox").classList.contains("active"))renderInbox()}
 function mergeMsg(m){if(!m||!m.id)return;const i=msgs.findIndex(x=>x.id===m.id);if(i>=0)msgs[i]={...msgs[i],...m};
- else{const t=msgs.findIndex(x=>x.pending&&x.sender===m.sender&&x.recipient===m.recipient&&x.body===m.body);if(t>=0)msgs[t]=m;else msgs.push(m)}
+ else{const t=msgs.findIndex(x=>x.pending&&x.sender===m.sender&&x.recipient===m.recipient&&x.body===m.body);if(t>=0)msgs[t]=m;else{msgs.push(m);ping(m)}}
  msgs.sort((a,b)=>a.created_at.localeCompare(b.created_at))}
 async function start(){if(!me)return;if(msgUid!==me.user_id){try{msgs=JSON.parse(localStorage.getItem(MKEY())||"[]")}catch(e){msgs=[]}msgUid=me.user_id}
  if(msgs.length)paintMsgs();await pullMsgs()}
 async function pullMsgs(){if(!MSG_OK||!me)return;lastPull=Date.now();let got;try{got=await DB.msgs()}catch(e){return}
- const pend=msgs.filter(m=>m.pending);msgs=got;pend.forEach(p=>{if(!msgs.some(m=>m.sender===p.sender&&m.recipient===p.recipient&&m.body===p.body))msgs.push(p)});
+ const known=new Set((msgs||[]).map(m=>m.id));const pend=msgs.filter(m=>m.pending);msgs=got;pend.forEach(p=>{if(!msgs.some(m=>m.sender===p.sender&&m.recipient===p.recipient&&m.body===p.body))msgs.push(p)});if(pullMsgs.ready)got.forEach(m=>{if(m&&!known.has(m.id))ping(m)});pullMsgs.ready=true;
  saveMsgs();paintMsgs()}
 function convs(){const c={};msgs.forEach(m=>{const o=m.sender===me.user_id?m.recipient:m.sender;(c[o]=c[o]||[]).push(m)});
  return Object.entries(c).map(([o,l])=>({o,last:l[l.length-1],un:l.filter(m=>m.recipient===me.user_id&&!m.read_at).length})).sort((a,b)=>b.last.created_at.localeCompare(a.last.created_at))}
@@ -73,6 +73,19 @@ function toolkitNote(body){
  return {title,url};
 }
 function toolkitText(title, url){return String(title||"Toolkit").replace(/\s+/g," ").trim().slice(0,160)+"\n"+url}
+function notePreview(body){const note=toolkitNote(body);const line=note?note.title:String(body||"").split("\n")[0];return line.replace(/\s+/g," ").trim().slice(0,80)}
+function shouldPing(m, meId, openId, visible){if(!m||!meId||m.sender===meId||m.recipient!==meId||m.read_at)return false;if(openId===m.sender&&visible)return false;const t=Date.parse(m.created_at||"");return isFinite(t)&&Date.now()-t<120000}
+const pinged=new Set();
+function ping(m){if(!shouldPing(m, me&&me.user_id, chatWith, document.visibilityState==="visible")||pinged.has(m.id))return;pinged.add(m.id);
+ const name=nameOf(m.sender),text=notePreview(m.body);
+ if(document.visibilityState==="visible"){if(window.showToast)showToast(name+": "+text);return}
+ if(typeof Notification!=="undefined"&&Notification.permission==="granted"&&navigator.serviceWorker)navigator.serviceWorker.ready.then(reg=>reg.showNotification(name,{body:text,tag:"fa-"+m.sender,data:{url:"./?chat="+encodeURIComponent(m.sender)}})).catch(()=>{})}
+function vapidKey(){const k=window.FASCIAPP_CONFIG&&FASCIAPP_CONFIG.VAPID_PUBLIC;if(!k)return null;const pad="=".repeat((4-k.length%4)%4);const raw=atob(k.replace(/-/g,"+").replace(/_/g,"/")+pad);const out=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);return out}
+async function savePush(){if(typeof Notification==="undefined"||Notification.permission!=="granted"||!navigator.serviceWorker||!me||!window.faSb)return;
+ try{const reg=await navigator.serviceWorker.ready;const key=vapidKey();if(!key||!reg.pushManager)return;let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});const j=sub.toJSON();if(!j.endpoint||!j.keys)return;
+ await window.faSb.from("push_subscriptions").upsert({user_id:me.user_id,endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth},{onConflict:"user_id,endpoint"});
+ }catch(e){}}
+function askNotes(){if(typeof Notification==="undefined")return;Notification.requestPermission().then(p=>{if(p==="granted")savePush();const b=document.getElementById("msgNote");if(b)b.hidden=true}).catch(()=>{})}
 function toolkitCard(note){
  const ref=(note.url.split("r=")[1]||"toolkit").slice(0,200);
  const heart=window.FA_KEEP?FA_KEEP.heart({kind:"toolkit",ref:ref,title:note.title,line:"Toolkit",url:note.url,source:"Toolkit"}):"";
@@ -99,7 +112,11 @@ function renderInbox(){const box=$("#convs");
   box.querySelector("[data-go]")&&(box.querySelector("[data-go]").onclick=()=>show("auth"));return}
  if(!MSG_OK){showDir(false);box.innerHTML="<p class=muted>Messaging is not available right now. Try again later.</p>";return}
  showDir(true);
- paintConvs();paintPeople();loadClients().then(paintNames)}
+ paintConvs();paintPeople();
+ if(typeof Notification!=="undefined"&&Notification.permission==="default"&&!$("#msgNote"))box.insertAdjacentHTML("afterbegin",'<button type="button" class="gjBack" id="msgNote">Notify me of new messages</button>');
+ const note=document.getElementById("msgNote");if(note&&!note._fa){note._fa=1;note.onclick=askNotes}
+ if(typeof Notification!=="undefined"&&Notification.permission==="granted")savePush();
+ loadClients().then(paintNames)}
 function openChat(id){pendingChat=null;chatWith=id;$("#chatName").textContent=nameOf(id);$("#chat").hidden=false;renderChat();$("#chatTxt").focus();loadClients().then(()=>{if(chatWith===id)paintNames()});
  // realtime only while this thread is open
  if(unsub)unsub();unsub=DB.onMsg?DB.onMsg(ev=>{const m=ev&&ev.new;if(m&&m.id){mergeMsg(m);saveMsgs();paintMsgs()}else pullMsgs()},me.user_id):null;start()}
@@ -167,5 +184,5 @@ function sendToolkit(item){
  if(!(me&&me.user_id)){if(window.faOpenLogin)faOpenLogin("Sign in to send this in FasciApp.");return}
  loadClients().then(open);
 }
-window.FA_INBOX={openChat,closeChat,renderInbox:()=>{renderInbox();start()},start,messagePeople,mergePeople,toolkitNote,toolkitText,sendToolkit};
+window.FA_INBOX={openChat,closeChat,renderInbox:()=>{renderInbox();start()},start,messagePeople,mergePeople,toolkitNote,toolkitText,notePreview,shouldPing,sendToolkit};
 })();
