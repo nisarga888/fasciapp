@@ -32,6 +32,9 @@ test("My Toolkit links stay on the practitioner slug and only accept http(s)", (
   const page = fs.readFileSync(path.join(__dirname, "../404.html"), "utf8");
   assert.match(page, /view=toolkit/);
   assert.match(fs.readFileSync(path.join(__dirname, "my-lab.js"), "utf8"), /Share my Toolkit/);
+  const lab = fs.readFileSync(path.join(__dirname, "my-lab.js"), "utf8");
+  assert.match(lab, /Send in FasciApp/);
+  assert.ok(lab.indexOf("data-app") < lab.indexOf("data-copy"));
   assert.match(fs.readFileSync(path.join(__dirname, "my-lab.js"), "utf8"), /'s Toolkit/);
   const profile = fs.readFileSync(path.join(__dirname, "cal.js"), "utf8");
   assert.match(profile, /data-toolkit-share/);

@@ -10,7 +10,7 @@ test("the inbox people list uses the public profiles chat can already message", 
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   assert.match(html, /placeholder="Search people"/);
   assert.match(html, /id="msgAz"/);
-  assert.match(app, /inbox\.js\?v=0\.23\.321/);
+  assert.match(app, /inbox\.js\?v=0\.23\.324/);
   assert.equal(/account_kinds|auth\.users|from\("messages"\)/.test(src), false);
   assert.match(src, /p\.consent!==false&&!p\.admin_hidden/);
   assert.match(src, /p\.user_id!==mine/);
@@ -68,4 +68,24 @@ test("the inbox people list uses the public profiles chat can already message", 
   assert.match(node("msgPeople").innerHTML, />Anna Berg</);
   assert.equal(node("msgPeople").innerHTML.includes("Ada Lovelace"), false);
   assert.equal(node("convs").hidden, true);
+  const merged = sandbox.window.FA_INBOX.mergePeople(
+    [{ user_id: "ada", name: "Ada Lovelace", photo: "" }],
+    [{ id: "hypero", name: "hypero", photo: "", kind: "client" }, { id: "ada", name: "Ada again" }, { id: "me", name: "Myself" }],
+    "me"
+  );
+  assert.equal(merged.map(p => p.user_id).join(","), "ada,hypero");
+  assert.equal(merged.find(p => p.user_id === "hypero").kind, "client");
+  const card = sandbox.window.FA_INBOX.toolkitNote("Morning stretch\nhttps://fasciapp.app/p/nisarga/toolkit?r=abc");
+  assert.equal(card.title, "Morning stretch");
+  assert.equal(sandbox.window.FA_INBOX.toolkitText(card.title, card.url), "Morning stretch\nhttps://fasciapp.app/p/nisarga/toolkit?r=abc");
+  assert.equal(sandbox.window.FA_INBOX.toolkitNote("Hello\nthere"), null);
+  const sql = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261130090000_message_clients.sql"), "utf8");
+  assert.match(sql, /function public\.fa_message_clients\(\)/);
+  assert.match(sql, /security definer/);
+  assert.match(sql, /returns table \(id uuid, name text, photo text, kind text\)/);
+  assert.match(sql, /kind = 'client'/);
+  assert.match(sql, /admin_hidden/);
+  assert.match(sql, /fea03ec6-5408-494d-8848-228c34f357de/);
+  assert.equal(/returns table \([^)]*email/.test(sql), false);
+  assert.match(sql, /grant execute on function public\.fa_message_clients\(\) to authenticated/);
 });

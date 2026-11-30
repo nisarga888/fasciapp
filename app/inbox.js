@@ -21,12 +21,56 @@ function personName(p){const n=String(p&&p.name||"").trim();return n||String(p&&
 function personLetter(p){const ch=String(azKey(p)||"").charAt(0).toLocaleUpperCase();return /^[A-Z]$/.test(ch)?ch:"#"}
 function messagePeople(){const mine=me&&me.user_id,seen=new Set();
  return all().filter(p=>p&&p.user_id&&p.user_id!==mine&&p.consent!==false&&!p.admin_hidden).sort((a,b)=>azKey(a).localeCompare(azKey(b),undefined,{sensitivity:"base"})).filter(p=>seen.has(p.user_id)?false:(seen.add(p.user_id),true))}
+let clientRows=[];
+function mergePeople(practitioners, clients, selfId){
+ const seen=new Set(),out=[];
+ function add(p, kind){
+  const id=p&&(p.user_id||p.id);
+  const name=String(p&&(p.name||p.practice_name)||"").trim();
+  if(!id||id===selfId||seen.has(id)||p.consent===false||p.admin_hidden||!name)return;
+  seen.add(id);
+  out.push({user_id:id,name:name.slice(0,80),photo:String(p.photo||""),kind:kind});
+ }
+ (practitioners||[]).forEach(p=>add(p,"practitioner"));
+ (clients||[]).forEach(p=>add(p,"client"));
+ out.sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:"base"}));
+ return out;
+}
+function directoryRows(){
+ const pract=messagePeople().map(p=>({user_id:p.user_id,name:personName(p),photo:p.photo||"",kind:"practitioner"}));
+ return mergePeople(pract, clientRows, me&&me.user_id);
+}
+async function loadClients(){
+ clientRows=[];
+ const sb=window.faSb;
+ if(!sb||!me||!sb.rpc)return;
+ try{
+  const r=await sb.rpc("fa_message_clients");
+  if(r.error||!Array.isArray(r.data))return;
+  clientRows=r.data.filter(row=>row&&row.id&&row.kind==="client"&&String(row.name||"").trim()).map(row=>({id:row.id,name:String(row.name).trim().slice(0,80),photo:String(row.photo||""),kind:"client"}));
+ }catch(e){}
+}
+function toolkitNote(body){
+ const parts=String(body||"").split("\n");
+ if(parts.length<2)return null;
+ const title=parts[0].trim().replace(/\s+/g," ").slice(0,160);
+ const url=parts[1].trim();
+ if(!title||parts.slice(2).some(l=>l.trim()))return null;
+ if(!/^https:\/\/fasciapp\.app\/p\/[a-z0-9-]+\/toolkit(?:\?r=[A-Za-z0-9-]+)?$/i.test(url))return null;
+ return {title,url};
+}
+function toolkitText(title, url){return String(title||"Toolkit").replace(/\s+/g," ").trim().slice(0,160)+"\n"+url}
+function toolkitCard(note){
+ const ref=(note.url.split("r=")[1]||"toolkit").slice(0,200);
+ const heart=window.FA_KEEP?FA_KEEP.heart({kind:"toolkit",ref:ref,title:note.title,line:"Toolkit",url:note.url,source:"Toolkit"}):"";
+ return '<div class="tkCard"><span class="myLabThumb ph" aria-hidden="true">▣</span><div><b>'+esc(note.title)+'</b><small>Toolkit</small></div><a class="gold" href="'+esc(note.url)+'">Open</a>'+heart+"</div>";
+}
 function paintPeople(){const box=$("#msgPeople"),rail=$("#msgAz"),find=$("#msgFind");if(!box)return;
  const q=String(find&&find.value||"").trim(),f=fold(q);
- const rows=messagePeople().filter(p=>!f||fold(personName(p)+" "+(p.name||"")+" "+(p.practice_name||"")).includes(f));
+ const rows=directoryRows().filter(p=>!f||fold(p.name).includes(f));
  const groups=[];rows.forEach(p=>{const L=personLetter(p);let g=groups[groups.length-1];if(!g||g.L!==L)groups.push(g={L,rows:[]});g.rows.push(p)});
  const conv=$("#convs");if(conv)conv.hidden=!!q;
- box.innerHTML=groups.map(g=>`<div class="msgLet" id="msgL-${g.L==="#"?"num":g.L}">${esc(g.L)}</div>`+g.rows.map(p=>{const name=personName(p);return `<button type="button" class="msgPerson" data-c="${esc(p.user_id)}">${av({name:name,photo:p.photo})}<b>${esc(name)}</b></button>`}).join("")).join("")||`<p class="muted">${q?"No one matches that search.":"No one to message yet."}</p>`;
+ box.innerHTML=groups.map(g=>`<div class="msgLet" id="msgL-${g.L==="#"?"num":g.L}">${esc(g.L)}</div>`+g.rows.map(personBtn).join("")).join("")||`<p class="muted">${q?"No one matches that search.":"No one to message yet."}</p>`;
  if(!rail)return;const have=new Set(groups.map(g=>g.L));
  rail.innerHTML=[..."ABCDEFGHIJKLMNOPQRSTUVWXYZ","#"].map(L=>`<button type="button" data-jump="${L}" class="${have.has(L)?"":"off"}" tabindex="-1">${L}</button>`).join("")}
 function jumpLetter(clientY){const rail=$("#msgAz");if(!rail)return;const btns=[...rail.children];if(!btns.length)return;const r=rail.getBoundingClientRect();
@@ -39,14 +83,14 @@ function renderInbox(){const box=$("#convs");
   box.querySelector("[data-go]")&&(box.querySelector("[data-go]").onclick=()=>show("auth"));return}
  if(!MSG_OK){showDir(false);box.innerHTML="<p class=muted>Messaging is not available right now. Try again later.</p>";return}
  showDir(true);
- const cs=convs();box.innerHTML=cs.map(c=>{const p=all().find(x=>x.user_id===c.o)||{name:nameOf(c.o)};return `<div class="item conv" data-c="${esc(c.o)}"><div class="row">${av(p)}<div><b>${esc(p.name||nameOf(c.o))}</b>${c.un?` <span class="badge">${c.un}</span>`:""}<br><small class=muted>${esc(c.last.body.slice(0,80))}</small></div></div></div>`}).join("")||"<p class=muted>No messages yet. Open a practitioner on the map and tap Message.</p>";
- $$("#convs .conv").forEach(d=>d.onclick=()=>openChat(d.dataset.c));paintPeople()}
+ const cs=convs();box.innerHTML=cs.map(c=>{const p=all().find(x=>x.user_id===c.o)||clientRows.find(x=>x.id===c.o)||{name:nameOf(c.o)};const note=toolkitNote(c.last.body);const line=note?note.title:c.last.body.slice(0,80);return `<div class="item conv" data-c="${esc(c.o)}"><div class="row">${av({name:p.name||nameOf(c.o),photo:p.photo})}<div><b>${esc(p.name||nameOf(c.o))}</b>${c.un?` <span class="badge">${c.un}</span>`:""}<br><small class=muted>${esc(line)}</small></div></div></div>`}).join("")||"<p class=muted>No messages yet. Open a practitioner on the map and tap Message.</p>";
+ $$("#convs .conv").forEach(d=>d.onclick=()=>openChat(d.dataset.c));paintPeople();loadClients().then(()=>{if($("#inbox")&&$("#inbox").classList.contains("active"))paintPeople()})}
 function openChat(id){pendingChat=null;chatWith=id;$("#chatName").textContent=nameOf(id);$("#chat").hidden=false;renderChat();$("#chatTxt").focus();
  // realtime only while this thread is open
  if(unsub)unsub();unsub=DB.onMsg?DB.onMsg(ev=>{const m=ev&&ev.new;if(m&&m.id){mergeMsg(m);saveMsgs();paintMsgs()}else pullMsgs()},me.user_id):null;start()}
 function closeChat(){chatWith=null;$("#chat").hidden=true;if(unsub){unsub();unsub=null}}
 function renderChat(){if(!me||!chatWith)return;const all=msgs.filter(m=>(m.sender===chatWith&&m.recipient===me.user_id)||(m.recipient===chatWith&&m.sender===me.user_id));const l=all.slice(-30);
- const b=$("#chatLog");b.innerHTML=l.map(m=>`<div class="bub ${m.sender===me.user_id?"me":"them"}${m.pending?" pend":""}${m.failed?" fail":""}">${esc(m.body)}<small>${m.failed?"Not sent · tap to retry":m.pending?"Sending…":new Date(m.created_at).toLocaleString([], {dateStyle:"short",timeStyle:"short"})}</small></div>`).join("")||"<p class='muted center'>Say hello 👋</p>";b.scrollTop=b.scrollHeight;
+ const b=$("#chatLog");b.innerHTML=l.map(m=>{const note=toolkitNote(m.body);const body=note?toolkitCard(note):esc(m.body);return `<div class="bub ${m.sender===me.user_id?"me":"them"}${note?" card":""}${m.pending?" pend":""}${m.failed?" fail":""}">${body}<small>${m.failed?"Not sent · tap to retry":m.pending?"Sending…":new Date(m.created_at).toLocaleString([], {dateStyle:"short",timeStyle:"short"})}</small></div>`}).join("")||"<p class='muted center'>Say hello 👋</p>";b.scrollTop=b.scrollHeight;
  $$("#chatLog .bub.fail").forEach((d,i)=>d.onclick=()=>{const f=l.filter(m=>m.failed)[i];if(f){f.failed=false;sendNow(f);renderChat()}});
  const unread=l.filter(m=>m.sender===chatWith&&!m.read_at);if(unread.length){const now=new Date().toISOString();unread.forEach(m=>m.read_at=now);saveMsgs();
   const u=msgs.filter(m=>m.recipient===me.user_id&&!m.read_at).length,bd=$("#unread");bd.textContent=u;bd.hidden=!u;DB.markRead(chatWith).catch(()=>{})}}
@@ -65,5 +109,48 @@ const rail=$("#msgAz");if(rail){const go=y=>{if(y==null)return;jumpLetter(y)};
  rail.addEventListener("touchmove",e=>{if(!e.touches[0])return;e.preventDefault();go(e.touches[0].clientY)},{passive:false});
  rail.addEventListener("pointerdown",e=>{if(e.pointerType==="touch")return;rail.setPointerCapture&&rail.setPointerCapture(e.pointerId);go(e.clientY)});
  rail.addEventListener("pointermove",e=>{if(e.pointerType==="touch"||!(e.buttons&1))return;go(e.clientY)})}
-window.FA_INBOX={openChat,closeChat,renderInbox:()=>{renderInbox();start()},start,messagePeople};
+function personBtn(p){return `<button type="button" class="msgPerson" data-c="${esc(p.user_id)}">${av({name:p.name,photo:p.photo})}<b>${esc(p.name)}</b></button>`}
+function recentIds(){
+ const ids=[];
+ (msgs||[]).forEach(m=>{const o=m.sender===me.user_id?m.recipient:m.sender;if(o&&o!==me.user_id&&ids.indexOf(o)<0)ids.push(o)});
+ return ids.slice(0,8);
+}
+function paintPicker(box, q){
+ const rows=directoryRows().filter(p=>!q||fold(p.name).includes(fold(q)));
+ if(q){box.innerHTML=rows.map(personBtn).join("")||'<p class="muted">No one matches that search.</p>';return}
+ const recent=recentIds().map(id=>rows.find(p=>p.user_id===id)).filter(Boolean);
+ const skip=new Set(recent.map(p=>p.user_id));
+ const clients=rows.filter(p=>p.kind==="client"&&!skip.has(p.user_id));
+ clients.forEach(p=>skip.add(p.user_id));
+ const rest=rows.filter(p=>!skip.has(p.user_id));
+ const groups=[];rest.forEach(p=>{const L=personLetter(p);let g=groups[groups.length-1];if(!g||g.L!==L)groups.push(g={L,rows:[]});g.rows.push(p)});
+ let html="";
+ if(recent.length)html+='<div class="msgLet">Recent</div>'+recent.map(personBtn).join("");
+ if(clients.length)html+='<div class="msgLet">Clients</div>'+clients.map(personBtn).join("");
+ html+=groups.map(g=>`<div class="msgLet">${esc(g.L)}</div>`+g.rows.map(personBtn).join("")).join("");
+ box.innerHTML=html||'<p class="muted">No one to message yet.</p>';
+}
+function sendToolkit(item){
+ if(!item||!item.url)return;
+ const open=()=>{
+  const old=document.getElementById("tkPick");if(old)old.remove();
+  const d=document.createElement("div");d.id="tkPick";d.className="ptPop";
+  d.innerHTML='<div class="ptPopDim" data-px></div><div class="ptPopBox" role="dialog" aria-modal="true" aria-label="Send in FasciApp"><div class="ptPopTop"><b>Send in FasciApp</b><button type="button" class="ptPopX" data-px aria-label="Close">✕</button></div><input class="msgFind" type="search" placeholder="Search people" aria-label="Search people" autocomplete="off" enterkeyhint="search"><div class="tkPickList"></div></div>';
+  document.body.appendChild(d);
+  const list=d.querySelector(".tkPickList"),find=d.querySelector(".msgFind");
+  const draw=()=>paintPicker(list, String(find.value||"").trim());
+  draw();find.addEventListener("input",draw);
+  d.addEventListener("click",e=>{
+   if(e.target.closest("[data-px]")){d.remove();return}
+   const b=e.target.closest(".msgPerson");if(!b)return;
+   const body=toolkitText(item.title, item.url);
+   b.disabled=true;
+   DB.sendMsg(b.dataset.c, body).then(row=>{mergeMsg(row);saveMsgs();paintMsgs();if(window.showToast)showToast("Sent");d.remove()})
+   .catch(()=>{b.disabled=false;if(window.showToast)showToast("Could not send")});
+  });
+ };
+ if(!(me&&me.user_id)){if(window.faOpenLogin)faOpenLogin("Sign in to send this in FasciApp.");return}
+ loadClients().then(open);
+}
+window.FA_INBOX={openChat,closeChat,renderInbox:()=>{renderInbox();start()},start,messagePeople,mergePeople,toolkitNote,toolkitText,sendToolkit};
 })();

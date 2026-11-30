@@ -25,9 +25,23 @@ test("gratitude keeps three short lines and a Sunday month", () => {
   assert.match(html, /Daily thoughts \/ insights/);
   assert.match(html, /Optional/);
   assert.match(html, /Save today/);
-  assert.match(html, /class="gjDow"/);
-  assert.match(html, /gjDot/);
-  assert.match(html, /isToday/);
+  const month = JOURNAL.gratitudeHtml({
+    day: "2026-11-28", gy: 2026, gm: 10, on: true, gview: "month",
+    gmap: { "2026-11-28": { line1: "tea", line2: "a walk", line3: "", thoughts: "One quiet line\nAnother\nAnd a third\nSkip me" } }
+  });
+  assert.match(month, /gjCloud/);
+  assert.match(month, /class="gjDow"/);
+  assert.match(month, /isToday/);
+  assert.equal(month.includes("Save today"), false);
+  const peek = JOURNAL.gratitudeHtml({
+    day: "2026-11-28", gy: 2026, gm: 10, on: true, gview: "preview",
+    gmap: { "2026-11-28": { line1: "tea", line2: "a walk", line3: "", thoughts: "One quiet line\nAnother\nAnd a third\nSkip me" } }
+  });
+  assert.match(peek, /tea/);
+  assert.match(peek, /One quiet line/);
+  assert.equal(peek.includes("Skip me"), false);
+  assert.match(peek, /data-gj-edit/);
+  assert.match(peek, /data-gj-shut/);
   assert.match(html, /Body weather and earlier notes/);
   const src = fs.readFileSync(path.join(__dirname, "journal.js"), "utf8");
   const sql = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261130080000_gratitude_journal.sql"), "utf8");
