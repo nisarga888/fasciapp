@@ -511,6 +511,7 @@ function readThanks(root, state){
   state.gmap[state.day] = cleanGratitude(entry);
 }
 async function onSaveThanks(state, root){
+  if (state.preview) { const el = root.querySelector("#gjMsg"); if (el) el.textContent = "Preview only. Nothing is saved."; return; }
   readThanks(root, state);
   const entry = state.gmap[state.day];
   const say = text => { const el = root.querySelector("#gjMsg"); if (el) el.textContent = text || ""; };
@@ -724,6 +725,7 @@ function stashDrafts(state){
   } catch (e) {}
 }
 async function onSaveDay(state, root){
+  if (state.preview) { const msg = root.querySelector("#dayMsg"); if (msg) msg.textContent = "Preview only. Nothing is saved."; return; }
   capture(root, state);
   const body = String(state.dayNote || "").trim();
   const msg = root.querySelector("#dayMsg");
@@ -747,6 +749,7 @@ async function onSaveDay(state, root){
   if (window.showToast) showToast("Saved");
 }
 async function onSave(state, root){
+  if (state.preview) { setMsg(root, "Preview only. Nothing is saved."); return; }
   capture(root, state);
   const clean = normalize(state.draft);
   if (!clean) { setMsg(root, "Choose the feeling that fits today."); return; }
@@ -873,13 +876,33 @@ function onClick(e, state){
     if (window.faAuthFor) window.faAuthFor(true, "lab");
   }
 }
-async function open(){
+function previewPack(preview){
+  const map = {};
+  (preview.gratitude || []).forEach(r => {
+    const day = String(r.day || "").slice(0, 10);
+    const entry = cleanGratitude(r);
+    if (day && filledGratitude(entry)) map[day] = entry;
+  });
+  const byDay = {};
+  const notes = [];
+  (preview.notes || []).forEach(r => {
+    const d = String(r.day || String(r.created_at || "").slice(0, 10)).slice(0, 10);
+    if (!d || !r.body) return;
+    if (r.mood === "weather") {
+      const parsed = parseWeather(r.body);
+      if (parsed) byDay[d] = parsed;
+    } else notes.push({ id: r.id || "", mood: r.mood || "journal", body: r.body, day: d, created_at: r.created_at || "" });
+  });
+  return { map, byDay, notes };
+}
+async function open(preview){
   if (typeof document === "undefined") return;
   const old = document.getElementById("journalRoot");
   if (old) old.remove();
   const day = localDay();
-  const data = await loadAll();
-  const thanks = await loadThanks();
+  const packed = preview ? previewPack(preview) : null;
+  const data = packed ? { byDay: packed.byDay, notes: packed.notes, on: true } : await loadAll();
+  const thanks = packed ? { map: packed.map } : await loadThanks();
   const todayEntry = data.byDay[day];
   const opened = parseDay(day);
   const state = {
@@ -893,6 +916,7 @@ async function open(){
     y: opened.getFullYear(),
     m: opened.getMonth(),
     gmap: thanks.map || {},
+    preview: !!preview,
     gview: filledGratitude((thanks.map || {})[day]) ? "month" : "write",
     gnote: "",
     gy: opened.getFullYear(),
@@ -931,7 +955,7 @@ async function afterAuth(){
 }
 return {
   PROMPTS, TAGS, WEATHERS, AREAS, DISCLAIMER,
-  localDay, promptFor, tagOf, open, afterAuth,
+  localDay, promptFor, tagOf, open, previewPack, afterAuth,
   cleanGratitude, filledGratitude, gratitudeMonth, gratitudeHtml: thanksHtml,
   encodeWeather, parseWeather, streakCount, insightFor, practiceFor, weekDays, monthGrid, recallLine,
   mergeDay, dayInsight

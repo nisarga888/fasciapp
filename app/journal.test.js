@@ -49,6 +49,10 @@ test("gratitude keeps three short lines and a Sunday month", () => {
   assert.match(html, /Body weather and earlier notes/);
   const src = fs.readFileSync(path.join(__dirname, "journal.js"), "utf8");
   const sql = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261130080000_gratitude_journal.sql"), "utf8");
+  const packed = JOURNAL.previewPack({ gratitude: [{ day: "2026-11-28", line1: "Tea", line2: "A walk", line3: "", thoughts: "Quiet" }], notes: [{ mood: "weather", body: '{"w":"foggy","note":"heavy"}', day: "2026-11-29" }] });
+  assert.equal(packed.map["2026-11-28"].line1, "Tea");
+  assert.equal(packed.byDay["2026-11-29"].w, "foggy");
+  assert.match(src, /state\.preview/);
   assert.match(src, /gratitude_entries/);
   assert.match(src, /Saved on this phone/);
   assert.match(sql, /primary key \(user_id, day\)/);
