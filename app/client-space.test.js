@@ -57,6 +57,10 @@ test("a client profile is four tiles, with scans only when the account has some"
   assert.equal(plain.includes("<img"), false);
   assert.equal(SPACE.safePhoto("javascript:alert(1)"), "");
   assert.equal(SPACE.pickPhoto("", "javascript:alert(1)", "data:image/jpeg;base64,aaaa"), "data:image/jpeg;base64,aaaa");
+  const filled = SPACE.photoPatch({ display_name: "Eryk Dobosz", photo: "" }, { name: "Eryk", photo: "data:image/jpeg;base64,aaaa" });
+  assert.equal(filled.photo, "data:image/jpeg;base64,aaaa");
+  assert.equal(filled.display_name, undefined);
+  assert.equal(SPACE.photoPatch({ photo: "ph/face.jpg" }, { photo: "data:image/jpeg;base64,bbbb" }).photo, undefined);
   assert.match(fs.readFileSync(path.join(__dirname, "client-space.js"), "utf8"), /bbtrs_trainees/);
 });
 

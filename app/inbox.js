@@ -80,12 +80,58 @@ function ping(m){if(!shouldPing(m, me&&me.user_id, chatWith, document.visibility
  const name=nameOf(m.sender),text=notePreview(m.body);
  if(document.visibilityState==="visible"){if(window.showToast)showToast(name+": "+text);return}
  if(typeof Notification!=="undefined"&&Notification.permission==="granted"&&navigator.serviceWorker)navigator.serviceWorker.ready.then(reg=>reg.showNotification(name,{body:text,tag:"fa-"+m.sender,data:{url:"./?chat="+encodeURIComponent(m.sender)}})).catch(()=>{})}
-function vapidKey(){const k=window.FASCIAPP_CONFIG&&FASCIAPP_CONFIG.VAPID_PUBLIC;if(!k)return null;const pad="=".repeat((4-k.length%4)%4);const raw=atob(k.replace(/-/g,"+").replace(/_/g,"/")+pad);const out=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);return out}
-async function savePush(){if(typeof Notification==="undefined"||Notification.permission!=="granted"||!navigator.serviceWorker||!me||!window.faSb)return;
- try{const reg=await navigator.serviceWorker.ready;const key=vapidKey();if(!key||!reg.pushManager)return;let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});const j=sub.toJSON();if(!j.endpoint||!j.keys)return;
- await window.faSb.from("push_subscriptions").upsert({user_id:me.user_id,endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth},{onConflict:"user_id,endpoint"});
- }catch(e){}}
-function askNotes(){if(typeof Notification==="undefined")return;Notification.requestPermission().then(p=>{if(p==="granted")savePush();const b=document.getElementById("msgNote");if(b)b.hidden=true}).catch(()=>{})}
+function vapidKey(){const k=window.FASCIAPP_CONFIG&&FASCIAPP_CONFIG.VAPID_PUBLIC;if(!k)return null;const pad="=".repeat((4-k.length%4)%4);const raw=atob(k.replace(/-/g,"+").replace(/_/g,"/")+pad);const out=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);return out.length===65?out:null}
+function pingBox(){return document.getElementById("msgPing")}
+function pingNote(text){const n=document.getElementById("msgPingNote");if(!n)return;n.hidden=!text;n.textContent=text||""}
+function setPing(on){const btn=document.getElementById("msgPingBtn");if(!btn)return;if(btn.setAttribute)btn.setAttribute("aria-checked",on?"true":"false");const label=btn.querySelector&&btn.querySelector("b");if(label)label.textContent=on?"On":"Off"}
+function phoneKind(){const nav=typeof navigator==="undefined"?null:navigator;if(!nav)return {ios:false,installed:false};
+ const ua=nav.userAgent||"";const ios=/iPad|iPhone|iPod/.test(ua)||(nav.platform==="MacIntel"&&nav.maxTouchPoints>1);
+ let installed=!!nav.standalone;try{if(typeof matchMedia==="function"&&(matchMedia("(display-mode: standalone)").matches||matchMedia("(display-mode: fullscreen)").matches))installed=true}catch(e){}
+ return {ios,installed}}
+function pingErr(e){const msg=String(e&&(e.message||e.error_description||e)||"Could not turn pings on.");if(/not allowed|denied|permission/i.test(msg))return "Allow notifications in iPhone Settings > FasciApp";return msg}
+async function workerReg(){if(typeof navigator==="undefined"||!navigator.serviceWorker)throw new Error("Add FasciApp to Home Screen to get pings");
+ const reg=await navigator.serviceWorker.register("sw.js",{scope:"./"});
+ const ready=await Promise.race([navigator.serviceWorker.ready,new Promise((_,rej)=>setTimeout(()=>rej(new Error("Open FasciApp from the Home Screen icon so the app can start.")),8000))]);
+ const use=reg.pushManager?reg:ready;const script=(use.active&&use.active.scriptURL)||(reg.active&&reg.active.scriptURL)||"";
+ if(script&&!/\/sw\.js(?:\?|$)/.test(script))throw new Error("Open FasciApp from the Home Screen icon so the latest app is running.");
+ if(!use.pushManager)throw new Error("Add FasciApp to Home Screen to get pings");
+ return use}
+async function saveSub(sub){const j=sub&&sub.toJSON?sub.toJSON():null;if(!j||!j.endpoint||!j.keys||!j.keys.p256dh||!j.keys.auth)throw new Error("This phone did not return a push subscription.");
+ if(!window.faSb||!me)throw new Error("Sign in, then try the switch again.");
+ const up=await window.faSb.from("push_subscriptions").upsert({user_id:me.user_id,endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth},{onConflict:"user_id,endpoint"}).select("endpoint");
+ if(up.error)throw new Error(up.error.message||"Could not save this phone for pings.");
+ const saved=Array.isArray(up.data)?up.data[0]:up.data;if(!saved)throw new Error("This phone was not saved. Stay signed in and try again.");
+ return j.endpoint}
+async function enablePush(){const where=phoneKind();if(where.ios&&!where.installed){setPing(false);pingNote("Add FasciApp to Home Screen to get pings");return}
+ try{const key=vapidKey();if(!key)throw new Error("Message pings are not set up in this version.");
+  const reg=await workerReg();let sub=await reg.pushManager.getSubscription();
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+  await saveSub(sub);setPing(true);pingNote("");
+ }catch(e){setPing(false);pingNote(pingErr(e))}}
+async function disablePush(){try{let endpoint="";
+  if(typeof navigator!=="undefined"&&navigator.serviceWorker){const reg=await navigator.serviceWorker.getRegistration();const sub=reg&&await reg.pushManager.getSubscription();if(sub){endpoint=sub.endpoint;await sub.unsubscribe()}}
+  if(window.faSb&&me){let q=window.faSb.from("push_subscriptions").delete().eq("user_id",me.user_id);if(endpoint)q=q.eq("endpoint",endpoint);const gone=await q;if(gone.error)throw new Error(gone.error.message||"Could not turn pings off.")}
+  setPing(false);pingNote("");
+ }catch(e){pingNote(pingErr(e))}}
+function onPingTap(){const btn=document.getElementById("msgPingBtn");if(btn&&btn.getAttribute&&btn.getAttribute("aria-checked")==="true"){disablePush();return}
+ const where=phoneKind();if(where.ios&&!where.installed){setPing(false);pingNote("Add FasciApp to Home Screen to get pings");return}
+ if(typeof Notification==="undefined"||typeof Notification.requestPermission!=="function"){setPing(false);pingNote("Add FasciApp to Home Screen to get pings");return}
+ if(Notification.permission==="denied"){setPing(false);pingNote("Allow notifications in iPhone Settings > FasciApp");return}
+ if(Notification.permission==="granted"){enablePush();return}
+ let settled=false;const done=p=>{if(settled)return;settled=true;if(p==="granted")enablePush();else{setPing(false);pingNote("Allow notifications in iPhone Settings > FasciApp")}};
+ const asked=Notification.requestPermission(done);if(asked&&typeof asked.then==="function")asked.then(done).catch(e=>{setPing(false);pingNote(pingErr(e))})}
+async function refreshPing(){const box=pingBox();if(!box)return;if(!me){box.hidden=true;return}box.hidden=false;
+ const where=phoneKind();if(where.ios&&!where.installed){setPing(false);pingNote("Add FasciApp to Home Screen to get pings");return}
+ if(typeof Notification==="undefined"){setPing(false);pingNote("Add FasciApp to Home Screen to get pings");return}
+ if(Notification.permission==="denied"){setPing(false);pingNote("Allow notifications in iPhone Settings > FasciApp");return}
+ if(Notification.permission!=="granted"||typeof navigator==="undefined"||!navigator.serviceWorker){setPing(false);pingNote("");return}
+ try{const reg=await navigator.serviceWorker.getRegistration();const sub=reg&&reg.pushManager&&await reg.pushManager.getSubscription();
+  if(!sub){setPing(false);pingNote("");return}
+  let row=null,err="";if(window.faSb&&me){const got=await window.faSb.from("push_subscriptions").select("endpoint").eq("user_id",me.user_id).eq("endpoint",sub.endpoint).maybeSingle();if(got.error)err=got.error.message||"Could not read this phone.";else row=got.data}
+  if(err){setPing(false);pingNote(err);return}
+  if(!row){await saveSub(sub)}
+  setPing(true);pingNote("");
+ }catch(e){setPing(false);pingNote(pingErr(e))}}
 function toolkitCard(note){
  const ref=(note.url.split("r=")[1]||"toolkit").slice(0,200);
  const heart=window.FA_KEEP?FA_KEEP.heart({kind:"toolkit",ref:ref,title:note.title,line:"Toolkit",url:note.url,source:"Toolkit"}):"";
@@ -108,14 +154,11 @@ function paintConvs(){const box=$("#convs");if(!box)return;
  const cs=convs();box.innerHTML=cs.map(c=>{const p=party(c.o);const note=toolkitNote(c.last.body);const line=note?note.title:c.last.body.slice(0,80);return `<div class="item conv" data-c="${esc(c.o)}"><div class="row">${av(p)}<div><b>${esc(p.name)}</b>${c.un?` <span class="badge">${c.un}</span>`:""}<br><small class=muted>${esc(line)}</small></div></div></div>`}).join("")||"<p class=muted>No messages yet. Open a practitioner on the map and tap Message.</p>";
  $$("#convs .conv").forEach(d=>d.onclick=()=>openChat(d.dataset.c))}
 function renderInbox(){const box=$("#convs");
- if(!me){showDir(false);box.innerHTML=`<div class="card center"><p>Sign in to see messages and chat with practitioners.</p><button type="button" class="gold big1" data-go="auth">Sign in</button></div>`;
+ if(!me){showDir(false);const ping=pingBox();if(ping)ping.hidden=true;box.innerHTML=`<div class="card center"><p>Sign in to see messages and chat with practitioners.</p><button type="button" class="gold big1" data-go="auth">Sign in</button></div>`;
   box.querySelector("[data-go]")&&(box.querySelector("[data-go]").onclick=()=>show("auth"));return}
- if(!MSG_OK){showDir(false);box.innerHTML="<p class=muted>Messaging is not available right now. Try again later.</p>";return}
+ if(!MSG_OK){showDir(false);box.innerHTML="<p class=muted>Messaging is not available right now. Try again later.</p>";refreshPing();return}
  showDir(true);
- paintConvs();paintPeople();
- if(typeof Notification!=="undefined"&&Notification.permission==="default"&&!$("#msgNote"))box.insertAdjacentHTML("afterbegin",'<button type="button" class="gjBack" id="msgNote">Notify me of new messages</button>');
- const note=document.getElementById("msgNote");if(note&&!note._fa){note._fa=1;note.onclick=askNotes}
- if(typeof Notification!=="undefined"&&Notification.permission==="granted")savePush();
+ paintConvs();paintPeople();refreshPing();
  loadClients().then(paintNames)}
 function openChat(id){pendingChat=null;chatWith=id;$("#chatName").textContent=nameOf(id);$("#chat").hidden=false;renderChat();$("#chatTxt").focus();loadClients().then(()=>{if(chatWith===id)paintNames()});
  // realtime only while this thread is open
@@ -129,6 +172,7 @@ function renderChat(){if(!me||!chatWith)return;const all=msgs.filter(m=>(m.sende
 function sendNow(tmp){tmp.pending=true;try{const pr=all().find(x=>x.user_id===tmp.recipient);if(pr&&window.FA_ev){const first=!msgs.some(m=>m!==tmp&&!m.failed&&(m.sender===tmp.recipient||m.recipient===tmp.recipient));FA_ev(first?"conversation_start":"message_sent",{pid:pr.id,source:"inbox"})}}catch(e){}DB.sendMsg(tmp.recipient,tmp.body).then(row=>{const i=msgs.indexOf(tmp);if(i>=0)msgs.splice(i,1);mergeMsg(row);saveMsgs();paintMsgs()})
  .catch(err=>{tmp.pending=false;tmp.failed=true;$("#chatErr").textContent="Could not send: "+err.message;paintMsgs()})}
 function backInbox(){closeChat();if(typeof show==="function")show("inbox")}
+const pingBtn=document.getElementById("msgPingBtn");if(pingBtn)pingBtn.onclick=onPingTap;
 $("#chatBack").onclick=backInbox;
 $("#chatX").onclick=backInbox;
 $("#chatForm").onsubmit=e=>{e.preventDefault();const t=$("#chatTxt"),v=t.value.trim().slice(0,1000);if(!v||!chatWith)return;$("#chatErr").textContent="";
