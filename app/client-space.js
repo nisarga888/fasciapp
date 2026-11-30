@@ -58,11 +58,11 @@
   function authTitle(up) { return up ? "Join " + NAME : "Sign in to " + NAME; }
   function practTitle(up) { return up ? "Join " + PRACT_NAME : "Sign in to " + PRACT_NAME; }
   function decideKind(row, hinted, hasListing) {
-    if (row && row.kind === KIND) return KIND;
     if (row && row.kind === "practitioner") return "practitioner";
+    if (row && row.kind === KIND) return KIND;
     if (hasListing) return "practitioner";
-    if (hinted) return KIND;
-    return "practitioner";
+    if (hinted === "practitioner") return "practitioner";
+    return KIND;
   }
   function profileTile(o) {
     o = o || {};
@@ -202,7 +202,7 @@
   }
   async function kind() {
     const pack = await readRow();
-    const hinted = !!(pack.session && pack.session.account_type === KIND);
+    const hinted = pack.session && pack.session.account_type === "practitioner" ? "practitioner" : (pack.session && pack.session.account_type === KIND ? KIND : "");
     const listed = await hasListing();
     const decided = decideKind(pack.row, hinted, listed);
     if (!pack.row && !pack.missing && decided === KIND && pack.session && pack.sb) {
@@ -212,6 +212,12 @@
     return decided;
   }
   async function ensureClient() { return kind(); }
+  async function ensurePractitioner() {
+    const pack = await sessionOf();
+    if (!pack.sb || !pack.session || pack.missing) return;
+    const r = await pack.sb.from("account_kinds").upsert({ user_id: pack.session.user_id, kind: "practitioner", updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    if (r && r.error && !isMissing(r.error)) console.warn(r.error);
+  }
   function rowsOf(value, max) {
     return Array.isArray(value) ? value.slice(0, max) : [];
   }
@@ -633,6 +639,6 @@
     NAME, HOME_SUB, KIND, PRACT_NAME, PRACT_SUB, EMPTY, ADMIN_ID,
     esc, initials, safePhoto, pickPhoto, isMissing, isAdmin, canSwitch, switchButton, authTitle, practTitle, decideKind,
     profileTile, clientGrid, adminLink, accountBar, previewFromRpc, resolveProfile, calendarHtml, journalHtml, favHtml, paintHome, previewing, act,
-    kind, ensureClient, mount, startPreview, stopPreview, openCalendar, openProfile, rememberCurrent, forgetCurrent, syncStored, photoPatch
+    kind, ensureClient, ensurePractitioner, mount, startPreview, stopPreview, openCalendar, openProfile, rememberCurrent, forgetCurrent, syncStored, photoPatch
   };
 });

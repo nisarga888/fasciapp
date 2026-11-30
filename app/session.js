@@ -46,7 +46,7 @@
       email: user.email || "",
       name: String(meta.full_name || meta.name || "").slice(0, 80),
       news_optin: !!meta.news_optin,
-      account_type: meta.account_type === "client" ? "client" : "",
+      account_type: meta.account_type === "practitioner" ? "practitioner" : (meta.account_type === "client" ? "client" : ""),
       access_token: (session && session.access_token) || "",
       refresh_token: (session && session.refresh_token) || ""
     };
