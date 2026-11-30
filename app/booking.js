@@ -143,6 +143,57 @@
       return new Intl.DateTimeFormat("en-GB", { timeZone: tz || "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(iso));
     } catch (e) { return dayKey(iso, tz); }
   }
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function addDaysKey(key, n) {
+    const p = String(key || "").split("-").map(Number);
+    const dt = new Date(Date.UTC(p[0], (p[1] || 1) - 1, p[2] || 1));
+    dt.setUTCDate(dt.getUTCDate() + n);
+    return dt.getUTCFullYear() + "-" + String(dt.getUTCMonth() + 1).padStart(2, "0") + "-" + String(dt.getUTCDate()).padStart(2, "0");
+  }
+  function weekKeys(todayKey, index) {
+    const start = addDaysKey(todayKey, Number(index) * 7);
+    const days = [];
+    for (let i = 0; i < 7; i++) days.push(addDaysKey(start, i));
+    return days;
+  }
+  function rangeText(keys) {
+    const list = keys || [];
+    const a = list[0] || "";
+    const b = list[list.length - 1] || "";
+    if (a.length < 10 || b.length < 10) return "";
+    const ad = Number(a.slice(8)), bd = Number(b.slice(8));
+    const am = MONTHS[Number(a.slice(5, 7)) - 1], bm = MONTHS[Number(b.slice(5, 7)) - 1];
+    if (a.slice(0, 7) === b.slice(0, 7)) return ad + "–" + bd + " " + am;
+    return ad + " " + am + " – " + bd + " " + bm;
+  }
+  function daysBetween(a, b) {
+    const pa = String(a).split("-").map(Number), pb = String(b).split("-").map(Number);
+    return Math.round((Date.UTC(pb[0], pb[1] - 1, pb[2]) - Date.UTC(pa[0], pa[1] - 1, pa[2])) / 86400000);
+  }
+  function pillParts(key) {
+    const dt = new Date(key + "T12:00:00Z");
+    let wd = "";
+    try { wd = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "short" }).format(dt); } catch (e) { wd = ""; }
+    return { wd: wd, day: String(Number(String(key).slice(8))) };
+  }
+  function tzShiftMin(iso, practTz, viewerTz) {
+    if (!iso || !viewerTz || viewerTz === practTz) return 0;
+    const stamp = tz => {
+      const o = {};
+      new Intl.DateTimeFormat("en-GB", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(iso)).forEach(p => { o[p.type] = p.value; });
+      if (o.hour === "24") o.hour = "00";
+      return Date.UTC(+o.year, +o.month - 1, +o.day, +o.hour, +o.minute);
+    };
+    try { return Math.round((stamp(viewerTz) - stamp(practTz)) / 60000); } catch (e) { return 0; }
+  }
+  function shiftLine(city, tz, shiftMin) {
+    const place = placeName(tz, city);
+    if (!shiftMin) return "Times in " + place + " time";
+    const sign = shiftMin > 0 ? "+" : "−";
+    const abs = Math.abs(shiftMin);
+    const h = Math.floor(abs / 60), m = abs % 60;
+    return "Times in " + place + " time · your time is " + sign + (m ? h + "h " + m + "m" : h + "h");
+  }
   function timeLabel(iso, tz) {
     try {
       return new Intl.DateTimeFormat("en-GB", { timeZone: tz || "UTC", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
@@ -601,30 +652,61 @@
   }
   function paintOffer(box, p, offer, preview) {
     const tz = offer.tz || "UTC";
-    const days = [];
+    const byDay = {};
     (offer.slots || []).forEach(iso => {
       const key = dayKey(iso, tz);
-      let day = days.find(d => d.key === key);
-      if (!day) { day = { key: key, label: dayLabel(iso, tz), slots: [] }; days.push(day); }
-      day.slots.push(iso);
+      (byDay[key] = byDay[key] || []).push(iso);
     });
-    const city = offer.city_label ? offer.city_label + " time" : (window.FA_TZ ? FA_TZ.zoneLabel(tz) : tz);
+    const today = dayKey(new Date().toISOString(), tz);
+    let maxIndex = 3;
+    Object.keys(byDay).forEach(key => {
+      const gap = daysBetween(today, key);
+      if (gap >= 0) maxIndex = Math.max(maxIndex, Math.min(5, Math.floor(gap / 7)));
+    });
+    let index = 0;
+    let selected = "";
     const note = preview ? '<p class="bkNote">This is how clients see your booking.</p>' : "";
-    box.innerHTML = '<section class="bkCard"><b>Book a session</b>' + note + '<p>' + offer.session_minutes + " min · " + esc(city) + "</p>"
-      + (days.length ? '<div class="bkDays" id="bkDays">' + days.slice(0, 14).map((d, i) => '<button type="button" data-bkday="' + i + '"' + (i ? "" : ' class="on"') + ">" + esc(d.label) + "</button>").join("") + '</div><div class="bkChips" id="bkSlots"></div>' : '<p class="muted">No open times in the next four weeks.</p>')
-      + "</section>";
-    const paintSlots = i => {
-      const day = days[i];
-      const host = box.querySelector("#bkSlots");
-      if (!host || !day) return;
-      host.innerHTML = day.slots.map(iso => '<button type="button" class="bkChip" data-slot="' + esc(iso) + '">' + esc(slotFace(iso, tz, offer.city_label, zone())) + "</button>").join("");
-      if (!preview) host.querySelectorAll("[data-slot]").forEach(b => b.onclick = () => requestSheet(p, offer, b.dataset.slot));
+    const paint = () => {
+      if (!(offer.slots || []).length) {
+        box.innerHTML = '<section class="bkCard"><b>Book a session</b>' + note + '<p class="bkMeta">' + offer.session_minutes + ' min</p><p class="muted">No open times in the next four weeks.</p></section>';
+        return;
+      }
+      const keys = weekKeys(today, index);
+      if (keys.indexOf(selected) < 0) selected = keys.filter(k => byDay[k] && byDay[k].length)[0] || "";
+      const pills = keys.map(k => {
+        const part = pillParts(k);
+        const open = !!(byDay[k] && byDay[k].length);
+        return '<button type="button" class="bkPill' + (k === selected ? " on" : "") + (open ? "" : " off") + '" data-bkday="' + k + '"' + (open ? "" : " disabled") + '><small>' + esc(part.wd) + "</small><b>" + esc(part.day) + "</b></button>";
+      }).join("");
+      const slots = selected && byDay[selected] ? byDay[selected] : [];
+      const chips = slots.map(iso => '<button type="button" class="bkTime" data-slot="' + esc(iso) + '">' + esc(timeLabel(iso, tz)) + "</button>").join("");
+      const sample = slots[0] || (offer.slots || [])[0];
+      const shift = sample && zone() !== tz ? tzShiftMin(sample, tz, zone()) : 0;
+      const whenNote = '<p class="bkTzNote">' + esc(shiftLine(offer.city_label, tz, shift)) + "</p>";
+      box.innerHTML = '<section class="bkCard"><b>Book a session</b>' + note + '<p class="bkMeta">' + offer.session_minutes + ' min</p>'
+        + '<div class="bkNav"><button type="button" class="bkStep" data-bkprev aria-label="Previous 7 days"' + (index ? "" : " disabled") + '>‹</button><b>Next 7 days · ' + esc(rangeText(keys)) + '</b><button type="button" class="bkStep" data-bknext aria-label="Next 7 days"' + (index < maxIndex ? "" : " disabled") + ">›</button></div>"
+        + '<div class="bkWeek">' + pills + "</div>"
+        + (chips ? '<div class="bkTimes">' + chips + "</div>" : '<p class="bkEmpty">No open times these days.</p>')
+        + whenNote + "</section>";
+      const prev = box.querySelector("[data-bkprev]");
+      const next = box.querySelector("[data-bknext]");
+      if (prev) prev.onclick = () => { if (index < 1) return; index -= 1; selected = ""; paint(); };
+      if (next) next.onclick = () => { if (index >= maxIndex) return; index += 1; selected = ""; paint(); };
+      box.querySelectorAll("[data-bkday]").forEach(b => { if (!b.disabled) b.onclick = () => { selected = b.dataset.bkday; paint(); }; });
+      if (!preview) box.querySelectorAll("[data-slot]").forEach(b => b.onclick = () => requestSheet(p, offer, b.dataset.slot));
+      const card = box.querySelector(".bkCard");
+      if (!card) return;
+      let sx = 0, sy = 0;
+      card.addEventListener("touchstart", e => { if (!e.touches[0]) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+      card.addEventListener("touchend", e => {
+        if (!e.changedTouches[0]) return;
+        const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+        if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) return;
+        if (dx < 0 && index < maxIndex) { index += 1; selected = ""; paint(); }
+        else if (dx > 0 && index > 0) { index -= 1; selected = ""; paint(); }
+      }, { passive: true });
     };
-    if (days.length) paintSlots(0);
-    box.querySelectorAll("[data-bkday]").forEach(b => b.onclick = () => {
-      box.querySelectorAll("[data-bkday]").forEach(x => x.classList.toggle("on", x === b));
-      paintSlots(Number(b.dataset.bkday));
-    });
+    paint();
   }
   async function linkedUser(client, p) {
     const direct = String((p && p.user_id) || "").trim();
@@ -723,5 +805,5 @@
       setTimeout(promptProfile, 800);
     };
   }
-  return { slotsFor, startTimes, mapSlots, tidySlots, blockedStarts, ownPlan, slotFace, daySpan, slotCount, guestOk, clock, minsOf, requestWhen, mountCal, mountProfile, mountInbox, openEditor };
+  return { slotsFor, startTimes, mapSlots, tidySlots, blockedStarts, ownPlan, slotFace, daySpan, slotCount, guestOk, clock, minsOf, requestWhen, weekKeys, rangeText, shiftLine, tzShiftMin, mountCal, mountProfile, mountInbox, openEditor };
 });
