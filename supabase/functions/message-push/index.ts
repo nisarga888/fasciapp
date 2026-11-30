@@ -13,7 +13,37 @@ function preview(body: string) {
   return title.replace(/\s+/g, " ").slice(0, 80);
 }
 
+function esc(s: string) {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] || c));
+}
+
+function whenLine(iso: string, tz: string, city: string) {
+  const d = new Date(iso);
+  const zone = tz || "UTC";
+  let parts: Intl.DateTimeFormatPart[] = [];
+  try {
+    parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: zone,
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(d);
+  } catch {
+    return d.toISOString().slice(0, 16).replace("T", " ") + " UTC";
+  }
+  const get = (t: string) => parts.find((p) => p.type === t)?.value || "";
+  const place = city.trim() || zone.split("/").pop()?.replace(/_/g, " ") || zone;
+  return `${get("weekday")} ${get("day")} ${get("month")} ${get("year")}, ${get("hour")}:${get("minute")} (${place} time)`;
+}
+
 async function senderName(admin: ReturnType<typeof createClient>, id: string) {
+  const prof = await admin.from("practitioners").select("name").eq("user_id", id).maybeSingle();
+  const listed = String(prof.data?.name || "").trim();
+  if (listed) return listed.slice(0, 80);
   const kind = await admin.from("account_kinds").select("display_name").eq("user_id", id).maybeSingle();
   const named = String(kind.data?.display_name || "").trim();
   if (named) return named.slice(0, 80);
@@ -21,6 +51,64 @@ async function senderName(admin: ReturnType<typeof createClient>, id: string) {
   const meta = got.data?.user?.user_metadata || {};
   const email = got.data?.user?.email || "";
   return String(meta.full_name || meta.name || email.split("@")[0] || "FasciApp").trim().slice(0, 80);
+}
+
+async function isPractitioner(admin: ReturnType<typeof createClient>, id: string) {
+  const kind = await admin.from("account_kinds").select("kind").eq("user_id", id).maybeSingle();
+  if (kind.data?.kind === "practitioner") return true;
+  if (kind.data?.kind === "client") return false;
+  const prof = await admin.from("practitioners").select("name,city,address").eq("user_id", id).maybeSingle();
+  const row = prof.data;
+  return !!(row && (String(row.name || "").trim() || String(row.city || "").trim() || String(row.address || "").trim()));
+}
+
+async function practContact(admin: ReturnType<typeof createClient>, id: string) {
+  const prof = await admin.from("practitioners").select("email").eq("user_id", id).maybeSingle();
+  const listed = String(prof.data?.email || "").trim();
+  const got = await admin.auth.admin.getUserById(id);
+  const login = String(got.data?.user?.email || "").trim();
+  return listed || login;
+}
+
+async function allowMail(admin: ReturnType<typeof createClient>, sender: string, target: string, dedupe: string) {
+  const res = await admin.rpc("fa_client_mail_allow", { p_sender: sender, p_target: target, p_dedupe: dedupe });
+  return res.data === true;
+}
+
+async function sendClientMail(to: string, replyTo: string, replyName: string, subject: string, html: string, text: string) {
+  const key = Deno.env.get("BREVO_API_KEY") || "";
+  if (!key || !to) return;
+  await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: { "api-key": key, "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({
+      sender: { name: "FasciApp", email: "hello@fasciapp.app" },
+      replyTo: replyTo ? { email: replyTo, name: replyName || replyTo } : undefined,
+      to: [{ email: to }],
+      subject,
+      htmlContent: html,
+      textContent: text,
+      tags: ["client-message"],
+    }),
+  });
+}
+
+function letter(title: string, rows: string[], link: string) {
+  const body = rows.map((row) => `<p style="margin:0 0 8px;font-size:15px;line-height:1.45;color:#243233">${row}</p>`).join("");
+  return `<div style="background:#f6efe4;padding:24px;font-family:Georgia,serif"><div style="max-width:480px;margin:0 auto;background:#fff;border-radius:16px;padding:24px"><p style="margin:0 0 8px;letter-spacing:.14em;font-size:12px;color:#8A6537">FASCIAPP</p><h1 style="margin:0 0 12px;font-size:22px;color:#02191E">${esc(title)}</h1>${body}<p style="margin:18px 0 0"><a href="${esc(link)}" style="display:inline-block;background:#C99E67;color:#02191E;text-decoration:none;border-radius:999px;padding:10px 16px;font-weight:700">Open in FasciApp</a></p></div></div>`;
+}
+
+async function sessionLine(admin: ReturnType<typeof createClient>, sender: string, recipient: string, bookingId: string) {
+  const zone = await admin.from("practitioner_availability").select("tz,city_label").eq("user_id", sender).maybeSingle();
+  const tz = zone.data?.tz || "UTC";
+  const city = String(zone.data?.city_label || "").trim();
+  const found = bookingId
+    ? await admin.from("booking_requests").select("starts_at,session_minutes,modality").eq("id", bookingId).maybeSingle()
+    : await admin.from("booking_requests").select("starts_at,session_minutes,modality").eq("practitioner_id", sender).eq("client_user_id", recipient).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const row = found.data;
+  if (!row || !row.starts_at) return "";
+  const when = whenLine(row.starts_at, tz, city);
+  return [when, row.session_minutes ? row.session_minutes + " min" : "", row.modality || ""].filter(Boolean).join(" · ");
 }
 
 Deno.serve(async (req) => {
@@ -35,6 +123,10 @@ Deno.serve(async (req) => {
   if (cfg.error || !conf || !conf.hook_secret || secret !== conf.hook_secret) return new Response("no", { status: 401 });
   let body: any = {};
   try { body = await req.json(); } catch { body = {}; }
+  if (body.guest === true) {
+    try { await mailGuest(admin, body); } catch { /* a missed note must not fail the booking */ }
+    return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json" } });
+  }
   const sender = String(body.sender || "");
   const recipient = String(body.recipient || "");
   if (!sender || !recipient || sender === recipient) return new Response(JSON.stringify({ skipped: "self" }), { headers: { "content-type": "application/json" } });
@@ -51,5 +143,52 @@ Deno.serve(async (req) => {
       if (status === 404 || status === 410) await admin.from("push_subscriptions").delete().eq("user_id", recipient).eq("endpoint", sub.endpoint);
     }
   }
+  try { await mailClient(admin, sender, recipient, String(body.id || ""), String(body.body || "")); } catch { /* push already went out */ }
   return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json" } });
 });
+
+async function mailClient(admin: ReturnType<typeof createClient>, sender: string, recipient: string, messageId: string, previewBody: string) {
+  if (!messageId || !(await isPractitioner(admin, sender)) || await isPractitioner(admin, recipient)) return;
+  const who = await admin.auth.admin.getUserById(recipient);
+  const to = String(who.data?.user?.email || "").trim();
+  if (!to) return;
+  const full = await admin.from("messages").select("body").eq("id", messageId).maybeSingle();
+  const text = String(full.data?.body || previewBody || "").trim().slice(0, 2000);
+  if (!text) return;
+  if (!(await allowMail(admin, sender, to.toLowerCase(), "msg:" + messageId))) return;
+  const name = await senderName(admin, sender);
+  const from = await practContact(admin, sender);
+  const session = await sessionLine(admin, sender, recipient, "");
+  const link = "https://fasciapp.app/app/?chat=" + encodeURIComponent(sender);
+  const rows = [
+    esc(name) + " wrote to you in FasciApp.",
+    esc(text),
+    session ? esc(session) : "",
+    from ? `Reply to <a href="mailto:${esc(from)}">${esc(from)}</a>` : "",
+  ].filter(Boolean);
+  const plain = [name + " wrote to you in FasciApp.", text, session, from ? "Reply to " + from : "", link].filter(Boolean).join("\n\n");
+  await sendClientMail(to, from, name, name + " sent you a message", letter("New message", rows, link), plain);
+}
+
+async function mailGuest(admin: ReturnType<typeof createClient>, body: any) {
+  const booking = String(body.booking || "");
+  const verb = body.verb === "suggest" ? "suggest" : "accept";
+  const sender = String(body.sender || "");
+  if (!/^[0-9a-f-]{36}$/i.test(booking) || !/^[0-9a-f-]{36}$/i.test(sender)) return;
+  if (!(await isPractitioner(admin, sender))) return;
+  const row = await admin.from("booking_requests").select("guest_email,guest_name,starts_at,session_minutes,modality,practitioner_id").eq("id", booking).maybeSingle();
+  const data = row.data;
+  const to = String(data?.guest_email || "").trim();
+  if (!data || data.practitioner_id !== sender || !to) return;
+  if (!(await allowMail(admin, sender, to.toLowerCase(), "guest:" + booking + ":" + verb))) return;
+  const name = await senderName(admin, sender);
+  const from = await practContact(admin, sender);
+  const session = await sessionLine(admin, sender, "", booking);
+  const lead = verb === "suggest"
+    ? name + " needs to suggest another time."
+    : name + " accepted your session request.";
+  const link = "https://fasciapp.app/app/?chat=" + encodeURIComponent(sender);
+  const rows = [esc(lead), session ? esc(session) : "", from ? `Reply to <a href="mailto:${esc(from)}">${esc(from)}</a>` : ""].filter(Boolean);
+  const plain = [lead, session, from ? "Reply to " + from : "", link].filter(Boolean).join("\n\n");
+  await sendClientMail(to, from, name, lead, letter(verb === "suggest" ? "Another time" : "Session accepted", rows, link), plain);
+}

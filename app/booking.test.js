@@ -94,6 +94,18 @@ test("booking requests stay private to the practitioner", () => {
   assert.match(appSrc, /Sign in to open this booking request/);
   assert.equal(BOOK.requestWhen("2026-12-01T14:00:00.000Z", "Europe/Warsaw", "Warsaw"), "Tue 1 Dec 2026, 15:00 (Warsaw time)");
   assert.equal(BOOK.requestWhen("2026-12-01T14:00:00.000Z", "Europe/Warsaw", ""), "Tue 1 Dec 2026, 15:00 (Warsaw time)");
+  const mailSql = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261130270000_client_message_mail.sql"), "utf8");
+  assert.match(mailSql, /fa_client_mail_allow/);
+  assert.match(mailSql, /interval '5 minutes'/);
+  assert.match(mailSql, /fa_queue_guest_mail/);
+  assert.match(mailSql, /n >= 3/);
+  const push = fs.readFileSync(path.join(__dirname, "../supabase/functions/message-push/index.ts"), "utf8");
+  assert.match(push, /replyTo/);
+  assert.match(push, /BREVO_API_KEY/);
+  assert.match(push, /\?chat=/);
+  assert.match(push, /isPractitioner/);
+  assert.match(appSrc, /fa_chat/);
+  assert.match(appSrc, /Sign in to open this conversation/);
   const book = fs.readFileSync(path.join(__dirname, "booking.js"), "utf8");
   const app = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
   assert.match(book, /This is how clients see your booking/);
