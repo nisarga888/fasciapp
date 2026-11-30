@@ -90,7 +90,7 @@ function phoneKind(){const nav=typeof navigator==="undefined"?null:navigator;if(
  return {ios,installed}}
 function pingErr(e){const msg=String(e&&(e.message||e.error_description||e)||"Could not turn pings on.");if(/not allowed|denied|permission/i.test(msg))return "Allow notifications in iPhone Settings > FasciApp";return msg}
 async function workerReg(){if(typeof navigator==="undefined"||!navigator.serviceWorker)throw new Error("Add FasciApp to Home Screen to get pings");
- const reg=await navigator.serviceWorker.register("sw.js?v=0.23.339",{scope:"./",updateViaCache:"none"});
+ const reg=await navigator.serviceWorker.register("sw.js?v=0.23.340",{scope:"./",updateViaCache:"none"});
  const ready=await Promise.race([navigator.serviceWorker.ready,new Promise((_,rej)=>setTimeout(()=>rej(new Error("Open FasciApp from the Home Screen icon so the app can start.")),8000))]);
  const use=reg.pushManager?reg:ready;const script=(use.active&&use.active.scriptURL)||(reg.active&&reg.active.scriptURL)||"";
  if(script&&!/\/sw\.js(?:\?|$)/.test(script))throw new Error("Open FasciApp from the Home Screen icon so the latest app is running.");
