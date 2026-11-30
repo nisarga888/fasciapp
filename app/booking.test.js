@@ -63,6 +63,8 @@ test("booking requests stay private to the practitioner", () => {
   assert.match(step, /start_min % 15 = 0/);
   assert.match(step, /generate_series\(540, 1140/);
   assert.match(step, /s\.start_min \+ a\.session_minutes <= 1140/);
+  const link = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261130240000_accept_client_email.sql"), "utf8");
+  assert.match(link, /select u\.email into mail from auth\.users/);
   const fn = fs.readFileSync(path.join(__dirname, "../supabase/functions/booking-request/index.ts"), "utf8");
   assert.match(fn, /TURNSTILE_SECRET/);
   assert.match(fn, /BREVO_API_KEY/);
@@ -75,4 +77,11 @@ test("booking requests stay private to the practitioner", () => {
   assert.match(news, /p_news boolean/);
   assert.match(fn, /booking_rate/);
   assert.match(fn, /Open in FasciApp/);
+  const book = fs.readFileSync(path.join(__dirname, "booking.js"), "utf8");
+  const app = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
+  assert.match(book, /This is how clients see your booking/);
+  assert.match(book, /\.from\("practitioners"\)\.select\("user_id"\)/);
+  assert.match(book, /p_minutes: state\.minutes, p_break: state\.gap/);
+  assert.match(app, /FA_BOOK\.mountProfile\(scr,p,\{preview:own\}\)/);
+  assert.equal(app.includes("if(!own&&window.FA_BOOK)"), false);
 });

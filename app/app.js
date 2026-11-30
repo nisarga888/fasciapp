@@ -616,7 +616,7 @@ window.faSession=faSession;
 window.faAuthFor=(up,id)=>{pendingBreath=id||"lab";pendingChat=null;setMode(!!up);show("auth")};
 // ===== Inbox (lazy): inbox.js loads only when Inbox or a Message button is opened =====
 let msgUid=null,lastPull=0,inboxP=null,lastBadge=0;
-function loadInbox(){if(!inboxP)inboxP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="inbox.js?v=0.23.338";s.onload=()=>res(window.FA_INBOX);s.onerror=e=>{inboxP=null;rej(e)};document.head.appendChild(s)});return inboxP}
+function loadInbox(){if(!inboxP)inboxP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="inbox.js?v=0.23.339";s.onload=()=>res(window.FA_INBOX);s.onerror=e=>{inboxP=null;rej(e)};document.head.appendChild(s)});return inboxP}
 async function openChat(id){if(!(me||await faSession())){showGate("msg",id);return}pendingChat=null;loadInbox().then(I=>I.openChat(id)).catch(()=>showToast("Could not open messages"))}
 function closeChat(){if(window.FA_INBOX)FA_INBOX.closeChat()}
 function msgDir(on){["msgFindWrap","msgDir","msgAz"].forEach(id=>{const n=document.getElementById(id);if(n)n.hidden=!on});if(!on){const c=$("#convs");if(c)c.hidden=false}}
@@ -1075,7 +1075,7 @@ function faCityKey(name){const n=faCity(name);if(!n)return "";if(window.FA_SHARE
   <div id="ptRatingSlot">${p.consent!==false&&window.FA_SHARE?FA_SHARE.ratingRowHtml({count:0,own:own}):""}</div>
   ${p.bio?`<div class="ptBio">${esc(p.bio)}</div><button type="button" class="ptMore">Read more</button>`:""}
   ${contacts(p)}<div id="ptLabSlot"></div><div id="ptRevSlot"></div><button type="button" class="ptMap">📍 Show on map</button></div>`;
-  scr.scrollTop=0;const b=scr.querySelector(".ptBio"),m=scr.querySelector(".ptMore");if(b&&m)requestAnimationFrame(()=>{if(b.scrollHeight<=b.clientHeight+2)m.hidden=true});if(p.consent!==false&&window.FA_MYLAB)FA_MYLAB.mountListing(scr.querySelector("#ptLabSlot"),p);if(!own&&window.FA_BOOK)try{FA_BOOK.mountProfile(scr,p)}catch(e){}if(srcOv!=="self_preview")view(p);if(window.faLoadReviews)faLoadReviews(p,visitor)}
+  scr.scrollTop=0;const b=scr.querySelector(".ptBio"),m=scr.querySelector(".ptMore");if(b&&m)requestAnimationFrame(()=>{if(b.scrollHeight<=b.clientHeight+2)m.hidden=true});if(p.consent!==false&&window.FA_MYLAB)FA_MYLAB.mountListing(scr.querySelector("#ptLabSlot"),p);if(window.FA_BOOK)try{FA_BOOK.mountProfile(scr,p,{preview:own})}catch(e){}if(srcOv!=="self_preview")view(p);if(window.faLoadReviews)faLoadReviews(p,visitor)}
  function open(list,i,label,so,kind){srcOv=so||"";const was=!sh.hidden;if(was){}else saveListScroll();cur={list,i,label:label||"",kind:kind||""};sh.hidden=false;document.body.classList.add("ptOpen");paint();if(!was)hpush("sheet")}
  function hideSheet(){const was=!sh.hidden;sh.hidden=true;sh.classList.remove("selfPrev");document.body.classList.remove("ptOpen");if(was){restoreListScroll();try{if(window.faClosePops)faClosePops()}catch(e){}try{const u=new URL(location.href);if(u.searchParams.has("p")){u.searchParams.delete("p");history.replaceState(history.state,"",u.pathname+u.search+u.hash)}}catch(e){}}}
  function close(){if(sh.hidden)return;hideSheet();hpop("sheet")}
