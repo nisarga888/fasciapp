@@ -1418,6 +1418,14 @@ body.modInfoOpen>main{overflow:hidden}
 .gjDot{width:6px;height:6px;border-radius:50%;background:#C99E67;margin-top:3px}
 .gjOld,.gjHop{border:0;background:none;color:#8A6537;font:inherit;font-size:14px;font-weight:650;text-decoration:underline;text-underline-offset:3px;padding:8px 0}
 .gjHop{width:auto;margin:0;text-decoration:none;border:1px solid #C99E6755;border-radius:999px;padding:4px 10px;font-size:12px}
+.tkSend{display:block;width:100%;margin:0 0 10px}
+.tkPickList{max-height:52dvh;overflow:auto;-webkit-overflow-scrolling:touch}
+.bub.card{background:transparent;padding:0}
+.tkCard{display:flex;gap:8px;align-items:center;background:#fff;color:#02191E;border-radius:12px;padding:8px}
+.tkCard .myLabThumb{width:48px;height:36px;flex:none;display:flex;align-items:center;justify-content:center;color:#C99E67}
+.tkCard b{display:block;font-size:14px}.tkCard small{color:#5c6b6c;font-size:12px}
+.tkCard a.gold{margin-left:auto;padding:6px 10px;border-radius:999px;font-size:13px;text-decoration:none}
+.tkCard .lheart{color:#8A6537}
 .wx .gjHop{width:auto;margin:0}
 #msgFindWrap{position:sticky;top:0;z-index:4;background:#02191E;padding:0 0 8px}
 .msgFind{width:100%;box-sizing:border-box;margin:0;font-size:16px;padding:11px 12px;border-radius:12px;border:1px solid #C99E6755;background:#0a2a30;color:#F3EDE4}

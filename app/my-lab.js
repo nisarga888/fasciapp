@@ -207,6 +207,7 @@ function shareSheet(url, title, line){
   d.innerHTML = '<div class="ptPopDim" data-sx></div><div class="ptPopBox" role="dialog" aria-modal="true" aria-label="Share my Toolkit">'
     + '<div class="ptPopTop"><b>Share my Toolkit</b><button type="button" class="ptPopX" data-sx aria-label="Close">✕</button></div>'
     + '<p class="plusH">' + esc(title) + "</p>" + (line ? '<p class="plusUse">' + esc(line) + "</p>" : "")
+    + '<button type="button" class="gold tkSend" data-app>Send in FasciApp</button>'
     + '<div class="ptLink"><b>' + esc(url.replace(/^https:\/\//, "")) + '</b><button type="button" data-copy>Copy link</button></div>'
     + '<div class="ccChannels"><button type="button" data-wa>WhatsApp</button><button type="button" data-mail>Email</button><button type="button" class="gold" data-native>Share</button></div>'
     + '<div class="labQr"><canvas width="180" height="180" aria-label="QR code"></canvas></div></div>';
@@ -215,6 +216,14 @@ function shareSheet(url, title, line){
   if (cv && window.FA_QR) { try { FA_QR.draw(cv, url); } catch (e) {} }
   d.addEventListener("click", async e => {
     if (e.target.closest("[data-sx]")) { d.remove(); return; }
+    if (e.target.closest("[data-app]")) {
+      d.remove();
+      const go = () => window.FA_INBOX && FA_INBOX.sendToolkit({ title: title, url: url });
+      if (window.FA_INBOX) go();
+      else if (typeof loadInbox === "function") loadInbox().then(go).catch(() => toast("Could not open messages"));
+      else toast("Could not open messages");
+      return;
+    }
     if (e.target.closest("[data-copy]")) { await copyText(url); return; }
     if (e.target.closest("[data-wa]")) { window.open(whatsappLink(url, title), "_blank", "noopener"); return; }
     if (e.target.closest("[data-mail]")) { location.href = mailLink(url, title); return; }
