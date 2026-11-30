@@ -128,7 +128,9 @@ function renderChat(){if(!me||!chatWith)return;const all=msgs.filter(m=>(m.sende
   const u=msgs.filter(m=>m.recipient===me.user_id&&!m.read_at).length,bd=$("#unread");bd.textContent=u;bd.hidden=!u;DB.markRead(chatWith).catch(()=>{})}}
 function sendNow(tmp){tmp.pending=true;try{const pr=all().find(x=>x.user_id===tmp.recipient);if(pr&&window.FA_ev){const first=!msgs.some(m=>m!==tmp&&!m.failed&&(m.sender===tmp.recipient||m.recipient===tmp.recipient));FA_ev(first?"conversation_start":"message_sent",{pid:pr.id,source:"inbox"})}}catch(e){}DB.sendMsg(tmp.recipient,tmp.body).then(row=>{const i=msgs.indexOf(tmp);if(i>=0)msgs.splice(i,1);mergeMsg(row);saveMsgs();paintMsgs()})
  .catch(err=>{tmp.pending=false;tmp.failed=true;$("#chatErr").textContent="Could not send: "+err.message;paintMsgs()})}
-$("#chatX").onclick=closeChat;
+function backInbox(){closeChat();if(typeof show==="function")show("inbox")}
+$("#chatBack").onclick=backInbox;
+$("#chatX").onclick=backInbox;
 $("#chatForm").onsubmit=e=>{e.preventDefault();const t=$("#chatTxt"),v=t.value.trim().slice(0,1000);if(!v||!chatWith)return;$("#chatErr").textContent="";
  const tmp={id:"tmp-"+Date.now()+Math.random(),sender:me.user_id,recipient:chatWith,body:v,created_at:new Date().toISOString(),read_at:null,pending:true};
  msgs.push(tmp);t.value="";renderChat();sendNow(tmp)};
