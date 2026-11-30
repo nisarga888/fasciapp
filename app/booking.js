@@ -79,6 +79,17 @@
     });
     return off;
   }
+  function ownPlan(gridOn, extra, minutes, gap) {
+    const picked = [];
+    [].concat(gridOn || [], extra || []).forEach(raw => {
+      const t = Number(raw);
+      if (picked.indexOf(t) < 0) picked.push(t);
+    });
+    const kept = tidySlots(picked, minutes, gap);
+    const extraOn = (extra || []).map(Number).filter(t => kept.indexOf(t) >= 0);
+    const extraOff = (extra || []).map(Number).filter(t => kept.indexOf(t) < 0);
+    return { kept: kept, extraOn: extraOn, extraOff: extraOff };
+  }
   function placeName(tz, city) {
     const named = String(city || "").trim();
     if (named) return named;
@@ -141,7 +152,7 @@
     return /fa_booking|fa_my_availability|fa_save_availability|fa_place_booking|fa_my_booking|schema cache|does not exist|PGRST202/i.test(String(err && err.message || err || ""));
   }
   function blank() {
-    return { minutes: 60, gap: 0, view: 0, slots: DAYS.map(() => []), tz: zone(), city: "" };
+    return { minutes: 60, gap: 0, view: 0, slots: DAYS.map(() => []), extra: DAYS.map(() => []), tz: zone(), city: "", warn: "" };
   }
   function zoneChoices() {
     let list = ["UTC"];
@@ -157,7 +168,7 @@
   let offerToken = 0;
   function cloneState(src) {
     src = src || state;
-    return { minutes: src.minutes, gap: src.gap, view: src.view, tz: src.tz, city: src.city, slots: src.slots.map(day => day.slice()) };
+    return { minutes: src.minutes, gap: src.gap, view: src.view, tz: src.tz, city: src.city, warn: src.warn || "", slots: src.slots.map(day => day.slice()), extra: (src.extra || DAYS.map(() => [])).map(day => day.slice()) };
   }
   function applyState(src) {
     state.minutes = src.minutes;
@@ -166,6 +177,8 @@
     state.tz = src.tz;
     state.city = src.city;
     state.slots = src.slots.map(day => day.slice());
+    state.extra = (src.extra || DAYS.map(() => [])).map(day => day.slice());
+    state.warn = src.warn || "";
   }
   function daySpan(slots) {
     const on = [];
@@ -198,17 +211,25 @@
       return '<button type="button" data-day="' + i + '" class="' + (on + view).trim() + '">' + name + "</button>";
     }).join("");
     const picked = state.slots[state.view] || [];
+    const extra = state.extra[state.view] || [];
+    const plan = ownPlan(picked, extra, state.minutes, state.gap);
     const chips = startTimes(state.minutes, state.gap).map(t => {
-      const on = picked.indexOf(t) >= 0;
-      return '<button type="button" class="bkChip' + (on ? " on" : "") + '" data-slot="' + t + '">' + clock(t) + "</button>";
+      const on = plan.kept.indexOf(t) >= 0;
+      const blocked = !on && plan.kept.some(s => overlaps(s, t, state.minutes, state.gap));
+      return '<button type="button" class="bkChip' + (on ? " on" : blocked ? " off" : "") + '" data-slot="' + t + '"' + (blocked ? " disabled" : "") + ">" + clock(t) + "</button>";
     }).join("");
+    const own = extra.map(t => {
+      const on = plan.extraOn.indexOf(t) >= 0;
+      return '<span class="bkOwn' + (on ? " on" : " off") + '"><b class="bkChip' + (on ? " on" : " off") + '">' + clock(t) + '</b><button type="button" class="bkOwnX" data-drop="' + t + '" aria-label="Remove ' + clock(t) + '">×</button></span>';
+    }).join("");
+    const warn = plan.extraOff.length ? '<p class="bkWarn">' + esc(plan.extraOff.map(clock).join(", ")) + (plan.extraOff.length > 1 ? " overlap" : " overlaps") + " another session. Remove it, or turn off the other time.</p>" : (state.warn ? '<p class="bkWarn">' + esc(state.warn) + "</p>" : "");
     const zones = zoneChoices().map(z => '<option value="' + esc(z) + '"' + (z === state.tz ? " selected" : "") + ">" + esc(z) + "</option>").join("");
     return '<div class="bkEdit"><div class="bkHead"><b>Your availability</b><button type="button" class="bkX" data-close aria-label="Close">×</button></div><p class="muted">Clients can request a time. You accept it into this calendar. Times are in your time zone.</p>'
       + '<label class="lbl">Time zone<select id="bkTz">' + zones + "</select></label>"
       + '<p class="bkLab">Session length</p><div class="bkSeg">' + seg("len", state.minutes, [[60, "60 min"], [90, "90 min"]]) + "</div>"
       + '<p class="bkLab">Break between sessions</p><div class="bkSeg">' + seg("gap", state.gap, [[0, "None"], [15, "15 min"], [30, "30 min"]]) + "</div>"
       + '<p class="bkLab">Days</p><div class="bkDays">' + days + "</div>"
-      + '<div class="bkChips">' + chips + '</div><button type="button" class="bkCopy" data-copy>Copy to all days</button>'
+      + '<div class="bkChips">' + chips + '</div><div class="bkOwnRow">' + own + '<label class="bkAdd">+ Add your own time<input type="time" data-own aria-label="Add your own time"></label></div>' + warn + '<button type="button" class="bkCopy" data-copy>Copy to all days</button>'
       + '<label class="lbl">City on the booking card<input id="bkCity" maxlength="80" value="' + esc(state.city) + '" placeholder="e.g. Warsaw"></label>'
       + '<div class="bkFoot"><button type="button" class="ghost" data-cancel>Cancel</button><button type="button" class="gold" id="bkSave">Save availability</button></div><p class="msg" id="bkMsg"></p></div>';
   }
@@ -251,11 +272,47 @@
     host.onclick = onEditor;
     const tz = host.querySelector("#bkTz");
     if (tz) tz.onchange = () => { state.tz = tz.value; };
+    const own = host.querySelector("[data-own]");
+    if (own) own.onchange = () => { readFields(); addOwn(own.value); paintEditor(); };
     const city = host.querySelector("#bkCity");
     if (city) city.oninput = () => { state.city = city.value; };
   }
   function settle() {
+    const grid = startTimes(state.minutes, state.gap);
     state.slots = state.slots.map(day => mapSlots(day, state.minutes, state.gap));
+    state.extra = (state.extra || DAYS.map(() => [])).map((day, i) => {
+      const stay = [];
+      (day || []).forEach(raw => {
+        const t = Number(raw);
+        if (t < 0 || t > 23 * 60 + 59) return;
+        if (grid.indexOf(t) >= 0) {
+          if (state.slots[i].indexOf(t) < 0) state.slots[i].push(t);
+          return;
+        }
+        if (stay.indexOf(t) < 0) stay.push(t);
+      });
+      state.slots[i].sort((a, b) => a - b);
+      stay.sort((a, b) => a - b);
+      return stay;
+    });
+  }
+  function addOwn(value) {
+    const t = minsOf(value);
+    if (t == null) { state.warn = "Choose a time."; return; }
+    if (t + Number(state.minutes) > 24 * 60) { state.warn = "That session would run past midnight."; return; }
+    const grid = startTimes(state.minutes, state.gap);
+    if (grid.indexOf(t) >= 0) {
+      const day = (state.slots[state.view] || []).slice();
+      if (day.indexOf(t) < 0) day.push(t);
+      day.sort((a, b) => a - b);
+      state.slots[state.view] = day;
+    } else {
+      const day = (state.extra[state.view] || []).slice();
+      if (day.indexOf(t) < 0) day.push(t);
+      day.sort((a, b) => a - b);
+      state.extra[state.view] = day;
+    }
+    state.warn = "";
   }
   function onEditor(e) {
     const t = e.target.closest("button");
@@ -267,8 +324,18 @@
     if (t.dataset.bk === "gap") state.gap = Number(t.dataset.v);
     if (t.dataset.bk) settle();
     if (t.dataset.day != null && t.dataset.slot == null) state.view = Number(t.dataset.day);
-    if (t.dataset.copy != null) state.slots = state.slots.map(() => (state.slots[state.view] || []).slice());
-    if (t.dataset.slot != null) {
+    if (t.dataset.copy != null) {
+      const day = (state.slots[state.view] || []).slice();
+      const ex = (state.extra[state.view] || []).slice();
+      state.slots = state.slots.map(() => day.slice());
+      state.extra = state.extra.map(() => ex.slice());
+    }
+    if (t.dataset.drop != null) {
+      const start = Number(t.dataset.drop);
+      state.extra[state.view] = (state.extra[state.view] || []).filter(x => x !== start);
+      state.warn = "";
+    }
+    if (t.dataset.slot != null && t.dataset.drop == null) {
       const start = Number(t.dataset.slot);
       const day = (state.slots[state.view] || []).slice();
       const at = day.indexOf(start);
@@ -285,13 +352,18 @@
     settle();
     const hours = [];
     state.slots.forEach((day, weekday) => {
-      day.forEach(start => hours.push({ weekday: weekday, start_min: start }));
+      ownPlan(day, state.extra[weekday], state.minutes, state.gap).kept.forEach(start => hours.push({ weekday: weekday, start_min: start }));
     });
     if (!hours.length) { if (msg) msg.textContent = "Choose at least one start time."; return; }
     const client = sb();
     if (!client) return;
     const r = await client.rpc("fa_save_availability", { p_minutes: state.minutes, p_break: state.gap, p_tz: state.tz, p_city: state.city, p_hours: hours });
     if (r.error) { if (msg) msg.textContent = missing(r.error) ? "Availability isn't on the server yet." : r.error.message; return; }
+    state.extra = state.extra.map((day, i) => ownPlan(state.slots[i], day, state.minutes, state.gap).extraOn);
+    state.slots = state.slots.map((day, i) => {
+      const grid = startTimes(state.minutes, state.gap);
+      return ownPlan(day, state.extra[i], state.minutes, state.gap).kept.filter(t => grid.indexOf(t) >= 0);
+    });
     saved = cloneState();
     editing = false;
     paintHost();
@@ -320,9 +392,15 @@
       state.tz = r.data.tz || state.tz;
       state.city = r.data.city_label || "";
       state.slots = DAYS.map(() => []);
+      state.extra = DAYS.map(() => []);
+      const grid = startTimes(state.minutes, state.gap);
       (r.data.slots || r.data.hours || []).forEach(h => {
         if (h.end_min) slotsFor([[h.start_min, h.end_min]], state.minutes, state.gap).forEach(t => state.slots[h.weekday].push(t));
-        else if (h.start_min != null && h.weekday >= 0 && h.weekday <= 6) state.slots[h.weekday].push(Number(h.start_min));
+        else if (h.start_min != null && h.weekday >= 0 && h.weekday <= 6) {
+          const t = Number(h.start_min);
+          if (grid.indexOf(t) >= 0) state.slots[h.weekday].push(t);
+          else state.extra[h.weekday].push(t);
+        }
       });
       settle();
     }
@@ -556,5 +634,5 @@
       setTimeout(promptProfile, 800);
     };
   }
-  return { slotsFor, startTimes, mapSlots, tidySlots, blockedStarts, slotFace, daySpan, slotCount, guestOk, clock, requestWhen, mountCal, mountProfile, mountInbox, openEditor };
+  return { slotsFor, startTimes, mapSlots, tidySlots, blockedStarts, ownPlan, slotFace, daySpan, slotCount, guestOk, clock, minsOf, requestWhen, mountCal, mountProfile, mountInbox, openEditor };
 });
