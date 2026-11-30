@@ -597,14 +597,34 @@
       });
     } catch (e) {}
   }
-  function requestSheet(p, offer, slot) {
+  async function knownName(client) {
+    const id = me() && me().user_id;
+    if (!client || !id) return "";
+    const r = await client.from("account_kinds").select("display_name").eq("user_id", id).maybeSingle();
+    const n = String(r.data && r.data.display_name || "").trim();
+    return /^(client|fasciapp member)$/i.test(n) ? "" : n;
+  }
+  async function saveName(client, name) {
+    const id = me() && me().user_id;
+    if (!client || !id || !name) return;
+    const clean = name.slice(0, 80);
+    const cur = await client.from("account_kinds").select("kind").eq("user_id", id).maybeSingle();
+    if (cur.data && cur.data.kind === "practitioner") return;
+    if (cur.data) await client.from("account_kinds").update({ display_name: clean, updated_at: new Date().toISOString() }).eq("user_id", id);
+    else await client.from("account_kinds").insert({ user_id: id, kind: "client", display_name: clean });
+    try { await client.auth.updateUser({ data: { name: clean } }); } catch (e) {}
+  }
+  async function requestSheet(p, offer, slot) {
     if (!(me() && me().user_id)) {
       if (window.faNeedClient) window.faNeedClient({ kind: "book", pid: p.id || "", uid: p.user_id || "", slot: slot, name: p.name || "", mods: p.mods || [] });
       return;
     }
+    const client = sb();
+    const have = client ? await knownName(client).catch(() => "") : "";
     const mods = (p.mods || []).filter(Boolean);
     const mod = mods.length ? '<div class="bkSeg">' + mods.map((m, i) => '<button type="button" data-mod="' + esc(m) + '"' + (i ? "" : ' class="on"') + ">" + esc(m) + "</button>").join("") + "</div>" : "";
-    const fields = mod + '<label class="lbl">Note, if you want<textarea id="bkNote" maxlength="500" rows="3" placeholder="Anything they should know"></textarea></label>';
+    const who = have ? "" : '<label class="lbl">Your name<input id="bkName" maxlength="80" autocomplete="name"></label>';
+    const fields = mod + who + '<label class="lbl">Note, if you want<textarea id="bkNote" maxlength="500" rows="3" placeholder="Anything they should know"></textarea></label>';
     const d = sheet('<p><b>' + esc(slotFace(slot, offer.tz, offer.city_label, zone())) + "</b><br>" + offer.session_minutes + " min · " + esc(placeName(offer.tz, offer.city_label)) + ' time</p>' + fields + '<p class="muted">This is a request, not an instant booking.</p><button type="button" class="gold" id="bkSend">Request this session</button><p class="msg" id="bkErr"></p>', "Request this session");
     let modality = mods[0] || "";
     d.querySelectorAll("[data-mod]").forEach(b => b.onclick = () => { modality = b.dataset.mod; d.querySelectorAll("[data-mod]").forEach(x => x.classList.toggle("on", x === b)); });
@@ -612,8 +632,13 @@
     send.onclick = async () => {
       const note = (d.querySelector("#bkNote") || {}).value || "";
       const err = d.querySelector("#bkErr");
-      const client = sb();
       if (!client) return;
+      let name = have;
+      if (!name) {
+        name = String((d.querySelector("#bkName") || {}).value || "").trim();
+        if (!name) { if (err) err.textContent = "Add your name."; return; }
+        await saveName(client, name);
+      }
       send.disabled = true;
       const r = await client.rpc("fa_place_booking", { p_practitioner: p.user_id, p_starts: slot, p_modality: modality, p_note: note });
       send.disabled = false;
@@ -736,7 +761,12 @@
     if (!rows.length) { host.innerHTML = ""; return; }
     host.innerHTML = '<h3 class="msgDirH">Booking requests</h3>' + rows.map(row => {
       const guest = !row.client_user_id;
-      const name = row.client_name || row.guest_name || "Client";
+      const named = String(row.client_name || row.guest_name || "").trim();
+      const name = named && !/^(client|fasciapp member)$/i.test(named) ? named : (named || "Client");
+      if (row.client_user_id && name && !/^(client|fasciapp member)$/i.test(name)) {
+        window.faClientNames = window.faClientNames || {};
+        window.faClientNames[row.client_user_id] = name;
+      }
       const email = String(row.client_email || row.guest_email || "").trim();
       const phone = String(row.client_phone || row.guest_phone || "").trim();
       const whatsapp = String(row.client_whatsapp || row.guest_whatsapp || "").trim();
@@ -752,6 +782,7 @@
       return '<article class="bkReq' + hit + '" data-id="' + esc(row.id) + '"><b>' + esc(name) + "</b><p>" + esc(when) + " · " + row.session_minutes + " min" + (row.modality ? " · " + esc(row.modality) : "") + "</p>" + (row.note ? "<p>" + esc(row.note) + "</p>" : "") + extra
         + '<div class="bkActs"><button type="button" class="gold sm" data-accept>Accept</button><button type="button" class="ghost sm" data-suggest>Suggest a time</button>' + (guest ? "" : '<button type="button" class="ghost sm" data-reply>Reply</button>') + "</div></article>";
     }).join("");
+    if (window.FA_INBOX && FA_INBOX.paintNames) FA_INBOX.paintNames();
     const focus = window.faBookingFocus;
     if (focus) {
       const card = host.querySelector('[data-id="' + focus + '"]');

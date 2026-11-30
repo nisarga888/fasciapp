@@ -1,11 +1,15 @@
 // FasciApp Inbox — lazy-loaded by app.js only when Inbox/Message is opened.
 // Uses app.js globals (me, msgs, chatWith, unsub, DB, $, $$, esc, av, all, show).
 (function(){
+function realName(n){const s=String(n||"").trim();return s&&!/^(client|fasciapp member)$/i.test(s)?s:""}
+function rememberedName(id){return realName((window.faClientNames||{})[id])}
 function party(id){
  const c=clientRows.find(x=>(x.id||x.user_id)===id);
- if(c&&c.name)return {name:c.name,photo:c.photo||""};
+ const named=realName(c&&c.name)||rememberedName(id);
+ if(named)return {name:named,photo:(c&&c.photo)||""};
  const p=all().find(x=>x.user_id===id);
- if(p)return {name:personName(p),photo:p.photo||""};
+ const pn=(p&&realName(p.name))||(p&&realName(p.practice_name));
+ if(pn)return {name:pn,photo:p.photo||""};
  return {name:"FasciApp member",photo:""};
 }
 const nameOf=id=>party(id).name;
@@ -90,7 +94,7 @@ function phoneKind(){const nav=typeof navigator==="undefined"?null:navigator;if(
  return {ios,installed}}
 function pingErr(e){const msg=String(e&&(e.message||e.error_description||e)||"Could not turn pings on.");if(/not allowed|denied|permission/i.test(msg))return "Allow notifications in iPhone Settings > FasciApp";return msg}
 async function workerReg(){if(typeof navigator==="undefined"||!navigator.serviceWorker)throw new Error("Add FasciApp to Home Screen to get pings");
- const reg=await navigator.serviceWorker.register("sw.js?v=0.23.352",{scope:"./",updateViaCache:"none"});
+ const reg=await navigator.serviceWorker.register("sw.js?v=0.23.353",{scope:"./",updateViaCache:"none"});
  const ready=await Promise.race([navigator.serviceWorker.ready,new Promise((_,rej)=>setTimeout(()=>rej(new Error("Open FasciApp from the Home Screen icon so the app can start.")),8000))]);
  const use=reg.pushManager?reg:ready;const script=(use.active&&use.active.scriptURL)||(reg.active&&reg.active.scriptURL)||"";
  if(script&&!/\/sw\.js(?:\?|$)/.test(script))throw new Error("Open FasciApp from the Home Screen icon so the latest app is running.");
@@ -231,5 +235,5 @@ function sendToolkit(item){
  if(!(me&&me.user_id)){if(window.faOpenLogin)faOpenLogin("Sign in to send this in FasciApp.");return}
  loadClients().then(open);
 }
-window.FA_INBOX={openChat,closeChat,renderInbox:()=>{renderInbox();start()},start,messagePeople,mergePeople,toolkitNote,toolkitText,notePreview,shouldPing,sendToolkit};
+window.FA_INBOX={openChat,closeChat,renderInbox:()=>{renderInbox();start()},start,messagePeople,mergePeople,paintNames,toolkitNote,toolkitText,notePreview,shouldPing,sendToolkit};
 })();
