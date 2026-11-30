@@ -36,6 +36,20 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold)}textarea{min-he
 .scanProg{margin:8px 0 4px}.spTop{display:flex;justify-content:space-between;align-items:baseline;color:var(--mut);font-size:13px}.spTop b{color:var(--gold);font-weight:700}
 .spBars{display:flex;gap:4px;margin:8px 0}.spBars i{flex:1;height:5px;border-radius:3px;background:#1d4a52}.spBars i.on{background:var(--gold)}
 #spName{margin:4px 0 0;font-size:22px;font-weight:600}
+.sendClient{margin:12px 0 4px;min-height:48px}
+.sendSheet{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-end;justify-content:center}
+.sendSheet[hidden]{display:none}
+.sendDim{position:absolute;inset:0;background:#000a}
+.sendBox{position:relative;width:min(480px,100%);background:#0a2a30;border:1px solid #C99E67;border-bottom:0;border-radius:22px 22px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom));color:#F3EDE4}
+.sendTop{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.sendTop b{font-size:18px;font-weight:700}
+.sendX{width:44px;height:44px;flex:none;border-radius:50%;padding:0;background:transparent;color:#F3EDE4;border:1px solid #C99E67;box-shadow:none}
+.sendNote{margin:0 0 8px;color:#9fb3b5;font-size:14px;line-height:1.4}
+.sendLink{display:block;background:#02191E;border-radius:12px;padding:12px;margin:0 0 10px;word-break:break-all;font-size:14px}
+.sendActs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sendActs a,.sendActs button{min-height:48px;display:flex;align-items:center;justify-content:center;border-radius:999px;border:1px solid #C99E67;color:#F3EDE4;text-decoration:none;font-weight:700;background:transparent;box-shadow:none;width:auto;padding:12px 8px}
+.sendActs .gold{background:linear-gradient(90deg,#d8b07a,#C99E67);color:#02191E;border:0}
+.sendBuy{display:block;min-height:48px;line-height:48px;text-align:center;border-radius:999px;background:linear-gradient(90deg,#d8b07a,#C99E67);color:#02191E;font-weight:800;text-decoration:none}
 .draftActs{display:flex;gap:8px}.draftActs button{flex:1;width:auto}
 .draftActs .later{background:transparent;color:var(--gold);border:1px solid var(--gold);box-shadow:none}
 .linkish{width:auto;background:none;color:var(--mut);box-shadow:none;padding:6px 0;font-size:13px;font-weight:600}
@@ -62,7 +76,7 @@ body:not(.imp) .unI,body.imp .unM{display:none}
 <div class="top"><a href="./" id="back">← FasciApp</a><a href="assessment-results.html">Records →</a></div>
 <nav class="steps" id="steps"><a class="on"><b>1</b>Intake<small>Form · summary</small></a><a class="off" data-s="#bbtrs"><b>2</b>Breathwork<small>BBTRS · plan</small></a><a class="off" data-s="#mer"><b>3</b>MER<small>Myofascial · plan</small></a></nav>
 <div class="hero"><div class="k">Fascia Lab</div><h1>Body Assessment</h1><p>Three photos and a short intake. Together they help plan each session around the whole body.</p></div>
-<div id="scanProg" class="scanProg" hidden><div class="spTop"><span id="spWith"></span><b id="spStep">Step 1 of 7</b></div><div class="spBars" id="spBars"></div><h2 id="spName">Client &amp; photos</h2><button type="button" id="draftDel" class="linkish" hidden>Delete draft</button></div>
+<div id="scanProg" class="scanProg" hidden><div class="spTop"><span id="spWith"></span><b id="spStep">Step 1 of 7</b></div><div class="spBars" id="spBars"></div><h2 id="spName">Client &amp; photos</h2><button type="button" id="sendClient" class="sendClient" hidden>Send to client</button><button type="button" id="draftDel" class="linkish" hidden>Delete draft</button></div>
 <div id="toast" class="toast" hidden>Saved · you can continue anytime</div>
 <div class="who" id="who">Checking sign-in…</div>
 
@@ -223,6 +237,7 @@ function showStep(n){stepN=Math.max(1,Math.min(7,n));$$(".sec[data-step]").forEa
  const lab=$("#spStep");if(lab)lab.textContent="Step "+stepN+" of 7";const nm=$("#spName");if(nm)nm.textContent=STEP_NAMES[stepN-1];
  const next=$("#nextStep");if(next)next.textContent=stepN===7?"Finish":"Next";
  const who=$("#client_name").value.trim();const w=$("#spWith");if(w)w.textContent=who?("With "+who+" · in person"):"In person";
+ const send=$("#sendClient");if(send)send.hidden=stepN!==1;
  try{scrollTo(0,0)}catch(e){}}
 const shrinkWebp=f=>new Promise(res=>{const im=new Image();im.onload=()=>{const s=Math.min(1,1400/Math.max(im.width||1,im.height||1)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(im.width*s));c.height=Math.max(1,Math.round(im.height*s));c.getContext("2d").drawImage(im,0,0,c.width,c.height);c.toBlob(b=>res(b||f),"image/webp",.72)};im.onerror=()=>res(f);im.src=URL.createObjectURL(f)});
 function fillDraft(d){const data=Object.assign({},d.data||{});$$("[data-k]").forEach(el=>{const k=el.dataset.k,v=data[k];if(v==null)return;if(el.classList.contains("chips")){const a=[].concat(v);el.querySelectorAll("input").forEach(i=>i.checked=a.includes(i.value))}else{el.value=v;if(el.type==="range"&&el.nextElementSibling)el.nextElementSibling.value=v}});
@@ -234,6 +249,23 @@ async function saveDraft(silent){if(!ready||!user||EID||saving)return false;cons
   const upd=await sb.from("assessment_drafts").update({client_name:name.slice(0,80),client_key:ck(name),step:stepN,data:collect(),photo_front:kept.front||null,photo_side:kept.side||null,photo_back:kept.back||null,updated_at:new Date().toISOString()}).eq("id",draftId);if(upd.error)throw upd.error;
   $("#draftDel").hidden=false;if(!silent)toast("Saved · you can continue anytime");msg("");return true
  }catch(e){msg("Could not save the draft.");return false}finally{saving=false}}
+function creditLine(d){if(!d)return "";if(d.admin||(d.active&&d.plan!=="single"))return "Unlimited";const n=d.trial_remaining||0;return n+" credit"+(n===1?"":"s")+" left"}
+function canShare(d){return !!(d&&(d.admin||d.active||d.trial_remaining>0))}
+async function openSend(){if(!user)return;let credits=null,slug="";try{const st=await sb.rpc("fa_scan_status");credits=st.data||null}catch(e){}
+ try{const pr=await sb.from("practitioners").select("slug").eq("user_id",user.id).maybeSingle();slug=pr.data&&pr.data.slug||""}catch(e){}
+ const on=canShare(credits),url=slug?"https://fasciapp.app/intake/"+slug:"",text="Please fill in your intake form before our session: "+url;
+ const mail="mailto:?subject="+encodeURIComponent("Your FasciApp intake form")+"&body="+encodeURIComponent(text);
+ let old=$("#sendSheet");if(old)old.remove();
+ const d=document.createElement("div");d.id="sendSheet";d.className="sendSheet";
+ const share=on&&url?`<p class="sendLink">${url.replace(/^https:\/\//,"")}</p><div class="sendActs"><button type="button" class="gold" data-send="copy">Copy</button><a data-send="wa" href="https://wa.me/?text=${encodeURIComponent(text)}">WhatsApp</a><a data-send="sms" href="sms:?&body=${encodeURIComponent(text)}">SMS</a><a data-send="mail" href="${mail}">Email</a></div><p class="sendNote">${creditLine(credits)}</p>`
+  :`<p class="sendNote"><b>${creditLine(credits)||"0 credits left"}</b></p><p class="sendNote">${url?"":"Your intake link isn't ready yet. "}${on?"":"Intake forms use your Body Scan form credits. Buy credits to share your link."}</p>${on?"":'<a class="sendBuy" href="/scan/#pricing">Buy forms</a>'}`;
+ const intro=on&&url?'<p class="sendNote">Share this link. They fill it in on their phone — no sign-in needed.</p>':"";
+ d.innerHTML=`<div class="sendBox" role="dialog" aria-modal="true" aria-label="Send to client"><div class="sendTop"><b>Send to client</b><button type="button" class="sendX" data-send="x" aria-label="Close">×</button></div>${intro}${share}</div>`;
+ document.body.appendChild(d);
+ d.addEventListener("click",ev=>{const b=ev.target.closest("[data-send]");if(!b)return;if(b.dataset.send==="x"){d.remove();return}
+  if(b.dataset.send==="copy"){const done=()=>toast("Link copied");if(navigator.clipboard)navigator.clipboard.writeText(url).then(done).catch(done);else done()}});
+}
+$("#sendClient").onclick=()=>openSend();
 async function startSteps(){document.body.classList.add("scanSteps");$("#scanProg").hidden=false;$("#draftActs").hidden=false;$(".hero h1").textContent="Body Scan";
  const cn=new URLSearchParams(location.search).get("client")||"";if(cn&&!$("#client_name").value)$("#client_name").value=cn.slice(0,80);
  const back=$("#back");if(back&&$("#client_name").value){back.textContent="← "+$("#client_name").value.trim();back.href="./?go="+encodeURIComponent("client:"+ck($("#client_name").value))}

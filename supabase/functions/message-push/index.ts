@@ -40,17 +40,50 @@ function whenLine(iso: string, tz: string, city: string) {
   return `${get("weekday")} ${get("day")} ${get("month")} ${get("year")}, ${get("hour")}:${get("minute")} (${place} time)`;
 }
 
+function realName(v: unknown) {
+  const s = String(v ?? "").replace(/[\r\n]/g, " ").trim().slice(0, 80);
+  if (!s || /^(client|fasciapp member|fasciapp)$/i.test(s)) return "";
+  return s;
+}
+
 async function senderName(admin: ReturnType<typeof createClient>, id: string) {
-  const prof = await admin.from("practitioners").select("name").eq("user_id", id).maybeSingle();
-  const listed = String(prof.data?.name || "").trim();
-  if (listed) return listed.slice(0, 80);
-  const kind = await admin.from("account_kinds").select("display_name").eq("user_id", id).maybeSingle();
-  const named = String(kind.data?.display_name || "").trim();
-  if (named) return named.slice(0, 80);
+  const prof = await admin.from("practitioners").select("name,practice_name").eq("user_id", id).maybeSingle();
+  const listed = realName(prof.data?.practice_name) || realName(prof.data?.name);
+  if (listed) return listed;
+  const labeled = await admin.rpc("fa_client_label", { p_user: id, p_booking: "" });
+  const fromLabel = realName(labeled.data);
+  if (fromLabel) return fromLabel;
   const got = await admin.auth.admin.getUserById(id);
   const meta = got.data?.user?.user_metadata || {};
   const email = got.data?.user?.email || "";
-  return String(meta.full_name || meta.name || email.split("@")[0] || "FasciApp").trim().slice(0, 80);
+  return realName(meta.full_name || meta.name) || realName(email.split("@")[0]) || "";
+}
+
+async function clientReach(admin: ReturnType<typeof createClient>, id: string) {
+  const got = await admin.auth.admin.getUserById(id);
+  const meta = (got.data?.user?.user_metadata || {}) as Record<string, unknown>;
+  const kind = await admin.from("account_kinds").select("phone,whatsapp").eq("user_id", id).maybeSingle();
+  const email = String(got.data?.user?.email || "").trim();
+  const phone = String(kind.data?.phone || meta.phone || "").replace(/[\r\n]/g, " ").trim().slice(0, 40);
+  const whatsapp = String(kind.data?.whatsapp || meta.whatsapp || "").replace(/[\r\n]/g, " ").trim().slice(0, 40);
+  return { email, phone, whatsapp };
+}
+
+function reachRows(reach: { email: string; phone: string; whatsapp: string }) {
+  const shown = reach.whatsapp || reach.phone;
+  const wa = shown.replace(/[^\d]/g, "");
+  const phoneDigits = reach.phone.replace(/[^\d]/g, "");
+  const html = [
+    reach.email ? `Email: <a href="mailto:${esc(reach.email)}">${esc(reach.email)}</a>` : "",
+    shown && wa ? `WhatsApp: <a href="https://wa.me/${wa}">${esc(shown)}</a>` : "",
+    reach.phone && phoneDigits && phoneDigits !== wa ? `Phone: <a href="https://wa.me/${phoneDigits}">${esc(reach.phone)}</a>` : "",
+  ].filter(Boolean);
+  const text = [
+    reach.email ? "Email: " + reach.email : "",
+    shown ? "WhatsApp: " + shown : "",
+    reach.phone && reach.phone !== shown ? "Phone: " + reach.phone : "",
+  ].filter(Boolean);
+  return { html, text };
 }
 
 async function isPractitioner(admin: ReturnType<typeof createClient>, id: string) {
@@ -131,7 +164,7 @@ Deno.serve(async (req) => {
   const recipient = String(body.recipient || "");
   if (!sender || !recipient || sender === recipient) return new Response(JSON.stringify({ skipped: "self" }), { headers: { "content-type": "application/json" } });
   webpush.setVapidDetails(conf.vapid_subject || "mailto:hello@fasciapp.app", conf.vapid_public, conf.vapid_private);
-  const name = await senderName(admin, sender);
+  const name = (await senderName(admin, sender)) || "FasciApp";
   const text = preview(String(body.body || ""));
   const subs = await admin.from("push_subscriptions").select("endpoint,p256dh,auth").eq("user_id", recipient);
   const payload = JSON.stringify({ title: name, body: text, url: "./?chat=" + encodeURIComponent(sender), tag: "fa-" + sender });
@@ -168,10 +201,12 @@ async function mailClient(admin: ReturnType<typeof createClient>, sender: string
   const text = String(full.data?.body || previewBody || "").trim().slice(0, 2000);
   if (!text) return;
   if (!(await allowMail(admin, sender, to.toLowerCase(), "msg:" + messageId))) return;
-  const name = await senderName(admin, sender);
+  const named = await senderName(admin, sender);
+  const name = named || (senderPract ? "Your practitioner" : "FasciApp");
   const from = senderPract
     ? await practContact(admin, sender)
     : String((await admin.auth.admin.getUserById(sender)).data?.user?.email || "").trim();
+  const reach = senderPract ? { html: [] as string[], text: [] as string[] } : reachRows(await clientReach(admin, sender));
   const sessionId = String(full.data?.session_id || "");
   const session = sessionId
     ? await plannedLine(admin, sessionId)
@@ -181,9 +216,10 @@ async function mailClient(admin: ReturnType<typeof createClient>, sender: string
     esc(name) + " wrote to you in FasciApp.",
     esc(text),
     session ? esc(session) : "",
+    ...reach.html,
     from ? `Reply to <a href="mailto:${esc(from)}">${esc(from)}</a>` : "",
   ].filter(Boolean);
-  const plain = [name + " wrote to you in FasciApp.", text, session, from ? "Reply to " + from : "", link].filter(Boolean).join("\n\n");
+  const plain = [name + " wrote to you in FasciApp.", text, session, ...reach.text, from ? "Reply to " + from : "", link].filter(Boolean).join("\n\n");
   await sendClientMail(to, from, name, name + " sent you a message", letter("New message", rows, link), plain);
 }
 
@@ -198,7 +234,8 @@ async function mailGuest(admin: ReturnType<typeof createClient>, body: any) {
   const to = String(data?.guest_email || "").trim();
   if (!data || data.practitioner_id !== sender || !to) return;
   if (!(await allowMail(admin, sender, to.toLowerCase(), "guest:" + booking + ":" + verb))) return;
-  const name = await senderName(admin, sender);
+  const named = await senderName(admin, sender);
+  const name = named || "Your practitioner";
   const from = await practContact(admin, sender);
   const session = await sessionLine(admin, sender, "", booking);
   const lead = verb === "suggest"
