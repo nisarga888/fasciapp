@@ -4,6 +4,41 @@ const fs = require("fs");
 const path = require("path");
 const JOURNAL = require("./journal.js");
 
+test("gratitude keeps three short lines and a Sunday month", () => {
+  const clean = JOURNAL.cleanGratitude({ line1: "  morning light  ", line2: "", line3: "x".repeat(200), thoughts: "  a quiet hour  " });
+  assert.equal(clean.line1, "morning light");
+  assert.equal(clean.line3.length, 160);
+  assert.equal(clean.thoughts, "a quiet hour");
+  assert.equal(JOURNAL.filledGratitude(clean), true);
+  assert.equal(JOURNAL.filledGratitude({ line1: "", line2: "", line3: "", thoughts: "" }), false);
+  const cells = JOURNAL.gratitudeMonth(2026, 10);
+  assert.equal(cells[0], "2026-11-01");
+  assert.equal(cells.filter(Boolean).length, 30);
+  const html = JOURNAL.gratitudeHtml({
+    day: "2026-11-30", gy: 2026, gm: 10, on: true,
+    gmap: { "2026-11-30": { line1: "tea", line2: "", line3: "", thoughts: "" } }
+  });
+  assert.match(html, /Three things I'm grateful for\./);
+  assert.match(html, /data-gj="line1"/);
+  assert.match(html, /data-gj="line2"/);
+  assert.match(html, /data-gj="line3"/);
+  assert.match(html, /Daily thoughts \/ insights/);
+  assert.match(html, /Optional/);
+  assert.match(html, /Save today/);
+  assert.match(html, /class="gjDow"/);
+  assert.match(html, /gjDot/);
+  assert.match(html, /isToday/);
+  assert.match(html, /Body weather and earlier notes/);
+  const src = fs.readFileSync(path.join(__dirname, "journal.js"), "utf8");
+  const sql = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261130080000_gratitude_journal.sql"), "utf8");
+  assert.match(src, /gratitude_entries/);
+  assert.match(src, /Saved on this phone/);
+  assert.match(sql, /primary key \(user_id, day\)/);
+  assert.match(sql, /\(select auth\.uid\(\)\) = user_id/);
+  assert.match(sql, /grant select, insert, update, delete on table public\.gratitude_entries to authenticated/);
+  assert.equal(/to anon/.test(sql), false);
+});
+
 test("body weather keeps six feelings and a gentle disclaimer", () => {
   assert.deepEqual(JOURNAL.WEATHERS.map(w => w.label), ["Sunny", "Partly cloudy", "Foggy", "Windy", "Stormy", "Frozen"]);
   assert.equal(JOURNAL.AREAS.neck.label, "Neck");
