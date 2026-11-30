@@ -10,7 +10,7 @@ test("the inbox people list uses the public profiles chat can already message", 
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   assert.match(html, /placeholder="Search people"/);
   assert.match(html, /id="msgAz"/);
-  assert.match(app, /inbox\.js\?v=0\.23\.345/);
+  assert.match(app, /inbox\.js\?v=0\.23\.346/);
   assert.match(html, /id="msgPingBtn"/);
   assert.match(src, /Notification\.requestPermission\(done\)/);
   assert.match(src, /applicationServerKey:key/);

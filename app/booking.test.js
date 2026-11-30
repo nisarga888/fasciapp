@@ -28,9 +28,13 @@ test("the break shifts the start times, and a week summarizes", () => {
   assert.equal(BOOK.minsOf("07:30"), 7 * 60 + 30);
   assert.equal(BOOK.minsOf("19:00"), 19 * 60);
   const editor = fs.readFileSync(path.join(__dirname, "booking.js"), "utf8");
-  assert.match(editor, /Add your own time/);
+  assert.match(editor, /id="bkHour"/);
+  assert.match(editor, /id="bkMin"/);
+  assert.match(editor, /id="bkAdd"/);
+  assert.match(editor, /saveQuiet/);
   assert.match(editor, /data-drop/);
-  assert.equal((editor.match(/data-own/g) || []).length, 2);
+  assert.equal(editor.includes('type="time"'), false);
+  assert.equal(editor.includes("data-own"), false);
   const slots = [[9 * 60, 10 * 60], [9 * 60, 10 * 60], [9 * 60, 10 * 60], [9 * 60, 10 * 60], [9 * 60, 10 * 60], [], []];
   assert.equal(BOOK.daySpan(slots), "Mon–Fri");
   assert.equal(BOOK.slotCount(slots), 10);
