@@ -21,6 +21,16 @@ test("the break shifts the start times, and a week summarizes", () => {
   assert.deepEqual(BOOK.mapSlots([9 * 60, 10 * 60, 11 * 60], 60, 15), [9 * 60, 10 * 60 + 15, 11 * 60 + 30]);
   assert.deepEqual(BOOK.mapSlots([9 * 60, 10 * 60, 11 * 60, 12 * 60, 13 * 60, 14 * 60, 15 * 60, 16 * 60, 17 * 60, 18 * 60], 90, 30), [9, 11, 13, 15, 17].map(h => h * 60));
   assert.deepEqual(BOOK.tidySlots([9 * 60, 10 * 60, 12 * 60], 90, 0), [9 * 60, 12 * 60]);
+  assert.deepEqual(BOOK.ownPlan([9 * 60], [7 * 60 + 30], 60, 0).extraOn, [7 * 60 + 30]);
+  assert.deepEqual(BOOK.ownPlan([9 * 60], [9 * 60 + 30], 60, 0).extraOff, [9 * 60 + 30]);
+  assert.deepEqual(BOOK.ownPlan([], [19 * 60, 19 * 60 + 30], 60, 0).extraOn, [19 * 60]);
+  assert.deepEqual(BOOK.ownPlan([], [19 * 60, 19 * 60 + 30], 60, 0).extraOff, [19 * 60 + 30]);
+  assert.equal(BOOK.minsOf("07:30"), 7 * 60 + 30);
+  assert.equal(BOOK.minsOf("19:00"), 19 * 60);
+  const editor = fs.readFileSync(path.join(__dirname, "booking.js"), "utf8");
+  assert.match(editor, /Add your own time/);
+  assert.match(editor, /data-drop/);
+  assert.equal((editor.match(/data-own/g) || []).length, 2);
   const slots = [[9 * 60, 10 * 60], [9 * 60, 10 * 60], [9 * 60, 10 * 60], [9 * 60, 10 * 60], [9 * 60, 10 * 60], [], []];
   assert.equal(BOOK.daySpan(slots), "Mon–Fri");
   assert.equal(BOOK.slotCount(slots), 10);
