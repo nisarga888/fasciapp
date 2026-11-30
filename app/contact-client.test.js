@@ -29,6 +29,6 @@ test("contact templates name the session and WhatsApp stays on this device", () 
   assert.match(sql, /grant update on table public.mood_notes/);
   assert.match(sql, /last_contacted_at/);
   const app = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
-  assert.match(app, /t:"Breath Gifts"/);
+  assert.match(app, /t:"Breathe Now"/);
   assert.equal(app.includes('t:"Breathing"'), false);
 });

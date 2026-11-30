@@ -1,4 +1,4 @@
-/* Twelve short Breath Gifts. All free. Separate from the longer Lab practices. */
+/* Breathe Now: twelve short breaths. All free. Separate from the longer Lab practices. */
 (function(root, factory){
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;

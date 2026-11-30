@@ -136,4 +136,22 @@ test("the Lab home grid ends with the journey, then online courses, in one matte
   const order = [washBefore("data-mood>"), ...washes.slice(0, -1), washBefore("data-journey>"), washes[washes.length - 1]];
   assert.deepEqual(order, ["#214650", "#29604c", "#55614c", "#6f5634", "#77404d", "#613c67", "#3e3465", "#3b5368"]);
   assert.equal(new Set(order).size, order.length);
+  assert.match(block, /t:"Breathe Now"/);
+});
+
+test("the map banner offers Breathe Now and opens that Lab section", () => {
+  const news = fs.readFileSync(path.join(__dirname, "news.js"), "utf8");
+  const app = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
+  const index = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  assert.match(news, /id: "breath-gifts-map-2026-11-29"/);
+  assert.match(news, /label: "Free in the Fascia Lab"/);
+  assert.match(news, /title: "Breathe Now"/);
+  assert.match(news, /text: "Short, gentle breathing practices for calm and better sleep\."/);
+  assert.match(news, /button: "Try one"/);
+  assert.match(news, /tab: "learn", section: "breathing"/);
+  assert.equal(news.includes("Your calendar and clients in one place"), false);
+  assert.match(app, /n\.section&&g\.dataset\.tab==="learn"\)labPend=\{section:String\(n\.section\)\}/);
+  assert.match(app, /class="newsX" aria-label="Dismiss"/);
+  assert.match(index, /id="quoteBan"/);
+  assert.match(index, /Show quote 1 of 8, Christina/);
 });

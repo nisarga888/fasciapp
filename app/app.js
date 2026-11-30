@@ -125,7 +125,7 @@ async function loadPCache(){try{const j=await Promise.race([PIDB.get("people"),n
 function cachedPeople(){return pCache}
 const byName=l=>(l||[]).slice().sort((a,b)=>practiceTitle(a).localeCompare(practiceTitle(b),undefined,{sensitivity:"base"}));
 async function paintFromCache(){await loadPCache();const c=cachedPeople();if(!c||people.length)return false;people=byName(c);fillFilter();renderMarkers();renderList();if(!didFit)fitPins(true);return true}
- async function refresh(){try{people=byName(await DB.list());faFresh=true;PIDB.set("people",people).catch(()=>{})}catch(e){console.warn(e);if(!people.length)people=cachedPeople()||[];faFresh=true}try{await loadRates()}catch(e){}fillFilter();renderMarkers();renderList();if(!didFit)fitPins(true)}
+ async function refresh(){try{people=byName(await DB.list());faFresh=true;PIDB.set("people",people).catch(()=>{})}catch(e){console.warn(e);if(!people.length)people=cachedPeople()||[];faFresh=true}try{await loadRates()}catch(e){}fillFilter();renderMarkers();renderList();if($("#inbox")&&$("#inbox").classList.contains("active")&&window.FA_INBOX)FA_INBOX.renderInbox();if(!didFit)fitPins(true)}
 
 // navigation
 $("#goLook").onclick=()=>show("map");$("#authLook").onclick=e=>{e.preventDefault();show("map")};
@@ -617,10 +617,11 @@ window.faSession=faSession;
 window.faAuthFor=(up,id)=>{pendingBreath=id||"lab";pendingChat=null;setMode(!!up);show("auth")};
 // ===== Inbox (lazy): inbox.js loads only when Inbox or a Message button is opened =====
 let msgUid=null,lastPull=0,inboxP=null,lastBadge=0;
-function loadInbox(){if(!inboxP)inboxP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="inbox.js?v=0.23.100";s.onload=()=>res(window.FA_INBOX);s.onerror=e=>{inboxP=null;rej(e)};document.head.appendChild(s)});return inboxP}
+function loadInbox(){if(!inboxP)inboxP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="inbox.js?v=0.23.321";s.onload=()=>res(window.FA_INBOX);s.onerror=e=>{inboxP=null;rej(e)};document.head.appendChild(s)});return inboxP}
 async function openChat(id){if(!(me||await faSession())){showGate("msg",id);return}pendingChat=null;loadInbox().then(I=>I.openChat(id)).catch(()=>showToast("Could not open messages"))}
 function closeChat(){if(window.FA_INBOX)FA_INBOX.closeChat()}
-async function renderInbox(){if(!(me||await faSession())){const box=$("#convs");box.innerHTML=`<div class="card center"><p>Sign in to see messages and chat with practitioners.</p><button type="button" class="gold big1">Sign in</button></div>`;box.querySelector("button").onclick=()=>show("auth");return}
+function msgDir(on){["msgFindWrap","msgDir","msgAz"].forEach(id=>{const n=document.getElementById(id);if(n)n.hidden=!on});if(!on){const c=$("#convs");if(c)c.hidden=false}}
+async function renderInbox(){if(!(me||await faSession())){msgDir(false);const box=$("#convs");box.innerHTML=`<div class="card center"><p>Sign in to see messages and chat with practitioners.</p><button type="button" class="gold big1">Sign in</button></div>`;box.querySelector("button").onclick=()=>show("auth");return}
  loadInbox().then(I=>I.renderInbox()).catch(()=>{$("#convs").innerHTML="<p class=muted>Messaging is not available right now. Try again later.</p>"})}
 function setBadge(n){const b=$("#unread");if(b){b.textContent=n;b.hidden=!n}}
 async function badgePoll(){if(!MSG_ON||!me||document.hidden||!DB.unreadCount)return;lastBadge=Date.now();try{setBadge(await DB.unreadCount())}catch(e){}}
@@ -689,7 +690,7 @@ const LAB_COURSES=[
  {k:"c4",t:"Home-Practice Breathwork Journey",by:"Giten Tonkov",dur:"7 sessions · 30–45 min each",price:"$129",bg:"#2f5d7a",img:"lab/course-bbtrs-home.jpg",url:"https://members.biodynamicbreath.com/courses/offers/975170e6-7522-4b82-b9ba-6ee63d8106e7"}];
 try{window.LAB_COURSES=LAB_COURSES}catch(e){}
 const LAB_TILES=[
- {k:"breathing",ic:"≋",t:"Breath Gifts",s:"Practices and short breaths",bg:"#15372c",wash:"#29604c"},
+ {k:"breathing",ic:"≋",t:"Breathe Now",s:"Practices and short breaths",bg:"#15372c",wash:"#29604c"},
  {k:"listen",ic:"♪",t:"Listen",s:"Meditations",bg:"#354030",wash:"#55614c"},
  {k:"watch",ic:"▶",t:"Watch",s:"Videos",bg:"#402e1c",wash:"#6f5634"},
  {k:"live",ic:"◷",t:"Live",s:"Free sessions",bg:"#48232d",wash:"#77404d"},
@@ -754,7 +755,7 @@ function renderNews(){const n=window.FASCIAPP_NEWS;const dis=n&&newsList(NEWS_DI
 document.addEventListener("click",e=>{const n=window.FASCIAPP_NEWS;if(!n)return;
  if(e.target.closest(".newsX")){const d=newsList(NEWS_DIS);if(!d.includes(n.id)){d.push(n.id);localStorage.setItem(NEWS_DIS,JSON.stringify(d.slice(-20)))}renderNews();return}
  if(e.target.closest(".newsLink")){try{window.FA_ev&&FA_ev("news_tap",{source:"banner",props:{item:String(n.id).slice(0,60)}})}catch(x){}return}
- const g=e.target.closest(".newsGo");if(g){show(g.dataset.tab);try{const m=document.querySelector("main");if(m)m.scrollTop=0}catch(x){}if(n.breath&&g.dataset.tab==="learn")setTimeout(()=>{try{window.FasciBreath&&FasciBreath.openIntro(n.breath)}catch(x){}},150)}});
+ const g=e.target.closest(".newsGo");if(g){if(n.section&&g.dataset.tab==="learn")labPend={section:String(n.section)};show(g.dataset.tab);try{const m=document.querySelector("main");if(m)m.scrollTop=0}catch(x){}if(n.breath&&g.dataset.tab==="learn")setTimeout(()=>{try{window.FasciBreath&&FasciBreath.openIntro(n.breath)}catch(x){}},150)}});
 renderNews();
 
 $("#pCancel").onclick=()=>{profEdit=false;faMovePending=false;faMoveRow=null;$("#status").textContent="";loadProf()};

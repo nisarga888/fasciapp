@@ -1,4 +1,4 @@
-/* Lab home boxes, Mood Shift, Evening Wind-down, Breath Gifts, and the 21-day journey. */
+/* Lab home boxes, Mood Shift, Evening Wind-down, Breathe Now, and the 21-day journey. */
 (function(){
   const $ = id => document.getElementById(id);
   function esc(s){ return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
@@ -118,7 +118,7 @@
     const strip = document.createElement("div");
     strip.className = "giftStrip";
     strip.id = "breathGifts";
-    strip.innerHTML = '<div class="giftStripTop"><h3 class="lsec">Breath Gifts</h3></div><div class="giftGrid">'
+    strip.innerHTML = '<div class="giftStripTop"><h3 class="lsec">Breathe Now</h3></div><div class="giftGrid">'
       + FA_GIFTS.GIFTS.map(g => FA_GIFTS.cardHtml(g)).join("") + "</div>";
     wrap.appendChild(strip);
   }
@@ -141,9 +141,9 @@
     if (slug && FA_GIFTS.pack(slug)) return FA_GIFTS.openPack(slug);
     if (slug && FA_GIFTS.bySlug(slug)) return FA_GIFTS.open(slug, { from });
     const root = sheet(
-      top("Breath Gifts", { kind: "section", ref: "breathing", title: "Breath Gifts", line: "Twelve short breaths", url: "https://fasciapp.app/lab/breathing", source: "FasciApp Lab", shareKey: "sec:breathing" }) + '<p class="plusUse">Twelve short breaths. All free. A taste of a longer practice, not the full Lab timer.</p><div class="giftGrid">'
+      top("Breathe Now", { kind: "section", ref: "breathing", title: "Breathe Now", line: "Twelve short breaths", url: "https://fasciapp.app/lab/breathing", source: "FasciApp Lab", shareKey: "sec:breathing" }) + '<p class="plusUse">Twelve short breaths. All free. A taste of a longer practice, not the full Lab timer.</p><div class="giftGrid">'
       + FA_GIFTS.GIFTS.map(g => FA_GIFTS.cardHtml(g)).join("") + "</div>",
-      "Breath Gifts"
+      "Breathe Now"
     );
     root.querySelectorAll("[data-gift]").forEach(b => b.addEventListener("click", () => FA_GIFTS.open(b.getAttribute("data-gift"), { from })));
   }
