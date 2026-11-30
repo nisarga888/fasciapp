@@ -1386,6 +1386,39 @@ body.modInfoOpen>main{overflow:hidden}
 .csHomePrev .choices{margin-top:8px}
 .csHomePrev .big{width:100%;margin:0}
 #profView .bCard{margin-top:8px}
+.gjSheet{background:#f6efe4;color:#3c2f24;border-color:#e4d3bc}
+.gjX{position:absolute;top:10px;right:12px;z-index:2;background:#fff;color:#3c2f24;border-color:#e4d3bc}
+.gjPage{padding:8px 2px 12px}
+.gjTop{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 36px 8px 0}
+.gjDate{margin:0;font-size:14px;color:#7c6856}
+.gjPill{flex:none;background:#fff;border:1px solid #e6dccb;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;color:#8A6537}
+.gjPage h2{margin:0 0 12px;font-family:Georgia,"Times New Roman",serif;font-weight:500;font-size:26px;line-height:1.2;color:#3c2f24}
+.gjCard{display:flex;align-items:center;gap:10px;background:#fff;border:0;border-left:4px solid #C99E67;border-radius:14px;padding:0 12px;margin:0 0 8px;min-height:48px}
+.gjCard.g2{border-left-color:#2F9E96}.gjCard.g3{border-left-color:#C47B8A}
+.gjCard span{width:16px;flex:none;font-weight:700;color:#8A6537}
+.gjCard input,.gjThoughts textarea{width:100%;box-sizing:border-box;border:0;background:transparent;color:#3c2f24;font:inherit;font-size:16px;padding:12px 0;outline:none}
+.gjThoughts{display:block;background:#fff;border-radius:14px;padding:10px 12px;margin:10px 0 12px}
+.gjThoughts span{display:block;font-size:13px;font-weight:700;color:#7c6856}
+.gjThoughts small{font-weight:500;color:#a08b76}
+.gjThoughts textarea{min-height:88px;resize:vertical}
+.gjSave{width:100%;min-height:48px;border:0;border-radius:999px;background:#C99E67;color:#02191E;font:inherit;font-weight:700;font-size:16px}
+.gjSaved{min-height:1.2em;margin:8px 0;text-align:center;color:#2F9E96;font-size:13px;font-weight:700}
+.gjSaved:empty{display:none}
+.gjMonth{display:flex;align-items:center;justify-content:space-between;margin:8px 0}
+.gjMonth b{font-family:Georgia,"Times New Roman",serif;font-weight:500;font-size:18px}
+.gjMonth button{width:36px;height:36px;border-radius:50%;border:1px solid #e4d3bc;background:#fff;color:#3c2f24;font-size:20px;padding:0}
+.gjMonth button:disabled{opacity:.35}
+.gjDow,.gjGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.gjDow{margin-bottom:6px;text-align:center;font-size:11px;font-weight:700;letter-spacing:.04em;color:#8a7660}
+.gjDay{min-height:42px;border:1px solid transparent;border-radius:12px;background:#fff;color:#3c2f24;padding:4px 0 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;font:inherit}
+.gjDay b{font-size:14px;font-weight:650}
+.gjDay.blank,.gjDay.soon{background:transparent;color:#c3b4a4}
+.gjDay.isToday{border-color:#C99E67;box-shadow:inset 0 0 0 1px #C99E67}
+.gjDay.isPick{background:#f3e4c8}
+.gjDot{width:6px;height:6px;border-radius:50%;background:#C99E67;margin-top:3px}
+.gjOld,.gjHop{border:0;background:none;color:#8A6537;font:inherit;font-size:14px;font-weight:650;text-decoration:underline;text-underline-offset:3px;padding:8px 0}
+.gjHop{width:auto;margin:0;text-decoration:none;border:1px solid #C99E6755;border-radius:999px;padding:4px 10px;font-size:12px}
+.wx .gjHop{width:auto;margin:0}
 #msgFindWrap{position:sticky;top:0;z-index:4;background:#02191E;padding:0 0 8px}
 .msgFind{width:100%;box-sizing:border-box;margin:0;font-size:16px;padding:11px 12px;border-radius:12px;border:1px solid #C99E6755;background:#0a2a30;color:#F3EDE4}
 .msgDirH{margin:14px 0 6px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#9fb3b5}
