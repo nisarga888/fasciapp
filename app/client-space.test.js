@@ -166,6 +166,16 @@ test("the admin preview uses the same admin id and the SQL hides the test listin
   assert.equal(SPACE.accountBar("00000000-0000-4000-8000-000000000000"), "");
   assert.match(SPACE.accountBar("fea03ec6-5408-494d-8848-228c34f357de"), /Preview Client Space/);
   assert.equal(SPACE.accountBar("fea03ec6-5408-494d-8848-228c34f357de").includes("Switch account"), false);
+  assert.equal(SPACE.canSwitch("00000000-0000-4000-8000-000000000000"), false);
+  assert.equal(SPACE.canSwitch("fea03ec6-5408-494d-8848-228c34f357de"), true);
+  assert.equal(SPACE.canSwitch("dbdb10ef-565e-44da-9e68-f916ca6bdece"), true);
+  assert.equal(SPACE.switchButton("00000000-0000-4000-8000-000000000000"), "");
+  assert.match(SPACE.switchButton("fea03ec6-5408-494d-8848-228c34f357de"), /class="faSwitch"/);
+  assert.match(SPACE.switchButton("dbdb10ef-565e-44da-9e68-f916ca6bdece"), /Switch account/);
+  assert.match(SPACE.clientGrid({ canSwitch: true }), /Switch account/);
+  assert.equal(SPACE.clientGrid().includes("Switch account"), false);
+  assert.match(spaceSrc, /canSwitch\(s\.user_id\)/);
+  assert.equal(/refresh_token/.test(spaceSrc) && /password:/.test(spaceSrc), false);
   assert.match(SPACE.clientGrid({ switchAdmin: true }), /Switch to practitioner account/);
   assert.equal(SPACE.clientGrid().includes("Switch to practitioner account"), false);
   const nextSql = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261129233000_admin_client_preview_name.sql"), "utf8");
@@ -220,6 +230,7 @@ test("the admin preview uses the same admin id and the SQL hides the test listin
   assert.match(cal, /L\.after\(b\)/);
   assert.equal(cal.includes("P.append(b)"), false);
   assert.equal(cal.includes("Switch account"), false);
+  assert.match(cal, /FA_SPACE\.switchButton/);
   assert.equal(cal.includes("Add account"), false);
   assert.equal(/<\/div>'\+\(window\.FA_SPACE\?FA_SPACE\.adminLink/.test(cal), false);
   assert.match(cal, /"Journal"/);

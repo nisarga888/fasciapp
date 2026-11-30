@@ -422,7 +422,7 @@
       d.onclick = e => { if (e.target.closest("[data-bkx]")) d.remove(); };
     };
   }
-  function paintOffer(box, p, offer) {
+  function paintOffer(box, p, offer, preview) {
     const tz = offer.tz || "UTC";
     const days = [];
     (offer.slots || []).forEach(iso => {
@@ -432,7 +432,8 @@
       day.slots.push(iso);
     });
     const city = offer.city_label ? offer.city_label + " time" : (window.FA_TZ ? FA_TZ.zoneLabel(tz) : tz);
-    box.innerHTML = '<section class="bkCard"><b>Book a session</b><p>' + offer.session_minutes + " min · " + esc(city) + "</p>"
+    const note = preview ? '<p class="bkNote">This is how clients see your booking.</p>' : "";
+    box.innerHTML = '<section class="bkCard"><b>Book a session</b>' + note + '<p>' + offer.session_minutes + " min · " + esc(city) + "</p>"
       + (days.length ? '<div class="bkDays" id="bkDays">' + days.slice(0, 14).map((d, i) => '<button type="button" data-bkday="' + i + '"' + (i ? "" : ' class="on"') + ">" + esc(d.label) + "</button>").join("") + '</div><div class="bkChips" id="bkSlots"></div>' : '<p class="muted">No open times in the next four weeks.</p>')
       + "</section>";
     const paintSlots = i => {
@@ -440,7 +441,7 @@
       const host = box.querySelector("#bkSlots");
       if (!host || !day) return;
       host.innerHTML = day.slots.map(iso => '<button type="button" class="bkChip" data-slot="' + esc(iso) + '">' + esc(slotFace(iso, tz, offer.city_label, zone())) + "</button>").join("");
-      host.querySelectorAll("[data-slot]").forEach(b => b.onclick = () => requestSheet(p, offer, b.dataset.slot));
+      if (!preview) host.querySelectorAll("[data-slot]").forEach(b => b.onclick = () => requestSheet(p, offer, b.dataset.slot));
     };
     if (days.length) paintSlots(0);
     box.querySelectorAll("[data-bkday]").forEach(b => b.onclick = () => {
@@ -448,8 +449,15 @@
       paintSlots(Number(b.dataset.bkday));
     });
   }
-  async function mountProfile(scr, p) {
-    if (!scr || !p || !p.user_id) return;
+  async function linkedUser(client, p) {
+    const direct = String((p && p.user_id) || "").trim();
+    if (direct) return direct;
+    if (!client || !p || !p.id) return "";
+    const r = await client.from("practitioners").select("user_id").eq("id", p.id).maybeSingle();
+    return (r.data && r.data.user_id) || "";
+  }
+  async function mountProfile(scr, p, opts) {
+    if (!scr || !p) return;
     const body = scr.querySelector(".ptBody");
     if (!body) return;
     let box = body.querySelector("#ptBook");
@@ -461,11 +469,14 @@
     }
     const client = sb();
     if (!client) return;
+    const uid = await linkedUser(client, p);
+    if (!uid) { box.innerHTML = ""; return; }
+    const person = Object.assign({}, p, { user_id: uid });
     const token = ++offerToken;
-    const r = await client.rpc("fa_booking_offer", { p_user: p.user_id });
+    const r = await client.rpc("fa_booking_offer", { p_user: uid });
     if (token !== offerToken) return;
     if (r.error || !r.data) { box.innerHTML = ""; return; }
-    paintOffer(box, p, r.data);
+    paintOffer(box, person, r.data, !!(opts && opts.preview));
   }
   function phoneLink(phone) {
     const digits = String(phone || "").replace(/[^\d]/g, "");
