@@ -98,6 +98,10 @@ footer.legal{text-align:center;font-size:11px;opacity:.7;padding:18px 10px 90px}
 .cb.msg .msgRing{transform-origin:center;animation:msgRingSpin 10s linear infinite}
 @media(prefers-reduced-motion:reduce){.cb.msg .msgRing{animation:none}}
 .badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#d9534f;color:#fff;font-size:11px;font-style:normal;line-height:18px;text-align:center}
+#faPanels [data-fap="scan"],#inCard .inRow{position:relative}
+.cardDot{position:absolute;top:8px;right:8px;z-index:2;min-width:18px;height:18px;line-height:18px;padding:0 5px;font-size:11px;pointer-events:none}
+#inCard .inRow>span{padding-right:28px}#inCard .inRow>.cardDot{top:50%;right:28px;transform:translateY(-50%)}
+.cardDot[hidden]{display:none}
 nav button{position:relative}nav .badge{position:absolute;top:2px;right:18%}
 .conv{cursor:pointer}
 .chat{position:fixed;left:8px;right:8px;bottom:70px;max-width:480px;margin:auto;max-height:70vh;display:flex;flex-direction:column;background:#fff;color:#02191e;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.3);z-index:2000;padding:10px}

@@ -17,9 +17,15 @@ async function loadCredits(){try{const {data}=await (await sb()).rpc("fa_scan_st
 function screen(){let s=$("#intake");if(s)return s;s=document.createElement("section");s.id="intake";s.className="screen";document.querySelector("main").appendChild(s);return s}
 function dateOf(iso){try{return new Date(iso).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})}catch(e){return ""}}
 function initials(n){return String(n||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]||"").join("").toUpperCase()}
-async function unread(){const a=await (await sb()).from("assessments").select("id",{count:"exact",head:true}).eq("via","client").is("opened_at",null);const b=await (await sb()).from("intake_forms").select("id",{count:"exact",head:true}).is("read_at",null);return (a.count||0)+(b.count||0)}
-function paintDot(n){const b=document.querySelector('#tabs [data-t="profile"]');if(!b)return;let d=b.querySelector(".inDot");if(!d){d=document.createElement("i");d.className="badge inDot";b.appendChild(d)}d.hidden=!n;d.textContent=n>9?"9+":String(n||"")}
-async function refreshDot(){if(!me()){paintDot(0);return}try{paintDot(await unread())}catch(e){}}
+async function counts(){const a=await (await sb()).from("assessments").select("id",{count:"exact",head:true}).eq("via","client").is("opened_at",null);const b=await (await sb()).from("intake_forms").select("id",{count:"exact",head:true}).is("read_at",null);return {scans:a.count||0,forms:b.count||0}}
+async function unread(){const c=await counts();return c.scans+c.forms}
+function dotText(n){return n>9?"9+":String(n||"")}
+function paintDot(n){const b=document.querySelector('#tabs [data-t="profile"]');if(!b)return;let d=b.querySelector(".inDot");if(!d){d=document.createElement("i");d.className="badge inDot";b.appendChild(d)}d.hidden=!n;d.textContent=dotText(n)}
+let lastCounts={scans:0,forms:0};
+function paintCardDot(sel,n){const host=document.querySelector(sel);if(!host)return;let d=host.querySelector(":scope > .cardDot");if(!d){d=document.createElement("i");d.className="badge cardDot";host.appendChild(d)}d.hidden=!n;d.style.display=n?"":"none";d.textContent=dotText(n)}
+function paintCards(){const v=document.querySelector("#profView");const client=v&&v.dataset.space==="client";paintCardDot('#faPanels [data-fap="scan"]',client?0:lastCounts.scans);paintCardDot("#inCard [data-inlist]",lastCounts.forms)}
+window.faPaintCardDots=paintCards;
+async function refreshDot(){if(!me()){lastCounts={scans:0,forms:0};paintDot(0);paintCards();return}try{lastCounts=await counts();paintDot(lastCounts.scans+lastCounts.forms);paintCards()}catch(e){}}
 function cardHtml(p){
   const s=p&&p.slug;if(!s)return "";
   slug=s;
@@ -50,8 +56,7 @@ async function openList(){
   show("intake");
   const r=await (await sb()).from("intake_forms").select("id,client_name,created_at,read_at,matched_key").order("created_at",{ascending:false}).limit(100);
   list=r.data||[];
-  const n=list.filter(x=>!x.read_at).length;
-  paintDot(n);
+  refreshDot();
   const newest=list.find(x=>!x.read_at);
   const banner=newest?`<div class="inNew"><b>New intake form</b><small>${esc(newest.client_name)} sent a form · ${esc(dateOf(newest.created_at))}</small></div>`:"";
   const rows=list.map(x=>`<button type="button" class="inIt" data-inid="${esc(x.id)}"><span class="inAv">${esc(initials(x.client_name))}</span><span><b>${esc(x.client_name)}</b><small>${esc(dateOf(x.created_at))}${x.matched_key?" · linked to a client":""}</small></span>${x.read_at?'<em>›</em>':'<i class="inBadge">New</i>'}</button>`).join("");
