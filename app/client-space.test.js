@@ -79,7 +79,8 @@ test("kind stays client only when the account says so, and a listing stays a pra
   assert.equal(SPACE.decideKind({ kind: "client" }, false, true), "client");
   assert.equal(SPACE.decideKind(null, true, false), "client");
   assert.equal(SPACE.decideKind(null, true, true), "practitioner");
-  assert.equal(SPACE.decideKind(null, false, false), "practitioner");
+  assert.equal(SPACE.decideKind(null, false, false), "client");
+  assert.equal(SPACE.decideKind(null, "practitioner", false), "practitioner");
   assert.equal(SPACE.decideKind({ kind: "practitioner" }, true, false), "practitioner");
 });
 

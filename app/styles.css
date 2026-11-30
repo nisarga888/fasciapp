@@ -854,6 +854,7 @@ body.peOpen{overflow:hidden}
 .qSug{position:absolute;z-index:30;left:0;right:0;top:56px;max-height:60vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;transform:translateZ(0);background:#0c3036;border:1px solid #c99e6744;border-radius:18px;box-shadow:0 12px 30px #0009}.qSug[hidden]{display:none}
 .qSug button{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;background:none;border:0;border-bottom:1px solid #ffffff12;color:#F3EDE4;text-align:left;font:inherit}
 .qSug button:last-child{border-bottom:0}.sgI{font-size:20px;width:26px;text-align:center}.sgT{flex:1;min-width:0;display:flex;flex-direction:column}.sgT b{font-size:15.5px}.sgT small{font-size:12px;color:var(--mut)}.sgNo{margin:0;padding:14px;color:var(--mut);font-size:14px}
+.qSug .sgAv{width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none;background:#123}.qSug .sgFb{display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#F3EDE4}
 .brFaces{display:inline-flex;align-items:center;flex:none}.brFaces img,.brFaces i{width:44px;height:44px;border-radius:50%;object-fit:cover;border:2.5px solid #F3EDE4;margin-left:-13px;background:#123}.brFaces img:first-child{margin-left:0}
 .brFaces i{display:inline-flex;align-items:center;justify-content:center;font:800 14px var(--font);font-style:normal;color:#fff;background:#143036}
 .qSug .brFaces img{width:30px;height:30px;border-width:2px;margin-left:-9px}.qSug .brFaces img:first-child{margin-left:0}
