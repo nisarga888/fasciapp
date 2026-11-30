@@ -478,6 +478,7 @@ body.labOpen #labDim{opacity:1}body.labOpen #labSheet{transform:none;visibility:
 .gateBox{width:100%;max-width:480px;background:linear-gradient(180deg,#0a2a30,#02191E 70%);border-top:1px solid #C99E6788;border-radius:22px 22px 0 0;padding:22px 20px calc(18px + env(safe-area-inset-bottom));color:#F3EDE4;display:grid;gap:10px;text-align:center}
 .gateBox h3{margin:0;color:#C99E67;font-weight:400;font-size:22px}.gateBox p{margin:0 0 6px;color:#9fb3b5;font-size:14px;line-height:1.45}
 .gateBox .later{border:0;background:none;color:#C99E67;padding:8px;font:inherit}
+.gateForm{text-align:left;display:grid;gap:8px}.gateForm .lbl{display:block;font-size:13px;color:#9fb3b5}.gateForm input{display:block;width:100%;box-sizing:border-box;min-height:48px;margin-top:4px;font-size:16px}.gateForm .consent{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.35}.gateSeg{margin:0}
 .gateWho{display:flex;flex-direction:column;align-items:center;gap:8px;margin:0 0 2px}
 .gateWho[hidden]{display:none}
 .gateWho .av{width:72px;height:72px;font-size:22px}
@@ -1478,6 +1479,8 @@ button.csAct{display:block;width:100%;min-height:48px;margin:0 0 10px;border-rad
 .faSwitch{display:block;width:100%;box-sizing:border-box;margin:0 0 12px;border:1px solid #C99E67;background:#02191E;color:#F3EDE4;border-radius:999px;padding:12px 16px;font:inherit;font-size:16px;font-weight:650}
 .bkLab{margin:12px 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#9fb3b5}
 .bkSeg,.bkDays,.bkActs,.bkRanges{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bkEdit .bkDays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;flex-wrap:nowrap}
+.bkEdit .bkDays button{min-height:44px;padding:0 1px;font-size:13px;font-weight:700;line-height:1}
 .bkChips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .bkChips .bkChip{width:100%;min-width:0;padding:8px 0;text-align:center;white-space:nowrap;font-size:14px}
 .bkSeg button,.bkDays button,.bkChip{border:1px solid #C99E6755;background:#02191E;color:#F3EDE4;border-radius:999px;padding:8px 12px;font:inherit}
