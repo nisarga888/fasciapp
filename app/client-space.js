@@ -93,15 +93,94 @@
       try { return new Intl.DateTimeFormat("en-GB", opt).format(d); } catch (e2) { return ""; }
     }
   }
+  function futureSessions(rows) {
+    const now = Date.now();
+    return (Array.isArray(rows) ? rows : []).filter(r => {
+      const t = new Date(r && r.starts_at).getTime();
+      return isFinite(t) && t > now && !(r && r.cancelled_at);
+    });
+  }
   function calendarHtml(rows) {
-    rows = Array.isArray(rows) ? rows : [];
+    rows = futureSessions(rows);
     if (!rows.length) return '<p class="csEmpty">' + EMPTY + "</p>";
-    return '<ul class="csCal">' + rows.map(r => {
+    return '<div class="csCal">' + rows.map(r => {
       const when = whenLabel(r.starts_at, r.tz);
       const who = r.practitioner_name || "Your practitioner";
       const mod = r.modality ? " · " + r.modality : "";
-      return "<li><b>" + esc(when || "Session") + "</b><small>" + esc(who + mod) + "</small></li>";
-    }).join("") + "</ul>";
+      const text = "<b>" + esc(when || "Session") + "</b><small>" + esc(who + mod) + "</small>";
+      if (!r.id) return '<div class="csCalRow">' + text + "</div>";
+      return '<button type="button" class="csCalRow" data-sid="' + esc(r.id) + '">' + text + "</button>";
+    }).join("") + "</div>";
+  }
+  let shownSessions = [];
+  function bindCalendar(d, rows) {
+    shownSessions = rows;
+    if (!d) return;
+    d.onclick = e => {
+      if (e.target.closest("[data-csx]")) { d.remove(); return; }
+      const back = e.target.closest("[data-csback]");
+      if (back) { paintCalendar(shownSessions, ""); return; }
+      const row = e.target.closest("[data-sid]");
+      if (row) openSession(shownSessions.find(s => s.id === row.dataset.sid));
+    };
+  }
+  function paintCalendar(rows, note) {
+    const upcoming = futureSessions(rows);
+    const body = '<p class="plusFine">Sessions your practitioner booked for you. This calendar is read-only.</p>' + (note || calendarHtml(upcoming));
+    bindCalendar(shell(body, "My Calendar"), upcoming);
+  }
+  function openThread(userId, session) {
+    const pop = document.getElementById("csPop");
+    if (pop) pop.remove();
+    const go = I => { if (window.show) window.show("inbox"); I.openChat(userId, session); };
+    if (window.FA_INBOX) go(window.FA_INBOX);
+    else if (window.loadInbox) window.loadInbox().then(go).catch(() => toast("Could not open messages"));
+  }
+  function openSession(r) {
+    if (!r || preview) return;
+    const when = whenLabel(r.starts_at, r.tz) || "Session";
+    const who = (r.practitioner_name || "Your practitioner") + (r.modality ? " · " + r.modality : "");
+    const pending = r.request_status === "pending";
+    const talk = r.practitioner_id ? '<button type="button" class="gold csAct" data-talk="1">Message practitioner</button>' : "";
+    const ask = pending
+      ? '<p class="csWait">Waiting for your practitioner.</p>'
+      : '<button type="button" class="csAct" data-ask="change">Ask to change time</button><button type="button" class="csAct" data-ask="cancel">Ask to cancel</button>';
+    const form = '<div id="csWhen" hidden><label>New date<input type="date" id="csDate"></label><label>New time<input type="time" id="csTime"></label><button type="button" class="gold csAct" data-send="1">Send request</button><p class="msg" id="csAskMsg"></p></div>';
+    const d = shell('<button type="button" class="csBack" data-csback>Back</button><p class="csWhenLine">' + esc(when) + '</p><p class="csWhoLine">' + esc(who) + "</p>" + talk + ask + (pending ? "" : form), "Session");
+    if (!d) return;
+    const say = msg => { const n = d.querySelector("#csAskMsg"); if (n) n.textContent = msg; };
+    d.onclick = async e => {
+      if (e.target.closest("[data-csx]")) { d.remove(); return; }
+      if (e.target.closest("[data-csback]")) { paintCalendar(shownSessions, ""); return; }
+      if (e.target.closest("[data-talk]") && r.practitioner_id) {
+        openThread(r.practitioner_id, { id: r.id, label: when + (r.modality ? " · " + r.modality : "") });
+        return;
+      }
+      if (e.target.closest("[data-ask=change]")) {
+        const box = d.querySelector("#csWhen");
+        if (box) box.hidden = false;
+        d.querySelectorAll("[data-ask]").forEach(b => { b.hidden = true; });
+        return;
+      }
+      if (e.target.closest("[data-ask=cancel]")) { await sendAsk(r, "cancel", null, say, d); return; }
+      if (e.target.closest("[data-send]")) {
+        const date = (d.querySelector("#csDate") || {}).value;
+        const time = (d.querySelector("#csTime") || {}).value;
+        if (!date || !time) { say("Pick a date and a time."); return; }
+        let iso = date + "T" + time;
+        try { if (window.FA_TZ && r.tz) iso = FA_TZ.zonedToUtc(date, time, r.tz).toISOString(); } catch (err) {}
+        await sendAsk(r, "change", iso, say, d);
+      }
+    };
+  }
+  async function sendAsk(r, kind, iso, say, d) {
+    const pack = await sessionOf();
+    if (!pack.sb) { say("Sign in to send this."); return; }
+    const res = await pack.sb.rpc("fa_ask_session", { p_session: r.id, p_kind: kind, p_starts: iso });
+    if (res.error) { say(res.error.message || "Could not send that."); return; }
+    r.request_status = "pending";
+    toast(kind === "cancel" ? "Cancellation sent" : "Change sent");
+    openSession(r);
   }
   function homeBlock() {
     const card = (cls, ic, title, sub) => '<button type="button" class="big ' + cls + '" data-fap="cnoop"><span class="ic">' + ic + "</span><span><b>" + esc(title) + "</b><small>" + esc(sub) + "</small></span></button>";
@@ -489,8 +568,7 @@
         note = isMissing(r.error) ? "" : '<p class="csEmpty">Could not load your sessions. Please try again.</p>';
       } else rows = r.data || [];
     }
-    const body = '<p class="plusFine">Sessions your practitioner booked for you. This calendar is read-only.</p>' + (note || calendarHtml(rows));
-    shell(body, "My Calendar");
+    paintCalendar(rows, note);
   }
   function openProfile() {
     const name = model.name || "";

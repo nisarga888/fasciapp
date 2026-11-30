@@ -396,7 +396,7 @@ nav#tabs .ndot{position:absolute;top:calc(50% - 22px);right:calc(50% - 19px);wid
 .ltag.new{background:#E0B04A;color:#1a1408;border:0;border-radius:999px;padding:2px 8px;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;line-height:1.4;display:inline-block}
 .breathTags{display:flex;align-items:center;gap:6px;margin:10px 12px 0}.breathTags .ltag{margin:0}
 .lcard,.breathCaroCard{position:relative}.ltag.new{position:absolute;top:8px;right:8px;z-index:3;margin:0;box-shadow:0 2px 6px #0008}
-.chatT{display:flex;flex-direction:column;min-width:0}.chatSub{font-size:11px;color:#9fb3b5;line-height:1.3}
+.chatT{display:flex;flex-direction:column;min-width:0}.chatSub{font-size:11px;color:#9fb3b5;line-height:1.3}.chatSub.chatWhen{font-size:16px;color:#F3EDE4;font-weight:600;line-height:1.3}
 .breathFor{font-weight:500;font-size:.8em;color:#5FC9C3;white-space:nowrap}
 #list h2.listH{margin:4px 0 0}.listSearch{padding:6px 16px 8px;margin-bottom:6px}.listSearch #qName,.listSearch #qPlace,.listSearch #listFilter,.listSearch .combo{width:100%;margin:0 0 6px;box-sizing:border-box}#list #from{margin:2px 0 8px}
 body.kbd nav#tabs{display:none!important}body.kbd .listSearch{position:static;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}body.kbd #list #from{display:none}
@@ -1012,7 +1012,7 @@ body.modInfoOpen>main{overflow:hidden}
 .clHd{align-items:center}.clBR{background:#C99E6722!important;font-weight:600}.clNoScan{display:flex;flex-direction:column;gap:6px;border-style:dashed!important}.clScanBig{align-self:flex-start;text-decoration:none;display:inline-block;padding:9px 14px;border-radius:12px;background:#C99E67;color:#02191E;font-weight:600;margin-top:4px}
 .hubBar{top:0;background:#02191Ee6}
 /* v0.23.168 simple hub */
-.calNx{background:#0a2a30;border:1px solid #C99E67;border-radius:14px;padding:11px 14px;margin:0 0 10px;cursor:pointer}.calNx small{display:block;font-size:11px;letter-spacing:.1em;color:#9fb3b5}.calNx b{font-size:17px}.calNx span{color:#C99E67;font-size:14px}
+.calSoon{margin:14px 0 16px}.csH{display:flex;align-items:center;gap:12px;min-height:44px;margin:0 0 10px}.csH b{flex:1;min-width:0;font-family:Georgia,serif;font-weight:400;font-size:22px;line-height:1.2}.csX{flex:none;display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border-radius:12px;border:1px solid #C99E67;background:#0a2a30;color:#F3EDE4;font-size:30px;line-height:1}.csRow{display:flex;align-items:center;gap:6px;width:100%;min-height:52px;margin:0 0 10px;padding:12px;border-radius:14px;border:1px solid #C99E6744;background:#0a2a30;color:#F3EDE4;font-size:17px;line-height:1.25;text-align:left;overflow:hidden}.csRow.next{border-color:#C99E67;background:#10343b}.csWhen,.csTime,.csDot{flex:none;white-space:nowrap}.csDot{color:#9fb3b5}.csTime{color:#C99E67;font-weight:700}.csWho{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.csMod{flex:0 1 auto;min-width:0;max-width:5.2em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.csAll{display:block;width:100%;min-height:48px;margin-top:2px;border-radius:14px;border:1px solid #C99E67;background:transparent;color:#F3EDE4;font-size:17px;font-weight:600}.csEmpty{margin:0 0 4px;font-size:17px;line-height:1.4;color:#F3EDE4}
 .calAct{display:flex;gap:8px;margin:12px 0 8px}.calAct button{flex:1;border-radius:12px;padding:11px;font-weight:600}
 .calClH{display:block;font-family:Georgia,serif;font-weight:400;font-size:18px;margin:12px 0 4px;scroll-margin-top:70px}
 .hcIt{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-bottom:1px solid #ffffff14;border-radius:0;padding:10px 2px;color:inherit;text-align:left}.hcIt[hidden]{display:none}
@@ -1378,9 +1378,16 @@ body.modInfoOpen>main{overflow:hidden}
 .csSwitchRow small{color:#9fb3b5}
 .csPrevNote{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:#0a2a30;border:1px solid #C99E6755;color:#F3EDE4;font-size:14px;line-height:1.4}
 .csEmpty{margin:12px 0;text-align:center;color:#F3EDE4}
-.csCal{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.csCal li{display:flex;flex-direction:column;padding:10px 12px;border-radius:12px;background:#0a2a30;border:1px solid #C99E6744}
-.csCal b{color:#F3EDE4}.csCal small{color:#9fb3b5}
+.csCal{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.csCalRow{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:52px;padding:12px 14px;border-radius:14px;background:#0a2a30;border:1px solid #C99E6744;color:#F3EDE4;text-align:left;font:inherit}
+.csCalRow b{font-size:17px;color:#F3EDE4}.csCalRow small{font-size:15px;color:#9fb3b5}
+.csWhenLine{margin:4px 0 2px;font-size:22px;line-height:1.25;color:#F3EDE4}
+.csWhoLine{margin:0 0 14px;font-size:16px;line-height:1.35;color:#9fb3b5}
+.csWait{margin:0 0 10px;font-size:16px;line-height:1.4;color:#F3EDE4}
+.csBack{display:flex;align-items:center;min-width:44px;min-height:44px;margin:0 0 6px;padding:8px 12px 8px 0;border:0;background:none;color:#C99E67;font:inherit;font-size:17px;font-weight:600}
+button.csAct{display:block;width:100%;min-height:48px;margin:0 0 10px;border-radius:14px;background:#F3EDE4;color:#02191E;font-size:17px;font-weight:600}button.csAct.gold{background:#C99E67;color:#02191E;border:0}
+#csWhen label{display:block;margin:0 0 10px;font-size:15px;color:#9fb3b5}#csWhen input{display:block;width:100%;margin-top:4px}
+.calTalk{margin:0 0 12px}.calTalkBtn,.calAsk button{display:block;width:100%;min-height:48px;margin:0 0 8px;border-radius:14px;font-size:17px;font-weight:600}.calAsk p{margin:8px 0;font-size:16px;line-height:1.35}
 .csFace{width:96px;height:96px;border-radius:50%;object-fit:cover;display:flex;align-items:center;justify-content:center;margin:8px auto 12px;border:2px solid #C99E67}
 .csHomePrev .choices{margin-top:8px}
 .csHomePrev .big{width:100%;margin:0}
