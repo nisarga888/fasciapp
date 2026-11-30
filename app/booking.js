@@ -197,16 +197,25 @@
   function slotCount(slots) {
     return (slots || []).reduce((n, day) => n + (day ? day.length : 0), 0);
   }
+  function keptDays() {
+    return DAYS.map((_, i) => ownPlan(state.slots[i], (state.extra || [])[i], state.minutes, state.gap).kept);
+  }
   function summaryHtml() {
-    const n = slotCount(state.slots);
+    const days = keptDays();
+    const n = slotCount(days);
     if (!n) return '<div class="bkSum"><span>Availability</span><button type="button" class="ghost sm" id="bkOpen">Add your availability</button></div>';
-    return '<div class="bkSum"><span>Availability · ' + esc(daySpan(state.slots)) + " · " + n + " slot" + (n === 1 ? "" : "s") + '</span><button type="button" class="ghost sm" id="bkOpen">Edit</button></div>';
+    return '<div class="bkSum"><span>Availability · ' + esc(daySpan(days)) + " · " + n + " slot" + (n === 1 ? "" : "s") + '</span><button type="button" class="ghost sm" id="bkOpen">Edit</button></div>';
+  }
+  function optList(placeholder, count, step) {
+    let html = '<option value="">' + placeholder + "</option>";
+    for (let i = 0; i < count; i += step) html += '<option value="' + String(i).padStart(2, "0") + '">' + String(i).padStart(2, "0") + "</option>";
+    return html;
   }
 
   function editorHtml() {
     const seg = (group, value, opts) => opts.map(([v, label]) => '<button type="button" data-bk="' + group + '" data-v="' + v + '"' + (Number(value) === Number(v) ? ' class="on"' : "") + ">" + label + "</button>").join("");
     const days = DAYS.map((name, i) => {
-      const on = (state.slots[i] || []).length ? " on" : "";
+      const on = ownPlan(state.slots[i], (state.extra || [])[i], state.minutes, state.gap).kept.length ? " on" : "";
       const view = i === state.view ? " view" : "";
       return '<button type="button" data-day="' + i + '" class="' + (on + view).trim() + '">' + name + "</button>";
     }).join("");
@@ -218,18 +227,14 @@
       const blocked = !on && plan.kept.some(s => overlaps(s, t, state.minutes, state.gap));
       return '<button type="button" class="bkChip' + (on ? " on" : blocked ? " off" : "") + '" data-slot="' + t + '"' + (blocked ? " disabled" : "") + ">" + clock(t) + "</button>";
     }).join("");
-    const own = extra.map(t => {
-      const on = plan.extraOn.indexOf(t) >= 0;
-      return '<span class="bkOwn' + (on ? " on" : " off") + '"><b class="bkChip' + (on ? " on" : " off") + '">' + clock(t) + '</b><button type="button" class="bkOwnX" data-drop="' + t + '" aria-label="Remove ' + clock(t) + '">×</button></span>';
-    }).join("");
-    const warn = plan.extraOff.length ? '<p class="bkWarn">' + esc(plan.extraOff.map(clock).join(", ")) + (plan.extraOff.length > 1 ? " overlap" : " overlaps") + " another session. Remove it, or turn off the other time.</p>" : (state.warn ? '<p class="bkWarn">' + esc(state.warn) + "</p>" : "");
+    const own = ownHtml(extra, plan);
     const zones = zoneChoices().map(z => '<option value="' + esc(z) + '"' + (z === state.tz ? " selected" : "") + ">" + esc(z) + "</option>").join("");
     return '<div class="bkEdit"><div class="bkHead"><b>Your availability</b><button type="button" class="bkX" data-close aria-label="Close">×</button></div><p class="muted">Clients can request a time. You accept it into this calendar. Times are in your time zone.</p>'
       + '<label class="lbl">Time zone<select id="bkTz">' + zones + "</select></label>"
       + '<p class="bkLab">Session length</p><div class="bkSeg">' + seg("len", state.minutes, [[60, "60 min"], [90, "90 min"]]) + "</div>"
       + '<p class="bkLab">Break between sessions</p><div class="bkSeg">' + seg("gap", state.gap, [[0, "None"], [15, "15 min"], [30, "30 min"]]) + "</div>"
       + '<p class="bkLab">Days</p><div class="bkDays">' + days + "</div>"
-      + '<div class="bkChips">' + chips + '</div><div class="bkOwnRow">' + own + '<label class="bkAdd">+ Add your own time<input type="time" data-own aria-label="Add your own time"></label></div>' + warn + '<button type="button" class="bkCopy" data-copy>Copy to all days</button>'
+      + '<div class="bkChips">' + chips + '</div><div class="bkOwnRow" id="bkOwnList">' + own + '</div><div class="bkPick"><select id="bkHour" aria-label="Hour">' + optList("Hour", 24, 1) + '</select><select id="bkMin" aria-label="Minutes">' + optList("Min", 60, 5) + '</select><button type="button" class="gold" id="bkAdd">Add</button></div><p class="bkSaved" id="bkSaved" aria-live="polite"></p><p class="bkWarn" id="bkWarn">' + (plan.extraOff.length ? esc(plan.extraOff.map(clock).join(", ")) + (plan.extraOff.length > 1 ? " overlap" : " overlaps") + " another session. Remove it, or turn off the other time." : esc(state.warn || "")) + '</p><button type="button" class="bkCopy" data-copy>Copy to all days</button>'
       + '<label class="lbl">City on the booking card<input id="bkCity" maxlength="80" value="' + esc(state.city) + '" placeholder="e.g. Warsaw"></label>'
       + '<div class="bkFoot"><button type="button" class="ghost" data-cancel>Cancel</button><button type="button" class="gold" id="bkSave">Save availability</button></div><p class="msg" id="bkMsg"></p></div>';
   }
@@ -272,10 +277,69 @@
     host.onclick = onEditor;
     const tz = host.querySelector("#bkTz");
     if (tz) tz.onchange = () => { state.tz = tz.value; };
-    const own = host.querySelector("[data-own]");
-    if (own) own.onchange = () => { readFields(); addOwn(own.value); paintEditor(); };
     const city = host.querySelector("#bkCity");
     if (city) city.oninput = () => { state.city = city.value; };
+  }
+  function ownHtml(extra, plan) {
+    return (extra || []).map(t => {
+      const on = plan.extraOn.indexOf(t) >= 0;
+      return '<span class="bkOwn' + (on ? " on" : " off") + '"><b class="bkChip' + (on ? " on" : " off") + '">' + clock(t) + '</b><button type="button" class="bkOwnX" data-drop="' + t + '" aria-label="Remove ' + clock(t) + '">×</button></span>';
+    }).join("");
+  }
+  function warnText() {
+    const plan = ownPlan(state.slots[state.view], state.extra[state.view], state.minutes, state.gap);
+    if (plan.extraOff.length) return plan.extraOff.map(clock).join(", ") + (plan.extraOff.length > 1 ? " overlap" : " overlaps") + " another session. Remove it, or turn off the other time.";
+    return state.warn || "";
+  }
+  function refreshOwn() {
+    const host = document.getElementById("bookEdit");
+    if (!host) return;
+    const plan = ownPlan(state.slots[state.view], state.extra[state.view], state.minutes, state.gap);
+    const list = host.querySelector("#bkOwnList");
+    if (list) list.innerHTML = ownHtml(state.extra[state.view], plan);
+    const warn = host.querySelector("#bkWarn");
+    if (warn) warn.textContent = warnText();
+    host.querySelectorAll(".bkChips [data-slot]").forEach(btn => {
+      const t = Number(btn.dataset.slot);
+      const on = plan.kept.indexOf(t) >= 0;
+      const blocked = !on && plan.kept.some(s => overlaps(s, t, state.minutes, state.gap));
+      btn.classList.toggle("on", on);
+      btn.classList.toggle("off", blocked);
+      btn.disabled = blocked;
+    });
+    host.querySelectorAll("[data-day]").forEach(btn => {
+      const i = Number(btn.dataset.day);
+      const n = ownPlan(state.slots[i], state.extra[i], state.minutes, state.gap).kept.length;
+      btn.classList.toggle("on", n > 0);
+    });
+  }
+  let saveChain = Promise.resolve();
+  function saveQuiet() {
+    readFields();
+    saved = cloneState();
+    const snap = saved;
+    saveChain = saveChain.then(() => persistSnap(snap)).catch(() => {});
+  }
+  async function persistSnap(snap) {
+    const client = sb();
+    if (!client) return;
+    const hours = [];
+    snap.slots.forEach((day, weekday) => {
+      ownPlan(day, (snap.extra || [])[weekday], snap.minutes, snap.gap).kept.forEach(start => hours.push({ weekday: weekday, start_min: start }));
+    });
+    const r = await client.rpc("fa_save_availability", { p_minutes: snap.minutes, p_break: snap.gap, p_tz: snap.tz, p_city: snap.city, p_hours: hours });
+    const warn = document.getElementById("bkWarn");
+    const note = document.getElementById("bkSaved");
+    if (r.error) {
+      if (warn) warn.textContent = missing(r.error) ? "Availability isn't on the server yet." : r.error.message;
+      return;
+    }
+    saved = snap;
+    if (note) {
+      note.textContent = "Saved";
+      clearTimeout(note._fade);
+      note._fade = setTimeout(() => { if (note.textContent === "Saved") note.textContent = ""; }, 1600);
+    }
   }
   function settle() {
     const grid = startTimes(state.minutes, state.gap);
@@ -298,21 +362,42 @@
   }
   function addOwn(value) {
     const t = minsOf(value);
-    if (t == null) { state.warn = "Choose a time."; return; }
-    if (t + Number(state.minutes) > 24 * 60) { state.warn = "That session would run past midnight."; return; }
+    if (t == null) { state.warn = "Choose an hour and minutes."; return null; }
+    if (t + Number(state.minutes) > 24 * 60) { state.warn = "That session would run past midnight."; return null; }
     const grid = startTimes(state.minutes, state.gap);
+    const picked = state.slots[state.view] || [];
+    const extra = state.extra[state.view] || [];
+    if (picked.indexOf(t) >= 0 || extra.indexOf(t) >= 0) { state.warn = clock(t) + " is already on this day."; return null; }
     if (grid.indexOf(t) >= 0) {
-      const day = (state.slots[state.view] || []).slice();
-      if (day.indexOf(t) < 0) day.push(t);
+      const day = picked.slice();
+      day.push(t);
       day.sort((a, b) => a - b);
       state.slots[state.view] = day;
     } else {
-      const day = (state.extra[state.view] || []).slice();
-      if (day.indexOf(t) < 0) day.push(t);
+      const day = extra.slice();
+      day.push(t);
       day.sort((a, b) => a - b);
       state.extra[state.view] = day;
     }
     state.warn = "";
+    return t;
+  }
+  function addFromPick() {
+    const hour = document.getElementById("bkHour");
+    const minute = document.getElementById("bkMin");
+    if (!hour || !minute || hour.value === "" || minute.value === "") {
+      state.warn = "Choose an hour and minutes.";
+      refreshOwn();
+      return;
+    }
+    const t = addOwn(hour.value + ":" + minute.value);
+    if (t == null) { refreshOwn(); return; }
+    hour.value = "";
+    minute.value = "";
+    refreshOwn();
+    const plan = ownPlan(state.slots[state.view], state.extra[state.view], state.minutes, state.gap);
+    if (plan.extraOff.indexOf(t) >= 0 || plan.kept.indexOf(t) < 0) return;
+    saveQuiet();
   }
   function onEditor(e) {
     const t = e.target.closest("button");
@@ -320,6 +405,7 @@
     readFields();
     if (t.dataset.close != null || t.dataset.cancel != null) return closeEditor();
     if (t.id === "bkSave") return saveEditor();
+    if (t.id === "bkAdd") return addFromPick();
     if (t.dataset.bk === "len") state.minutes = Number(t.dataset.v);
     if (t.dataset.bk === "gap") state.gap = Number(t.dataset.v);
     if (t.dataset.bk) settle();
@@ -334,6 +420,9 @@
       const start = Number(t.dataset.drop);
       state.extra[state.view] = (state.extra[state.view] || []).filter(x => x !== start);
       state.warn = "";
+      refreshOwn();
+      saveQuiet();
+      return;
     }
     if (t.dataset.slot != null && t.dataset.drop == null) {
       const start = Number(t.dataset.slot);
