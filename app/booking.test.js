@@ -11,12 +11,15 @@ test("availability slots stay inside the hours and leave the break", () => {
   assert.equal(BOOK.clock(9 * 60 + 30), "09:30");
 });
 
-test("a 90-minute session blocks the neighbouring hours, and a week summarizes", () => {
+test("the break shifts the start times, and a week summarizes", () => {
   assert.equal(BOOK.slotsFor([[8 * 60, 19 * 60]], 60, 0).length, 10);
   assert.equal(BOOK.slotsFor([[8 * 60, 19 * 60]], 60, 0)[0], 9 * 60);
-  assert.deepEqual(BOOK.blockedStarts([9 * 60], 90, 0), [10 * 60]);
-  assert.deepEqual(BOOK.blockedStarts([9 * 60], 90, 30), [10 * 60]);
-  assert.deepEqual(BOOK.tidySlots([9 * 60, 10 * 60, 11 * 60, 12 * 60], 90, 30), [9 * 60, 11 * 60]);
+  assert.deepEqual(BOOK.startTimes(60, 0), [9, 10, 11, 12, 13, 14, 15, 16, 17, 18].map(h => h * 60));
+  assert.deepEqual(BOOK.startTimes(60, 15), [9 * 60, 10 * 60 + 15, 11 * 60 + 30, 12 * 60 + 45, 14 * 60, 15 * 60 + 15, 16 * 60 + 30, 17 * 60 + 45]);
+  assert.deepEqual(BOOK.startTimes(90, 30), [9, 11, 13, 15, 17].map(h => h * 60));
+  assert.deepEqual(BOOK.startTimes(90, 0), [9 * 60, 10 * 60 + 30, 12 * 60, 13 * 60 + 30, 15 * 60, 16 * 60 + 30]);
+  assert.deepEqual(BOOK.mapSlots([9 * 60, 10 * 60, 11 * 60], 60, 15), [9 * 60, 10 * 60 + 15, 11 * 60 + 30]);
+  assert.deepEqual(BOOK.mapSlots([9 * 60, 10 * 60, 11 * 60, 12 * 60, 13 * 60, 14 * 60, 15 * 60, 16 * 60, 17 * 60, 18 * 60], 90, 30), [9, 11, 13, 15, 17].map(h => h * 60));
   assert.deepEqual(BOOK.tidySlots([9 * 60, 10 * 60, 12 * 60], 90, 0), [9 * 60, 12 * 60]);
   const slots = [[9 * 60, 10 * 60], [9 * 60, 10 * 60], [9 * 60, 10 * 60], [9 * 60, 10 * 60], [9 * 60, 10 * 60], [], []];
   assert.equal(BOOK.daySpan(slots), "Mon–Fri");
@@ -56,6 +59,10 @@ test("booking requests stay private to the practitioner", () => {
   const gap = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261130220000_booking_slot_gap.sql"), "utf8");
   assert.match(gap, /a\.session_minutes \+ a\.break_minutes/);
   assert.match(gap, /p_minutes \+ p_break/);
+  const step = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261130230000_booking_slot_step.sql"), "utf8");
+  assert.match(step, /start_min % 15 = 0/);
+  assert.match(step, /generate_series\(540, 1140/);
+  assert.match(step, /s\.start_min \+ a\.session_minutes <= 1140/);
   const fn = fs.readFileSync(path.join(__dirname, "../supabase/functions/booking-request/index.ts"), "utf8");
   assert.match(fn, /TURNSTILE_SECRET/);
   assert.match(fn, /BREVO_API_KEY/);
