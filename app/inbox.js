@@ -1,7 +1,14 @@
 // FasciApp Inbox — lazy-loaded by app.js only when Inbox/Message is opened.
 // Uses app.js globals (me, msgs, chatWith, unsub, DB, $, $$, esc, av, all, show).
 (function(){
-const nameOf=id=>{const p=all().find(x=>x.user_id===id);return p?p.name:"FasciApp member"};
+function party(id){
+ const c=clientRows.find(x=>(x.id||x.user_id)===id);
+ if(c&&c.name)return {name:c.name,photo:c.photo||""};
+ const p=all().find(x=>x.user_id===id);
+ if(p)return {name:personName(p),photo:p.photo||""};
+ return {name:"FasciApp member",photo:""};
+}
+const nameOf=id=>party(id).name;
 const MKEY=()=>"fa_msgs_"+(me&&me.user_id);
 function saveMsgs(){try{localStorage.setItem(MKEY(),JSON.stringify(msgs.filter(m=>!m.pending).slice(-300)))}catch(e){}}
 function paintMsgs(){if(!me)return;const un=msgs.filter(m=>m.recipient===me.user_id&&!m.read_at).length;const b=$("#unread");b.textContent=un;b.hidden=!un;
@@ -31,8 +38,8 @@ function mergePeople(practitioners, clients, selfId){
   seen.add(id);
   out.push({user_id:id,name:name.slice(0,80),photo:String(p.photo||""),kind:kind});
  }
- (practitioners||[]).forEach(p=>add(p,"practitioner"));
  (clients||[]).forEach(p=>add(p,"client"));
+ (practitioners||[]).forEach(p=>add(p,"practitioner"));
  out.sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:"base"}));
  return out;
 }
@@ -40,15 +47,21 @@ function directoryRows(){
  const pract=messagePeople().map(p=>({user_id:p.user_id,name:personName(p),photo:p.photo||"",kind:"practitioner"}));
  return mergePeople(pract, clientRows, me&&me.user_id);
 }
+let clientsReady=false;
 async function loadClients(){
- clientRows=[];
+ if(clientsReady||!me)return;
  const sb=window.faSb;
- if(!sb||!me||!sb.rpc)return;
+ if(!sb||!sb.rpc)return;
  try{
   const r=await sb.rpc("fa_message_clients");
-  if(r.error||!Array.isArray(r.data))return;
+  if(r.error||!Array.isArray(r.data)){if(r.error&&/fa_message_clients|schema cache|does not exist|PGRST202/i.test(r.error.message||""))clientsReady=true;return}
+  clientsReady=true;
   clientRows=r.data.filter(row=>row&&row.id&&row.kind==="client"&&String(row.name||"").trim()).map(row=>({id:row.id,name:String(row.name).trim().slice(0,80),photo:String(row.photo||""),kind:"client"}));
  }catch(e){}
+}
+function paintNames(){
+ if(chatWith){const el=$("#chatName");if(el)el.textContent=nameOf(chatWith)}
+ if($("#inbox")&&$("#inbox").classList.contains("active")){paintConvs();paintPeople()}
 }
 function toolkitNote(body){
  const parts=String(body||"").split("\n");
@@ -78,14 +91,16 @@ function jumpLetter(clientY){const rail=$("#msgAz");if(!rail)return;const btns=[
  if(btn.classList.contains("off")){for(let d=1;d<btns.length;d++){if(btns[i-d]&&!btns[i-d].classList.contains("off")){btn=btns[i-d];break}if(btns[i+d]&&!btns[i+d].classList.contains("off")){btn=btns[i+d];break}}}
  const L=btn.getAttribute("data-jump"),el=document.getElementById("msgL-"+(L==="#"?"num":L)),main=document.querySelector("main");
  if(el&&main){const top=el.getBoundingClientRect().top-main.getBoundingClientRect().top+main.scrollTop;main.scrollTo(0,Math.max(0,top-54))}}
+function paintConvs(){const box=$("#convs");if(!box)return;
+ const cs=convs();box.innerHTML=cs.map(c=>{const p=party(c.o);const note=toolkitNote(c.last.body);const line=note?note.title:c.last.body.slice(0,80);return `<div class="item conv" data-c="${esc(c.o)}"><div class="row">${av(p)}<div><b>${esc(p.name)}</b>${c.un?` <span class="badge">${c.un}</span>`:""}<br><small class=muted>${esc(line)}</small></div></div></div>`}).join("")||"<p class=muted>No messages yet. Open a practitioner on the map and tap Message.</p>";
+ $$("#convs .conv").forEach(d=>d.onclick=()=>openChat(d.dataset.c))}
 function renderInbox(){const box=$("#convs");
  if(!me){showDir(false);box.innerHTML=`<div class="card center"><p>Sign in to see messages and chat with practitioners.</p><button type="button" class="gold big1" data-go="auth">Sign in</button></div>`;
   box.querySelector("[data-go]")&&(box.querySelector("[data-go]").onclick=()=>show("auth"));return}
  if(!MSG_OK){showDir(false);box.innerHTML="<p class=muted>Messaging is not available right now. Try again later.</p>";return}
  showDir(true);
- const cs=convs();box.innerHTML=cs.map(c=>{const p=all().find(x=>x.user_id===c.o)||clientRows.find(x=>x.id===c.o)||{name:nameOf(c.o)};const note=toolkitNote(c.last.body);const line=note?note.title:c.last.body.slice(0,80);return `<div class="item conv" data-c="${esc(c.o)}"><div class="row">${av({name:p.name||nameOf(c.o),photo:p.photo})}<div><b>${esc(p.name||nameOf(c.o))}</b>${c.un?` <span class="badge">${c.un}</span>`:""}<br><small class=muted>${esc(line)}</small></div></div></div>`}).join("")||"<p class=muted>No messages yet. Open a practitioner on the map and tap Message.</p>";
- $$("#convs .conv").forEach(d=>d.onclick=()=>openChat(d.dataset.c));paintPeople();loadClients().then(()=>{if($("#inbox")&&$("#inbox").classList.contains("active"))paintPeople()})}
-function openChat(id){pendingChat=null;chatWith=id;$("#chatName").textContent=nameOf(id);$("#chat").hidden=false;renderChat();$("#chatTxt").focus();
+ paintConvs();paintPeople();loadClients().then(paintNames)}
+function openChat(id){pendingChat=null;chatWith=id;$("#chatName").textContent=nameOf(id);$("#chat").hidden=false;renderChat();$("#chatTxt").focus();loadClients().then(()=>{if(chatWith===id)paintNames()});
  // realtime only while this thread is open
  if(unsub)unsub();unsub=DB.onMsg?DB.onMsg(ev=>{const m=ev&&ev.new;if(m&&m.id){mergeMsg(m);saveMsgs();paintMsgs()}else pullMsgs()},me.user_id):null;start()}
 function closeChat(){chatWith=null;$("#chat").hidden=true;if(unsub){unsub();unsub=null}}

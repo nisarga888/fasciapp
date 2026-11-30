@@ -30,6 +30,10 @@ test("gratitude keeps three short lines and a Sunday month", () => {
     gmap: { "2026-11-28": { line1: "tea", line2: "a walk", line3: "", thoughts: "One quiet line\nAnother\nAnd a third\nSkip me" } }
   });
   assert.match(month, /gjCloud/);
+  assert.match(month, /gjDay has a1/);
+  assert.match(month, /Sat 28 Nov/);
+  assert.match(month, /tea · a walk — One quiet line/);
+  assert.ok(month.indexOf("gjList") < month.indexOf("Body weather and earlier notes"));
   assert.match(month, /class="gjDow"/);
   assert.match(month, /isToday/);
   assert.equal(month.includes("Save today"), false);

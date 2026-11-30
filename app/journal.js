@@ -432,6 +432,11 @@ async function saveThanks(day, entry){
   }
 }
 const GJ_CLOUD = '<svg class="gjCloud" viewBox="0 0 24 16" aria-hidden="true"><path d="M6.2 13.2h11.2a3.6 3.6 0 0 0 .3-7.2 4.6 4.6 0 0 0-8.8 1.1 3 3 0 0 0-2.7 6.1z"/></svg>';
+function gjAccent(day){ return "a" + (parseDay(day).getDate() % 3); }
+function shortWhen(day){
+  const d = parseDay(day);
+  return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()] + " " + d.getDate() + " " + MONTHS_SHORT[d.getMonth()];
+}
 function thoughtPeek(text){
   const lines = String(text || "").split(/\n/).map(s => s.trim()).filter(Boolean);
   if (!lines.length) return "";
@@ -453,13 +458,23 @@ function thanksHtml(state){
     const future = parseDay(d) > now;
     const gold = d === today ? " isToday" : "";
     const pick = d === state.day && mode === "preview" ? " isPick" : "";
-    const cloud = filledGratitude(state.gmap[d]) ? GJ_CLOUD : "";
+    const has = filledGratitude(state.gmap[d]);
+    const tint = has ? " has " + gjAccent(d) : "";
+    const cloud = has ? GJ_CLOUD : "";
     if (future) return '<span class="gjDay soon"><b>' + num + "</b></span>";
-    return '<button type="button" class="gjDay' + gold + pick + '" data-gj-day="' + d + '"><b>' + num + "</b>" + cloud + "</button>";
+    return '<button type="button" class="gjDay' + gold + pick + tint + '" data-gj-day="' + d + '"><b>' + num + "</b>" + cloud + "</button>";
   }).join("");
+  const listed = cells.filter(d => d && filledGratitude(state.gmap[d])).sort().reverse();
+  const list = listed.length ? '<div class="gjList">' + listed.map(d => {
+    const entry = cleanGratitude(state.gmap[d]);
+    const bits = [entry.line1, entry.line2, entry.line3].filter(Boolean).join(" · ");
+    const thought = String(entry.thoughts || "").split("\n").map(s => s.trim()).filter(Boolean)[0] || "";
+    const summary = [bits, thought].filter(Boolean).join(" — ");
+    return '<button type="button" class="gjRow ' + gjAccent(d) + '" data-gj-day="' + d + '"><b>' + esc(shortWhen(d)) + "</b><small>" + esc(summary) + "</small></button>";
+  }).join("") + "</div>" : "";
   const dow = ["S", "M", "T", "W", "T", "F", "S"].map(l => "<span>" + l + "</span>").join("");
   const month = '<div class="gjMonth"><button type="button" data-gj-month="-1" aria-label="Previous month">‹</button><b>' + esc(MONTHS[state.gm] + " " + state.gy) + '</b><button type="button" data-gj-month="1" aria-label="Next month"' + (atCap ? " disabled" : "") + ">›</button></div>"
-    + '<div class="gjDow">' + dow + '</div><div class="gjGrid">' + grid + "</div>";
+    + '<div class="gjDow">' + dow + '</div><div class="gjGrid">' + grid + "</div>" + list;
   let body = "";
   if (mode === "write") {
     const lines = [1, 2, 3].map(i => {

@@ -340,6 +340,27 @@
     const add = d.querySelector("#csAddAcc");
     if (add) add.onclick = () => { if (d.remove) d.remove(); beginAddAccount(); };
   }
+  let pushedLocal = false;
+  function pushLocal(pack, local){
+    if (pushedLocal || !pack || !pack.sb || !pack.session || !pack.session.user_id) return;
+    if (pack.row && pack.row.kind && pack.row.kind !== "client") { pushedLocal = true; return; }
+    const serverName = (pack.row && pack.row.display_name) || "";
+    const serverPhoto = pickPhoto(pack.row && pack.row.photo);
+    const localName = String((local || {}).name || "").trim().slice(0, 80);
+    const localPhoto = pickPhoto((local || {}).photo);
+    const patch = { updated_at: new Date().toISOString() };
+    if (!serverName && localName) patch.display_name = localName;
+    if (!serverPhoto && localPhoto) patch.photo = localPhoto;
+    pushedLocal = true;
+    if (patch.display_name || patch.photo) pack.sb.from("account_kinds").update(patch).eq("user_id", pack.session.user_id).then(() => {}, () => {});
+  }
+  async function syncStored(){
+    if (pushedLocal) return;
+    const pack = await readRow();
+    if (!pack.session || !pack.session.user_id) return;
+    if (pack.row && pack.row.kind && pack.row.kind !== "client") { pushedLocal = true; return; }
+    pushLocal(pack, readLocal(pack.session.user_id));
+  }
   async function prepare() {
     if (preview) {
       const got = await loadPreview(typeof window !== "undefined" ? window.faSb : null);
@@ -381,18 +402,7 @@
       } catch (e) {}
     }
     if (!name && session.email) name = String(session.email).split("@")[0];
-    if (client && session.user_id && !preview) {
-      const serverName = (pack.row && pack.row.display_name) || "";
-      const serverPhoto = pickPhoto(pack.row && pack.row.photo);
-      const localName = String(local.name || "").trim().slice(0, 80);
-      const localPhoto = pickPhoto(local.photo);
-      const patch = { updated_at: new Date().toISOString() };
-      if (!serverName && localName) patch.display_name = localName;
-      if (!serverPhoto && localPhoto) patch.photo = localPhoto;
-      if (patch.display_name || patch.photo) {
-        client.from("account_kinds").update(patch).eq("user_id", session.user_id).then(() => {}, () => {});
-      }
-    }
+    if (client && session.user_id && !preview) pushLocal(pack, local);
     let scans = 0;
     if (client && session.user_id) {
       try {
@@ -586,6 +596,6 @@
     NAME, HOME_SUB, KIND, PRACT_NAME, PRACT_SUB, EMPTY, ADMIN_ID,
     esc, initials, safePhoto, pickPhoto, isMissing, isAdmin, authTitle, practTitle, decideKind,
     profileTile, clientGrid, adminLink, accountBar, previewFromRpc, resolveProfile, calendarHtml, journalHtml, favHtml, paintHome, previewing, act,
-    kind, ensureClient, mount, startPreview, stopPreview, openCalendar, openProfile, rememberCurrent, forgetCurrent
+    kind, ensureClient, mount, startPreview, stopPreview, openCalendar, openProfile, rememberCurrent, forgetCurrent, syncStored
   };
 });
