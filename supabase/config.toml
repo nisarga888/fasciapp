@@ -1,2 +1,5 @@
 [functions.message-push]
 verify_jwt = false
+
+[functions.booking-request]
+verify_jwt = false

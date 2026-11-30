@@ -1463,6 +1463,17 @@ body.modInfoOpen>main{overflow:hidden}
 .msgPingBtn[aria-checked="true"] i:before{transform:translateX(18px);background:#02191E}
 .msgPingBtn b{min-width:24px;font-size:13px;color:#C99E67}
 .msgPingNote{margin:6px 2px 0;font-size:13px;line-height:1.35;color:#e7c27a}
+.bkEdit,.bkCard,.bkReq{background:#0a2a30;border:1px solid #C99E6755;border-radius:16px;padding:14px;margin:0 0 14px;color:#F3EDE4}
+.bkLab{margin:12px 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#9fb3b5}
+.bkSeg,.bkDays,.bkChips,.bkActs,.bkRanges{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bkSeg button,.bkDays button,.bkChip{border:1px solid #C99E6755;background:#02191E;color:#F3EDE4;border-radius:999px;padding:8px 12px;font:inherit}
+.bkSeg button.on,.bkDays button.on,.bkChip.on{background:#C99E67;color:#02191E;border-color:#C99E67}
+.bkChip.off{opacity:.4}
+.bkDay{margin:8px 0}
+.bkRanges input{font-size:16px}
+.bkIcs{display:inline-block;margin:8px 8px 0 0;text-decoration:none}
+.bkReq p{margin:4px 0}
+#bkPrompt{margin-top:12px}
 .msgLet{position:sticky;top:52px;z-index:2;margin:0;padding:8px 28px 4px 2px;background:#02191E;color:#C99E67;font-size:12px;font-weight:700;letter-spacing:.08em}
 .msgPerson{display:flex;width:100%;box-sizing:border-box;align-items:center;gap:10px;text-align:left;margin:0;padding:8px 28px 8px 2px;border:0;border-bottom:1px solid #c99e6722;border-radius:0;background:transparent;color:#F3EDE4;font:inherit;-webkit-tap-highlight-color:transparent}
 .msgPerson b{font-size:16px;font-weight:600;line-height:1.2}

@@ -158,7 +158,7 @@ function renderInbox(){const box=$("#convs");
   box.querySelector("[data-go]")&&(box.querySelector("[data-go]").onclick=()=>show("auth"));return}
  if(!MSG_OK){showDir(false);box.innerHTML="<p class=muted>Messaging is not available right now. Try again later.</p>";refreshPing();return}
  showDir(true);
- paintConvs();paintPeople();refreshPing();
+ paintConvs();paintPeople();refreshPing();if(window.FA_BOOK)try{FA_BOOK.mountInbox()}catch(e){}
  loadClients().then(paintNames)}
 function openChat(id){pendingChat=null;chatWith=id;$("#chatName").textContent=nameOf(id);$("#chat").hidden=false;renderChat();$("#chatTxt").focus();loadClients().then(()=>{if(chatWith===id)paintNames()});
  // realtime only while this thread is open
