@@ -1460,6 +1460,14 @@ body.modInfoOpen>main{overflow:hidden}
 #msgFindWrap{position:sticky;top:0;z-index:4;background:#02191E;padding:0 0 8px}
 .msgFind{width:100%;box-sizing:border-box;margin:0;font-size:16px;padding:11px 12px;border-radius:12px;border:1px solid #C99E6755;background:#0a2a30;color:#F3EDE4}
 .msgDirH{margin:14px 0 6px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#9fb3b5}
+.msgPing{margin:0 0 12px}
+.msgPingBtn{display:flex;align-items:center;gap:10px;width:100%;background:#0a2a30;color:#F3EDE4;border:1px solid #C99E6755;border-radius:12px;padding:10px 12px;font-size:16px;text-align:left}
+.msgPingBtn i{margin-left:auto;width:44px;height:26px;border-radius:999px;background:#1d3a40;position:relative;flex:none}
+.msgPingBtn i:before{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#9fb3b5}
+.msgPingBtn[aria-checked="true"] i{background:#C99E67}
+.msgPingBtn[aria-checked="true"] i:before{transform:translateX(18px);background:#02191E}
+.msgPingBtn b{min-width:24px;font-size:13px;color:#C99E67}
+.msgPingNote{margin:6px 2px 0;font-size:13px;line-height:1.35;color:#e7c27a}
 .msgLet{position:sticky;top:52px;z-index:2;margin:0;padding:8px 28px 4px 2px;background:#02191E;color:#C99E67;font-size:12px;font-weight:700;letter-spacing:.08em}
 .msgPerson{display:flex;width:100%;box-sizing:border-box;align-items:center;gap:10px;text-align:left;margin:0;padding:8px 28px 8px 2px;border:0;border-bottom:1px solid #c99e6722;border-radius:0;background:transparent;color:#F3EDE4;font:inherit;-webkit-tap-highlight-color:transparent}
 .msgPerson b{font-size:16px;font-weight:600;line-height:1.2}

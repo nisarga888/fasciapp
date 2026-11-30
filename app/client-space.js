@@ -341,25 +341,48 @@
     if (add) add.onclick = () => { if (d.remove) d.remove(); beginAddAccount(); };
   }
   let pushedLocal = false;
-  function pushLocal(pack, local){
-    if (pushedLocal || !pack || !pack.sb || !pack.session || !pack.session.user_id) return;
-    if (pack.row && pack.row.kind && pack.row.kind !== "client") { pushedLocal = true; return; }
-    const serverName = (pack.row && pack.row.display_name) || "";
-    const serverPhoto = pickPhoto(pack.row && pack.row.photo);
-    const localName = String((local || {}).name || "").trim().slice(0, 80);
-    const localPhoto = pickPhoto((local || {}).photo);
-    const patch = { updated_at: new Date().toISOString() };
+  function photoPatch(server, local){
+    server = server || {};
+    local = local || {};
+    const patch = {};
+    const serverName = String(server.display_name || "").trim();
+    const localName = String(local.name || "").trim().slice(0, 80);
+    const serverPhoto = pickPhoto(server.photo);
+    const localPhoto = pickPhoto(local.photo);
     if (!serverName && localName) patch.display_name = localName;
     if (!serverPhoto && localPhoto) patch.photo = localPhoto;
+    return patch;
+  }
+  function rowOf(res){
+    const data = res && res.data;
+    return Array.isArray(data) ? data[0] : data;
+  }
+  async function writeAccount(sb, id, row, exists){
+    const upd = await sb.from("account_kinds").update(row).eq("user_id", id).select("user_id,display_name,photo");
+    if (upd.error) return upd;
+    if (rowOf(upd)) return upd;
+    if (exists) return { error: { message: "The photo was not stored." }, data: null };
+    return sb.from("account_kinds").insert(Object.assign({ user_id: id, kind: KIND }, row)).select("user_id,display_name,photo");
+  }
+  async function pushLocal(pack, local){
+    if (pushedLocal || !pack || !pack.sb || !pack.session || !pack.session.user_id) return;
+    if (pack.row && pack.row.kind && pack.row.kind !== "client") { pushedLocal = true; return; }
+    const patch = photoPatch(pack.row, local);
+    if (!patch.display_name && !patch.photo) { pushedLocal = true; return; }
+    patch.updated_at = new Date().toISOString();
+    const res = await writeAccount(pack.sb, pack.session.user_id, patch, !!(pack.row && pack.row.user_id) || !!(pack.row && pack.row.kind));
+    if (res && res.error && /duplicate|23505/i.test(res.error.message || "")) { pushedLocal = true; return; }
+    if (res && res.error) return;
+    const wrote = rowOf(res);
+    if (patch.photo && wrote && pickPhoto(wrote.photo) !== patch.photo) return;
     pushedLocal = true;
-    if (patch.display_name || patch.photo) pack.sb.from("account_kinds").update(patch).eq("user_id", pack.session.user_id).then(() => {}, () => {});
   }
   async function syncStored(){
     if (pushedLocal) return;
     const pack = await readRow();
     if (!pack.session || !pack.session.user_id) return;
     if (pack.row && pack.row.kind && pack.row.kind !== "client") { pushedLocal = true; return; }
-    pushLocal(pack, readLocal(pack.session.user_id));
+    await pushLocal(pack, readLocal(pack.session.user_id));
   }
   async function prepare() {
     if (preview) {
@@ -482,7 +505,10 @@
           const m = Math.min(im.width, im.height) || 1;
           c.width = c.height = s;
           c.getContext("2d").drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, s, s);
-          resolve(c.toDataURL("image/jpeg", 0.85));
+          let q = 0.85;
+          let data = c.toDataURL("image/jpeg", q);
+          while (data.length > 240000 && q > 0.45) { q = Math.round((q - 0.1) * 10) / 10; data = c.toDataURL("image/jpeg", q); }
+          resolve(data);
         };
         im.onerror = () => resolve("");
         im.src = r.result;
@@ -501,15 +527,14 @@
     const id = pack.session && pack.session.user_id;
     if (pack.sb && id && !pack.missing) {
       const row = { display_name: name, photo: photo, updated_at: new Date().toISOString() };
-      let r = await pack.sb.from("account_kinds").update(row).eq("user_id", id);
-      if (r.error && /0 rows|cannot coerce|PGRST116/i.test(r.error.message || "")) r = { error: null };
+      const r = await writeAccount(pack.sb, id, row, !!(pack.row && (pack.row.kind || pack.row.user_id)));
+      const wrote = rowOf(r);
       if (r.error && isMissing(r.error)) writeLocal(id, { name, photo });
-      else if (r.error) { if (msg) msg.textContent = "Could not save yet. It is kept on this phone."; writeLocal(id, { name, photo }); }
-      else {
+      else if (r.error || (photo && wrote && pickPhoto(wrote.photo) !== photo)) {
         writeLocal(id, { name, photo });
-        const again = await pack.sb.from("account_kinds").select("user_id").eq("user_id", id).maybeSingle();
-        if (!again.data) await pack.sb.from("account_kinds").insert(Object.assign({ user_id: id, kind: KIND }, row));
-      }
+        if (msg) msg.textContent = (r.error && r.error.message) || "The photo was not stored. It is kept on this phone.";
+        return;
+      } else writeLocal(id, { name, photo });
     } else if (id) writeLocal(id, { name, photo });
     model.name = name;
     model.photo = photo;
@@ -596,6 +621,6 @@
     NAME, HOME_SUB, KIND, PRACT_NAME, PRACT_SUB, EMPTY, ADMIN_ID,
     esc, initials, safePhoto, pickPhoto, isMissing, isAdmin, authTitle, practTitle, decideKind,
     profileTile, clientGrid, adminLink, accountBar, previewFromRpc, resolveProfile, calendarHtml, journalHtml, favHtml, paintHome, previewing, act,
-    kind, ensureClient, mount, startPreview, stopPreview, openCalendar, openProfile, rememberCurrent, forgetCurrent, syncStored
+    kind, ensureClient, mount, startPreview, stopPreview, openCalendar, openProfile, rememberCurrent, forgetCurrent, syncStored, photoPatch
   };
 });
