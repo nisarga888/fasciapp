@@ -55,3 +55,15 @@ test("the Gratitude Journal still has no Body weather link", () => {
   assert.equal(journal.includes("data-gj-old"), false);
   assert.equal(journal.includes("Body weather and earlier notes"), false);
 });
+
+test("Other modality shows a Session name field under the dropdown and saves the typed name", () => {
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const cal = fs.readFileSync(path.join(__dirname, "cal.js"), "utf8");
+  const row = html.match(/<div class="calR"><label>Modality[\s\S]*?<\/div>/)[0];
+  assert.doesNotMatch(row, /calOthL/);
+  assert.match(html, /id="calOthL"[^>]*>Session name<input name="modo"/);
+  assert.match(cal, /function getMod\(f\)\{return f\.mod\.value==="Other"\?\(f\.modo\.value\.trim\(\)\.slice\(0,40\)\|\|"Other"\)/);
+  assert.match(cal, /Please type the session name\./);
+  assert.match(cal, /V=r=>\[r\.date,r\.client,r\.mod,/);
+  assert.match(cal, /session_type:s\.modality\|\|"MER"/);
+});
