@@ -498,7 +498,6 @@ function thanksHtml(state){
     + '<button type="button" class="ptPopX gjX" data-jx aria-label="Close">✕</button>'
     + '<div class="gjPage"><div class="gjTop"><p class="gjDate">' + esc(pretty(mode === "write" ? state.day : localDay())) + "</p>" + pill + "</div>"
     + body
-    + '<button type="button" class="gjOld" data-gj-old>Body weather and earlier notes</button>'
     + "</div></div>";
 }
 function readThanks(root, state){
@@ -775,7 +774,6 @@ function onClick(e, state){
   const root = e.currentTarget;
   if (e.target.closest("[data-jx]")) { root.remove(); return; }
   if (e.target.closest("[data-gj-save]")) { onSaveThanks(state, root); return; }
-  if (e.target.closest("[data-gj-old]")) { readThanks(root, state); state.view = "today"; paint(root, state); return; }
   if (e.target.closest("[data-gj-back]")) { state.view = "thanks"; paint(root, state); return; }
   if (e.target.closest("[data-gj-cal]") || e.target.closest("[data-gj-shut]")) { readThanks(root, state); state.gview = "month"; state.gnote = ""; paint(root, state); return; }
   if (e.target.closest("[data-gj-edit]")) { state.gview = "write"; state.gnote = ""; paint(root, state); return; }
