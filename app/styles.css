@@ -1525,3 +1525,25 @@ button.csAct{display:block;width:100%;min-height:48px;margin:0 0 10px;border-rad
 #msgAz[hidden]{display:none}
 #msgAz button{border:0;background:none;color:#C99E67;font-size:10px;font-weight:700;line-height:1;padding:0;min-height:0;border-radius:0;width:20px}
 #msgAz button.off{color:#9fb3b544}
+
+/* v0.23.355 Add session: choose an existing client */
+.cpRow{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.cpRow label{margin:0!important}
+.cpLink{background:none!important;border:0!important;padding:0!important;border-radius:0!important;color:#C99E67;font:600 12px var(--font);white-space:nowrap}
+.cpWrap{position:relative;margin:4px 0 10px}
+#calForm input.cpIn{margin-top:0;padding-right:40px;background-color:#02191E;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23C99E67' stroke-width='1.8' stroke-linecap='round'><circle cx='11' cy='11' r='6.5'/><path d='m16 16 4 4'/></svg>");background-repeat:no-repeat;background-position:right 12px center}
+#calForm input.cpIn:focus{border-color:#C99E67;box-shadow:0 0 0 2px #C99E6733;outline:0}
+.cpMenu{margin-top:6px;background:#02191E;border:1px solid #C99E6766;border-radius:14px;box-shadow:0 12px 28px #0008;max-height:300px;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 0}
+.cpMenu[hidden],.cpChipBox[hidden]{display:none}
+.cpRowB{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-top:1px solid #ffffff14;border-radius:0;padding:9px 12px;color:#F3EDE4;text-align:left;font:inherit}
+.cpRowB.cpNew{border-top:0}
+.cpAv{flex:none;width:36px;height:36px;border-radius:50%;border:2px solid #C99E67;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#0a2a30}
+.cpAv img{width:100%;height:100%;object-fit:cover;display:block}.cpAv.ini{border:0;background:#C99E6733;color:#C99E67;font-weight:700;font-size:13px}.cpAv.plus{background:#C99E67;color:#02191E;font-weight:700;font-size:20px;line-height:1}
+.cpTx{flex:1;min-width:0}.cpTx b{display:block;font-size:15px;font-weight:600;line-height:1.2}.cpTx small{display:block;font-size:12px;color:#9fb3b5;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cpCh{color:#C99E67;font-size:18px;flex:none;opacity:.85}
+.cpH{font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#9fb3b5;padding:10px 12px 4px}
+.cpNote{font-size:11.5px;color:#9fb3b5;line-height:1.35;padding:0 12px 8px;margin:0}
+.cpChipBox{margin:-2px 0 10px}
+.cpChip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;line-height:1.2;border-radius:999px;padding:6px 8px 6px 11px;border:1px solid}
+.cpChip.lk{background:#C99E6722;border-color:#C99E67;color:#C99E67}.cpChip.mem{background:#5FC9C318;border-color:#5FC9C366;color:#5FC9C3}
+.cpX{width:18px;height:18px;border-radius:50%;border:0;padding:0;font:700 11px/18px var(--font);background:#C99E67;color:#02191E;display:inline-flex;align-items:center;justify-content:center}.cpChip.mem .cpX{background:#5FC9C3}
+.cpGd{background:#0e3338;border:1px solid #C99E6744;border-radius:12px;padding:9px 11px;margin:8px 0 0;font-size:12.5px;color:#d9d3ca;line-height:1.4}.cpGd b{display:block;color:#C99E67;font-size:12px;margin:0 0 2px}
