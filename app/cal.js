@@ -1,6 +1,6 @@
 /* v0.23.282 Session times use the device IANA zone. The stored instant is UTC. */
 (function(){
-const BUILD="0.23.354";function browserTz(){try{const z=Intl.DateTimeFormat().resolvedOptions().timeZone;return z&&z.length<80?z:"UTC"}catch(e){return "UTC"}}try{window.FA_BUILD=BUILD}catch(e){}const faU=()=>{try{return me}catch(e){return window.faMe}};let soonOpen=false,vm="month",C=null,list=[],loaded=false,sel=null,wk0=null,editId=null;
+const BUILD="0.23.355";function browserTz(){try{const z=Intl.DateTimeFormat().resolvedOptions().timeZone;return z&&z.length<80?z:"UTC"}catch(e){return "UTC"}}try{window.FA_BUILD=BUILD}catch(e){}const faU=()=>{try{return me}catch(e){return window.faMe}};let soonOpen=false,vm="month",C=null,list=[],loaded=false,sel=null,wk0=null,editId=null;
 const q=s=>document.querySelector(s),E=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function sb(){if(window.scanSb)return window.scanSb;if(!C){const c=window.FASCIAPP_CONFIG||{};C=window.supabase.createClient(c.SUPABASE_URL,c.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:false,detectSessionInUrl:false,storage:window.localStorage,storageKey:"fasciapp-auth"}})}return C}
 function parts(d,zone){return FA_TZ.partsIn(d,zone||browserTz())}
@@ -103,7 +103,7 @@ function openSheet(s){editId=s?s.id:null;const f=q("#calForm");f.reset();q("#cal
  f.date.value=wall?wall.year+"-"+wall.month+"-"+wall.day:(sel||dkey(new Date()));f.time.value=wall?wall.hour+":"+wall.minute:"10:00";f.client.value=s?s.client_name:"";f.note.value=s?(s.note||""):"";f.cemail.value=s?(s.client_email||""):"";f.cphone.value=s?(s.client_phone||""):"";q("#calCt").innerHTML=s?ctLinks(s)+'<a href="#" data-clov="'+E(ck(s.client_name))+'">👤 Client overview</a>':"";if(window.FA_CONTACT)FA_CONTACT.sync(s);{const o=q("#calCt [data-clov]");if(o)o.onclick=e=>{e.preventDefault();closeSheet();window.faHub("clients",o.dataset.clov)}}setMod(f,s&&s.modality);
  {const A=q("#calAsmt");A.innerHTML='<option value="">Auto-match by name</option>'+(asm||[]).map(a=>'<option value="'+a.id+'">'+E(a.client_name||"Unnamed")+' · '+fmt(new Date(a.created_at),{day:"numeric",month:"short",year:"numeric"})+'</option>').join("");A.value=s&&s.assessment_id||"";q("#calAv").innerHTML=s?+faAsmLink(asmFor(s),s.client_name):"";{const v=q("#calAv [data-vlog]");if(v)v.onclick=e=>{e.preventDefault();closeSheet();window.faShowLog&&window.faShowLog(v.dataset.vlog)}}asm=null;loadAsm().then(()=>{const v=A.value||(s&&s.assessment_id)||"";A.innerHTML='<option value="">Auto-match by name</option>'+[...asm].sort((x,y)=>(x.client_name||"").localeCompare(y.client_name||"",undefined,{sensitivity:"base"})||y.created_at.localeCompare(x.created_at)).map(a=>'<option value="'+a.id+'">'+E(a.client_name||"Unnamed")+' · '+fmt(new Date(a.created_at),{day:"numeric",month:"short",year:"numeric"})+'</option>').join("");A.value=v})}
  (f.querySelector('input[name=rem][value="'+(s?s.reminder:"1h")+'"]')||{}).checked=true;if(f.clientrem)f.clientrem.checked=s?!!s.client_remind:true;paintCalLinks();q("#calSheetT").textContent=s?"Edit session":"Add session";q("#calDel").hidden=!s;
- q("#calDim").classList.add("open");q("#calSheet").classList.add("open");mountCalNotes(s);paintTalk(s)}
+ cpReset();q("#calDim").classList.add("open");q("#calSheet").classList.add("open");mountCalNotes(s);paintTalk(s)}
 function paintTalk(s){let bar=q("#calTalk");if(!bar){bar=document.createElement("div");bar.id="calTalk";bar.className="calTalk";const f=q("#calForm");if(f)f.before(bar)}
  if(!s||!s.client_user_id){bar.hidden=true;bar.innerHTML="";return}
  const face=slotFace(s),when=fmt(s.t,{weekday:"short",day:"numeric",month:"short"})+" · "+face.time+(s.modality?" · "+s.modality:"");
@@ -117,7 +117,7 @@ function paintTalk(s){let bar=q("#calTalk");if(!bar){bar=document.createElement(
 function sessionLabelFor(s){if(!s)return "Session 1";const mine=list.filter(x=>ck(x.client_name)===ck(s.client_name)).sort((a,b)=>a.t-b.t);const i=mine.findIndex(x=>x.id===s.id);return "Session "+(i>=0?i+1:mine.length+1)}
 function mountCalNotes(s){if(!window.FA_NOTES)return;let box=q("#pnCal");if(!box){box=document.createElement("div");box.id="pnCal";const f=q("#calForm");if(f)f.before(box)}if(!s){box.innerHTML="";return}const aid=asmFor(s);FA_NOTES.mount(box,{clientName:s.client_name,place:"calendar",title:"Session notes",sync:"Synced with reading & client record",training:s.modality||"MER",sessionDate:dkey(s.t),sessionLabel:sessionLabelFor(s),onOpenRecord:()=>{closeSheet();window.faHub("clients",ck(s.client_name))},onOpenReading:()=>{if(aid)location.href="assessment-results.html?id="+encodeURIComponent(aid)+"#mer"}})}
 window.faPlanFor=async(nm)=>{show("cal");await window.faCalLoad();openSheet(null);const f=q("#calForm");f.client.value=nm||"";const c=list.filter(x=>(x.client_name||"").trim().toLowerCase()===(nm||"").trim().toLowerCase()).pop();if(c){f.cemail.value=c.client_email||"";f.cphone.value=c.client_phone||"";setMod(f,c.modality);paintCalLinks()}};
-function closeSheet(){q("#calDim").classList.remove("open");q("#calSheet").classList.remove("open")}
+function closeSheet(){cpClose();q("#calDim").classList.remove("open");q("#calSheet").classList.remove("open")}
 let icsUrl="";
 function paintCalLinks(){const f=q("#calForm"),hint=q("#calTz"),box=q("#calAddLinks");if(!f||!hint)return;const saved=editId?list.find(x=>x.id===editId):null;const zone=(saved&&saved.tz)||browserTz();hint.textContent="Times are in "+FA_TZ.zoneLabel(zone)+"."+(saved?legacyNote(saved)? " "+legacyNote(saved):"":"");const remNote=q("#calRemMail");if(remNote){const em=(faU()&&faU().email)||"";remNote.textContent=em?("The reminder email goes to "+em+", the address you use to log in. It is counted back from the start."):"The reminder email goes to the address you use to log in. It is counted back from the start."}const crem=q("#calClientRem"),cnote=q("#calClientRemNote");if(crem&&f.clientrem){const has=!!(f.cemail.value||"").trim(),kind=(f.querySelector("input[name=rem]:checked")||{}).value||"none",on=has&&kind!=="none";crem.hidden=!on;if(cnote)cnote.hidden=!on||!f.clientrem.checked}if(window.FA_CONTACT)FA_CONTACT.sync(editId?list.find(x=>x.id===editId):null);if(!box)return;if(!f.date.value||!f.time.value){box.hidden=true;return}
  const start=fromZone(f.date.value,f.time.value,zone),name=f.client.value.trim()||"client",summary="Session with "+name,reminder=(f.querySelector("input[name=rem]:checked")||{}).value||"none";
@@ -297,5 +297,66 @@ window.faReview=async function(){const L=q("#log");let R=q("#logRev");if(!R){R=d
  q("#lrBk").onclick=()=>{L.classList.remove("rv");window.scrollTo(0,0)};q("#lrExp").onclick=()=>window.faExport("");q("#lrAdd").onclick=()=>{L.classList.remove("rv");const f=q("#sessForm");if(f){f.scrollIntoView({block:"start"});setTimeout(()=>{try{f.client_name.focus()}catch(e){}},300)}};
  R.onclick=e=>{const a=e.target.closest("[data-lcl],[data-lop],[data-led]");if(!a)return;e.preventDefault();if(a.dataset.lcl){retCli=null;window.faHub("clients",a.dataset.lcl)}else if(a.dataset.lop)window.faOpenCal(a.dataset.lop);else{L.classList.remove("rv");const b=document.querySelector('[data-ed="'+a.dataset.led+'"]');if(b)b.click()}};window.scrollTo(0,0)};
 {const o=window.show;if(o)window.show=function(t){const L=q("#log");if(L&&t!=="log")L.classList.remove("rv");return o.apply(this,arguments)};}
+
+
+/* v0.23.355 Add session: choose an existing client.
+   My clients come from cData() (sessions, log, scans) plus booking requests and the
+   accounts that messaged you (fa_pick_clients rows with mine=true). Other members are
+   name and photo only, searched through the same RPC (limit 20, debounced 250 ms). */
+const cp={link:null,auto:false,rpc:new Map(),mem:[],rows:[],shownMine:[],shownMem:[],seq:0,tmr:0,bk:null,bkAt:0,cTried:false,open:false,down:false};
+const cpBad=n=>{n=ck(n);return !n||n==="client"||n==="fasciapp member"};
+const cpPhoto=s=>/^(data:image\/(jpeg|jpg|png|webp);base64,|https:\/\/|ph\/)/i.test(s||"")?s:"";
+const cpAv=r=>{const p=cpPhoto(r.photo);return p?'<span class="cpAv"><img alt="" loading="lazy" src="'+E(p)+'"></span>':'<span class="cpAv ini">'+E((r.name||"?").trim().charAt(0).toUpperCase())+'</span>'};
+const cpByName=(a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:"base"});
+async function cpBookings(){if(cp.bk&&Date.now()-cp.bkAt<60000)return cp.bk;
+ try{let qy=sb().from("booking_requests").select("guest_name,guest_email,guest_phone,guest_whatsapp,client_user_id,starts_at");const u=faU();if(u&&u.user_id)qy=qy.eq("practitioner_id",u.user_id);const r=await qy.order("starts_at",{ascending:false}).limit(100);cp.bk=r.error?[]:(r.data||[])}catch(e){cp.bk=[]}
+ cp.bkAt=Date.now();return cp.bk}
+function cpMine(){const M=new Map(),U=new Map();
+ const put=(name,o)=>{if(cpBad(name))return;const k=ck(name);let r=(o.uid&&U.get(o.uid))||M.get(k);
+  if(!r){r={k,name:String(name).trim().slice(0,80),email:"",phone:"",photo:"",uid:"",n:0};M.set(k,r)}
+  if(o.email&&!r.email)r.email=String(o.email).slice(0,120);if(o.phone&&!r.phone)r.phone=String(o.phone).slice(0,40);if(o.photo&&!r.photo)r.photo=o.photo;if(o.uid&&!r.uid){r.uid=o.uid;U.set(o.uid,r)}if(o.n)r.n=Math.max(r.n,o.n)};
+ (hubC||[]).forEach(c=>{const ct=[...c.plan].reverse().find(p=>p.client_email||p.client_phone)||{};put(c.name,{email:ct.client_email,phone:ct.client_phone,n:c.n||0})});
+ (cp.bk||[]).forEach(b=>put(b.guest_name,{email:b.guest_email,phone:b.guest_phone||b.guest_whatsapp,uid:b.client_user_id}));
+ [...cp.rpc.values()].filter(x=>x.mine).forEach(x=>put(x.name,{email:x.email,phone:x.phone,photo:x.photo,uid:x.id}));
+ return [...M.values()]}
+function cpPaint(){const menu=q("#cpMenu");if(!menu||!cp.open)return;cp.rows=cpMine();const t=ck(q("#cpName").value);
+ cp.shownMine=cp.rows.filter(r=>!t||ck(r.name).includes(t)).sort(cpByName).slice(0,20);
+ cp.shownMem=cp.mem.filter(m=>!m.mine&&!cp.rows.some(r=>(r.uid&&r.uid===m.id)||r.k===ck(m.name))).slice(0,20);
+ const row=(kind,i,r,hint)=>'<button type="button" class="cpRowB" role="option" data-'+kind+'="'+i+'">'+cpAv(r)+'<span class="cpTx"><b>'+E(r.name)+'</b><small>'+E(hint)+'</small></span><span class="cpCh">›</span></button>';
+ let h='<button type="button" class="cpRowB cpNew" data-new="1"><span class="cpAv plus">＋</span><span class="cpTx"><b>+ New client</b><small>Type their details manually</small></span></button>';
+ if(cp.shownMine.length)h+='<div class="cpH">My clients</div>'+cp.shownMine.map((r,i)=>row("m",i,r,[r.email,r.n?r.n+" session"+(r.n==1?"":"s"):""].filter(Boolean).join(" · ")||"Your client")).join("");
+ h+='<div class="cpH">Other FasciApp members</div><p class="cpNote">Name and photo only. Contact details stay private until they book or message you.</p>';
+ h+=cp.shownMem.length?cp.shownMem.map((r,i)=>row("o",i,r,"FasciApp member")).join(""):'<p class="cpNote">'+(cp.down?"Member search is not available right now.":(t?"No other members found.":"Type a name to search members."))+'</p>';
+ menu.innerHTML=h}
+function cpFetch(term){const my=++cp.seq;
+ return sb().rpc("fa_pick_clients",{p_q:term,p_limit:20}).then(r=>{if(my!==cp.seq)return;
+  if(r.error||!Array.isArray(r.data)){cp.down=true;cp.mem=[];cpPaint();return}
+  cp.down=false;const rows=r.data.filter(x=>x&&x.id&&!cpBad(x.name)).map(x=>({id:x.id,name:String(x.name).trim().slice(0,80),photo:cpPhoto(x.photo),mine:!!x.mine,email:x.mine?(x.email||""):"",phone:x.mine?(x.phone||""):""}));
+  rows.forEach(x=>cp.rpc.set(x.id,x));cp.mem=rows;cpPaint()}).catch(()=>{if(my===cp.seq){cp.down=true;cp.mem=[];cpPaint()}})}
+function cpOpen(){const menu=q("#cpMenu");if(!menu||cp.open)return;cp.open=true;menu.hidden=false;q("#cpChoose").setAttribute("aria-expanded","true");cpPaint();
+ try{menu.scrollIntoView({block:"nearest"})}catch(e){}
+ if(!cp.cTried){cp.cTried=true;(async()=>{if(!(hubC||[]).length){try{hubC=await cData()}catch(e){}}await cpBookings();cpPaint()})()}
+ if(!cp.rpc.size||cp.mem.length===0)cpFetch(q("#cpName").value.trim())}
+function cpClose(){const menu=q("#cpMenu");cp.open=false;clearTimeout(cp.tmr);if(menu)menu.hidden=true;const b=q("#cpChoose");if(b)b.setAttribute("aria-expanded","false")}
+function cpReset(){cpClose();cp.link=null;cp.auto=false;cp.mem=[];cp.rpc=new Map();cp.cTried=false;cp.seq++;cpChip()}
+function cpChip(){const box=q("#cpChip");if(!box)return;if(!cp.link){box.hidden=true;box.innerHTML="";return}
+ box.hidden=false;box.innerHTML=cp.link.t==="mine"?'<span class="cpChip lk">Linked to FasciApp client<button type="button" class="cpX" data-clear="1" aria-label="Clear client">✕</button></span>'
+  :'<span class="cpChip mem">FasciApp member<button type="button" class="cpX" data-clear="1" aria-label="Clear client">✕</button></span><p class="cpGd"><b>Contact details hidden</b>Contact details appear once they book or message you.</p>'}
+function cpTouch(){const f=q("#calForm");if(f)f.dispatchEvent(new Event("input",{bubbles:true}))}
+function cpPick(kind,i){const f=q("#calForm");
+ if(kind==="m"){const r=cp.shownMine[i];if(!r)return;f.client.value=r.name;if(r.email||cp.auto)f.cemail.value=r.email||"";if(r.phone||cp.auto)f.cphone.value=r.phone||"";cp.link={t:"mine",name:r.name};cp.auto=true}
+ else{const m=cp.shownMem[i];if(!m)return;f.client.value=m.name;if(cp.auto){f.cemail.value="";f.cphone.value=""}cp.link={t:"member",name:m.name};cp.auto=false}
+ cpClose();cpChip();cpTouch();try{q("#cpName").blur()}catch(e){}}
+{const nm=q("#cpName"),menu=q("#cpMenu"),btn=q("#cpChoose"),chip=q("#cpChip");
+ if(nm&&menu){
+  nm.addEventListener("focus",()=>cpOpen());nm.addEventListener("click",()=>cpOpen());
+  nm.addEventListener("input",()=>{if(cp.link&&nm.value.trim()!==cp.link.name){cp.link=null;cp.auto=false;cpChip()}cpOpen();cpPaint();clearTimeout(cp.tmr);cp.tmr=setTimeout(()=>cpFetch(nm.value.trim()),250)});
+  nm.addEventListener("keydown",e=>{if(e.key==="Escape"&&cp.open){e.stopPropagation();cpClose()}});
+  btn.onclick=()=>{if(cp.open){cpClose();return}nm.focus();cpOpen()};
+  menu.addEventListener("mousedown",e=>e.preventDefault());
+  menu.onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.new){cpClose();nm.focus();return}if(b.dataset.m!=null)cpPick("m",+b.dataset.m);else if(b.dataset.o!=null)cpPick("o",+b.dataset.o)};
+  chip.onclick=e=>{if(!e.target.closest("[data-clear]"))return;const f=q("#calForm");f.client.value="";if(cp.auto){f.cemail.value="";f.cphone.value=""}cp.link=null;cp.auto=false;cpChip();cpTouch();nm.focus()};
+  document.addEventListener("click",e=>{if(cp.open&&!e.target.closest("#cpMenu,#cpName,#cpChoose"))cpClose()});
+ }}
 
 })();
