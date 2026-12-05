@@ -33,7 +33,9 @@ test("gratitude keeps three short lines and a Sunday month", () => {
   assert.match(month, /gjDay has a1/);
   assert.match(month, /Sat 28 Nov/);
   assert.match(month, /tea · a walk — One quiet line/);
-  assert.ok(month.indexOf("gjList") < month.indexOf("Body weather and earlier notes"));
+  assert.match(month, /gjList/);
+  assert.equal(month.includes("Body weather and earlier notes"), false);
+  assert.equal(month.includes("data-gj-old"), false);
   assert.match(month, /class="gjDow"/);
   assert.match(month, /isToday/);
   assert.equal(month.includes("Save today"), false);
@@ -46,7 +48,9 @@ test("gratitude keeps three short lines and a Sunday month", () => {
   assert.equal(peek.includes("Skip me"), false);
   assert.match(peek, /data-gj-edit/);
   assert.match(peek, /data-gj-shut/);
-  assert.match(html, /Body weather and earlier notes/);
+  assert.equal(html.includes("Body weather and earlier notes"), false);
+  assert.equal(html.includes("data-gj-old"), false);
+  assert.equal(peek.includes("Body weather and earlier notes"), false);
   const src = fs.readFileSync(path.join(__dirname, "journal.js"), "utf8");
   const sql = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261130080000_gratitude_journal.sql"), "utf8");
   const packed = JOURNAL.previewPack({ gratitude: [{ day: "2026-11-28", line1: "Tea", line2: "A walk", line3: "", thoughts: "Quiet" }], notes: [{ mood: "weather", body: '{"w":"foggy","note":"heavy"}', day: "2026-11-29" }] });
