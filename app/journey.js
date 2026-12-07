@@ -1,5 +1,5 @@
 /* 21-day Breath Journey. Price text mirrors breathe.bodyawareness.ee/assets/config.js.
-   LAUNCH_ENDS stays 2099-12-31 until the Payhip price is actually raised. */
+   The launch ended after 6 Dec 2026. The regular price applies from 7 Dec 2026. */
 (function(root, factory){
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -7,7 +7,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function(){
 const CHECKOUT_URL = "https://payhip.com/b/jCza7";
 const PROGRAMME_URL = "https://breathe.bodyawareness.ee/";
-const LAUNCH_ENDS = "2099-12-31T23:59:59+02:00";
+const LAUNCH_ENDS = "2026-12-06T23:59:59+02:00";
 const PRICE_LINE_LAUNCH = "Launch price: €24.90 (incl. VAT). From 30 November the regular price is €49.";
 const PRICE_SHORT_LAUNCH = "€24.90 incl. VAT · Launch price";
 const PRICE_LINE_REGULAR = "Price: €49 (incl. VAT).";
