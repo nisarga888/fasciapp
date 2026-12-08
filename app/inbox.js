@@ -76,8 +76,28 @@ function toolkitNote(body){
  if(!/^https:\/\/fasciapp\.app\/p\/[a-z0-9-]+\/toolkit(?:\?r=[A-Za-z0-9-]+)?$/i.test(url))return null;
  return {title,url};
 }
+function isProfileSlug(seg){try{return all().some(p=>p&&p.slug===seg)}catch(e){return false}}
+function shareNote(body){return window.FA_LAB&&FA_LAB.shareNote?FA_LAB.shareNote(body,isProfileSlug):null}
+function shareThumb(note){
+ const path=note.url.replace(/^https:\/\/fasciapp\.app\/?/,"").split("?")[0].split("/").filter(Boolean);
+ try{
+  if(path[0]==="lab"&&path.length===3&&window.FA_LAB&&typeof faLabCat==="function"){const row=FA_LAB.find(faLabCat(),path[1],path[2]);const c=row&&FA_LAB.coverSrc(row);if(c)return c}
+  if(path.length===1){const p=all().find(x=>x&&x.slug===path[0]);if(p&&p.photo)return p.photo}
+ }catch(e){}
+ return "";
+}
+function shareCard(note,mine){
+ const img=shareThumb(note);
+ const thumb=img?'<img class="shThumb" src="'+esc(img)+'" alt="">':'<span class="myLabThumb ph" aria-hidden="true">▣</span>';
+ return '<div class="tkCard shCard">'+thumb+'<div><b>'+esc(note.title)+'</b><small>'+(mine?"You shared":"Shared with you")+' · '+esc(note.type)+'</small>'+(note.note?'<span class="shNote">'+esc(note.note)+'</span>':"")+'</div><a class="gold" href="'+esc(note.url)+'" data-sh-open>Open</a></div>';
+}
+function openShared(url){
+ const path=String(url||"").replace(/^https:\/\/fasciapp\.app\/?/,"").split("?")[0].split("/").filter(Boolean);
+ if(path[0]==="lab"&&path.length>=2&&path.length<=3&&window.FA_LAB&&FA_LAB.sectionOf(path[1])&&typeof faLabArrive==="function"){closeChat();faLabArrive(path[1],path[2]||"");return true}
+ return false;
+}
 function toolkitText(title, url){return String(title||"Toolkit").replace(/\s+/g," ").trim().slice(0,160)+"\n"+url}
-function notePreview(body){const note=toolkitNote(body);const line=note?note.title:String(body||"").split("\n")[0];return line.replace(/\s+/g," ").trim().slice(0,80)}
+function notePreview(body){const note=toolkitNote(body)||shareNote(body);const line=note?note.title:String(body||"").split("\n")[0];return line.replace(/\s+/g," ").trim().slice(0,80)}
 function shouldPing(m, meId, openId, visible){if(!m||!meId||m.sender===meId||m.recipient!==meId||m.read_at)return false;if(openId===m.sender&&visible)return false;const t=Date.parse(m.created_at||"");return isFinite(t)&&Date.now()-t<120000}
 const pinged=new Set();
 function ping(m){if(!shouldPing(m, me&&me.user_id, chatWith, document.visibilityState==="visible")||pinged.has(m.id))return;pinged.add(m.id);
@@ -94,7 +114,7 @@ function phoneKind(){const nav=typeof navigator==="undefined"?null:navigator;if(
  return {ios,installed}}
 function pingErr(e){const msg=String(e&&(e.message||e.error_description||e)||"Could not turn pings on.");if(/not allowed|denied|permission/i.test(msg))return "Allow notifications in iPhone Settings > FasciApp";return msg}
 async function workerReg(){if(typeof navigator==="undefined"||!navigator.serviceWorker)throw new Error("Add FasciApp to Home Screen to get pings");
- const reg=await navigator.serviceWorker.register("sw.js?v=0.23.358",{scope:"./",updateViaCache:"none"});
+ const reg=await navigator.serviceWorker.register("sw.js?v=0.23.359",{scope:"./",updateViaCache:"none"});
  const ready=await Promise.race([navigator.serviceWorker.ready,new Promise((_,rej)=>setTimeout(()=>rej(new Error("Open FasciApp from the Home Screen icon so the app can start.")),8000))]);
  const use=reg.pushManager?reg:ready;const script=(use.active&&use.active.scriptURL)||(reg.active&&reg.active.scriptURL)||"";
  if(script&&!/\/sw\.js(?:\?|$)/.test(script))throw new Error("Open FasciApp from the Home Screen icon so the latest app is running.");
@@ -155,7 +175,7 @@ function jumpLetter(clientY){const rail=$("#msgAz");if(!rail)return;const btns=[
  const L=btn.getAttribute("data-jump"),el=document.getElementById("msgL-"+(L==="#"?"num":L)),main=document.querySelector("main");
  if(el&&main){const top=el.getBoundingClientRect().top-main.getBoundingClientRect().top+main.scrollTop;main.scrollTo(0,Math.max(0,top-54))}}
 function paintConvs(){const box=$("#convs");if(!box)return;
- const cs=convs();box.innerHTML=cs.map(c=>{const p=party(c.o);const note=toolkitNote(c.last.body);const line=note?note.title:c.last.body.slice(0,80);return `<div class="item conv" data-c="${esc(c.o)}"><div class="row">${av(p)}<div><b>${esc(p.name)}</b>${c.un?` <span class="badge">${c.un}</span>`:""}<br><small class=muted>${esc(line)}</small></div></div></div>`}).join("")||"<p class=muted>No messages yet. Open a practitioner on the map and tap Message.</p>";
+ const cs=convs();box.innerHTML=cs.map(c=>{const p=party(c.o);const sh=shareNote(c.last.body);const note=toolkitNote(c.last.body)||sh;const line=sh?"Shared: "+sh.title:note?note.title:c.last.body.slice(0,80);return `<div class="item conv" data-c="${esc(c.o)}"><div class="row">${av(p)}<div><b>${esc(p.name)}</b>${c.un?` <span class="badge">${c.un}</span>`:""}<br><small class=muted>${esc(line)}</small></div></div></div>`}).join("")||"<p class=muted>No messages yet. Open a practitioner on the map and tap Message.</p>";
  $$("#convs .conv").forEach(d=>d.onclick=()=>openChat(d.dataset.c))}
 function renderInbox(){const box=$("#convs");
  if(!me){showDir(false);const ping=pingBox();if(ping)ping.hidden=true;box.innerHTML=`<div class="card center"><p>Sign in to see messages and chat with practitioners.</p><button type="button" class="gold big1" data-go="auth">Sign in</button></div>`;
@@ -170,7 +190,7 @@ function openChat(id,session){pendingChat=null;chatWith=id;chatSession=session&&
  if(unsub)unsub();unsub=DB.onMsg?DB.onMsg(ev=>{const m=ev&&ev.new;if(m&&m.id){mergeMsg(m);saveMsgs();paintMsgs()}else pullMsgs()},me.user_id):null;start()}
 function closeChat(){chatWith=null;chatSession=null;$("#chat").hidden=true;if(unsub){unsub();unsub=null}}
 function renderChat(){if(!me||!chatWith)return;let all=msgs.filter(m=>(m.sender===chatWith&&m.recipient===me.user_id)||(m.recipient===chatWith&&m.sender===me.user_id));if(chatSession)all=all.filter(m=>m.session_id===chatSession.id);const l=all.slice(-30);
- const b=$("#chatLog");b.innerHTML=l.map(m=>{const note=toolkitNote(m.body);const body=note?toolkitCard(note):esc(m.body);return `<div class="bub ${m.sender===me.user_id?"me":"them"}${note?" card":""}${m.pending?" pend":""}${m.failed?" fail":""}">${body}<small>${m.failed?"Not sent · tap to retry":m.pending?"Sending…":new Date(m.created_at).toLocaleString([], {dateStyle:"short",timeStyle:"short"})}</small></div>`}).join("")||"<p class='muted center'>Say hello 👋</p>";b.scrollTop=b.scrollHeight;
+ const b=$("#chatLog");b.innerHTML=l.map(m=>{const tk=toolkitNote(m.body),sh=tk?null:shareNote(m.body),note=tk||sh;const body=tk?toolkitCard(tk):sh?shareCard(sh,m.sender===me.user_id):esc(m.body);return `<div class="bub ${m.sender===me.user_id?"me":"them"}${note?" card":""}${m.pending?" pend":""}${m.failed?" fail":""}">${body}<small>${m.failed?"Not sent · tap to retry":m.pending?"Sending…":new Date(m.created_at).toLocaleString([], {dateStyle:"short",timeStyle:"short"})}</small></div>`}).join("")||"<p class='muted center'>Say hello 👋</p>";b.scrollTop=b.scrollHeight;
  $$("#chatLog .bub.fail").forEach((d,i)=>d.onclick=()=>{const f=l.filter(m=>m.failed)[i];if(f){f.failed=false;sendNow(f);renderChat()}});
  const unread=l.filter(m=>m.sender===chatWith&&!m.read_at);if(unread.length){const now=new Date().toISOString();unread.forEach(m=>m.read_at=now);saveMsgs();
   const u=msgs.filter(m=>m.recipient===me.user_id&&!m.read_at).length,bd=$("#unread");bd.textContent=u;bd.hidden=!u;DB.markRead(chatWith).catch(()=>{})}}
@@ -186,6 +206,7 @@ $("#chatForm").onsubmit=e=>{e.preventDefault();const t=$("#chatTxt"),v=t.value.t
 // open thread without realtime: light 15 s poll; nothing runs when no thread is open
 setInterval(()=>{if(chatWith&&!document.hidden&&!window.RT_OK)pullMsgs()},15000);
 const find=$("#msgFind");if(find)find.addEventListener("input",()=>paintPeople());
+const chatLog=$("#chatLog");if(chatLog)chatLog.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("[data-sh-open]");if(a&&openShared(a.getAttribute("href")))e.preventDefault()});
 const peopleBox=$("#msgPeople");if(peopleBox)peopleBox.addEventListener("click",e=>{const b=e.target.closest(".msgPerson");if(b)openChat(b.dataset.c)});
 const rail=$("#msgAz");if(rail){const go=y=>{if(y==null)return;jumpLetter(y)};
  rail.addEventListener("touchstart",e=>{if(!e.touches[0])return;e.preventDefault();go(e.touches[0].clientY)},{passive:false});
@@ -235,5 +256,5 @@ function sendToolkit(item){
  if(!(me&&me.user_id)){if(window.faOpenLogin)faOpenLogin("Sign in to send this in FasciApp.");return}
  loadClients().then(open);
 }
-window.FA_INBOX={openChat,closeChat,renderInbox:()=>{renderInbox();start()},start,messagePeople,mergePeople,paintNames,toolkitNote,toolkitText,notePreview,shouldPing,sendToolkit};
+window.FA_INBOX={openChat,closeChat,renderInbox:()=>{renderInbox();start()},start,messagePeople,mergePeople,paintNames,toolkitNote,toolkitText,notePreview,shouldPing,sendToolkit,shareNote};
 })();

@@ -621,7 +621,7 @@ window.faSession=faSession;
 window.faAuthFor=(up,id)=>{pendingBreath=id||"lab";pendingChat=null;setMode(!!up);show("auth")};
 // ===== Inbox (lazy): inbox.js loads only when Inbox or a Message button is opened =====
 let msgUid=null,lastPull=0,inboxP=null,lastBadge=0;
-function loadInbox(){if(!inboxP)inboxP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="inbox.js?v=0.23.358";s.onload=()=>res(window.FA_INBOX);s.onerror=e=>{inboxP=null;rej(e)};document.head.appendChild(s)});return inboxP}
+function loadInbox(){if(!inboxP)inboxP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="inbox.js?v=0.23.359";s.onload=()=>res(window.FA_INBOX);s.onerror=e=>{inboxP=null;rej(e)};document.head.appendChild(s)});return inboxP}
 async function openChat(id,session){if(!(me||await faSession())){showGate("msg",id);return}pendingChat=null;loadInbox().then(I=>I.openChat(id,session)).catch(()=>showToast("Could not open messages"))}
 function closeChat(){if(window.FA_INBOX)FA_INBOX.closeChat()}
 function msgDir(on){["msgFindWrap","msgDir","msgAz"].forEach(id=>{const n=document.getElementById(id);if(n)n.hidden=!on});if(!on){const c=$("#convs");if(c)c.hidden=false}}
@@ -659,9 +659,13 @@ function faKeepMarks(item,mode){return window.FA_KEEP&&item?FA_KEEP.marks(item,m
 function faLabLink(row){closeVideo();const d=document.createElement("div");d.id="vModal";d.className="vmodal";d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");d.setAttribute("aria-label",row.title);const img=FA_LAB.coverSrc(row);d.innerHTML=`<div class="vbox lcourse"><div class="vtop"><b>${esc(row.title)}</b><span class="sheetMarks">${faKeepMarks(faKeepLab(row),"inline")}</span><button type="button" class="vx" data-vclose="1" aria-label="Close">✕</button></div>${img?`<img class="labOpenImg" src="${esc(img)}" alt="">`:""}<p>${esc(row.line||"")}</p><a class="gold big1 lcGo" href="${esc(row.href)}" target="_blank" rel="noopener">${esc(row.cta||"Open")} ↗</a></div>`;document.body.appendChild(d);d.onclick=e=>{if(e.target===d)closeVideo()}}
 function faLabPlay(row){if(!row)return;if(row.kind==="breath"&&window.FasciBreath){FasciBreath.openIntro(row.id);return}if(row.kind==="video"&&row.id){openVideo(ytId(row.id)||row.id,row.title);return}if(row.kind==="course"){const c=LAB_COURSES.find(q=>q.k===row.id);if(c)labCourse(c);return}if(row.href)faLabLink(row)}
 function faCopyText(text){const fb=()=>{const ta=document.createElement("textarea");ta.value=text;ta.readOnly=true;ta.style.position="fixed";ta.style.left="-999px";document.body.appendChild(ta);ta.select();try{document.execCommand("copy")}catch(e){}ta.remove()};if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(text).catch(fb);fb();return Promise.resolve()}
-async function faNativeShare(model,pract){const data={title:model.title,text:model.title+" on FasciApp",url:model.url};if(navigator.share){try{await navigator.share(data);return}catch(e){if(e&&e.name==="AbortError")return}}await faCopyText(model.url);showToast(pract?"Link copied. Paste it to your practitioner.":"Link copied")}
+let shareAppP=null;
+function loadShareApp(){if(!shareAppP)shareAppP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="share-app.js?v=0.23.359";s.onload=()=>res(window.FA_SHARE_APP);s.onerror=e=>{shareAppP=null;rej(e)};document.head.appendChild(s)});return shareAppP}
+async function faShareInApp(model){if(!model||!model.url)return;if(!(me&&me.user_id)&&!(await faSession())){if(window.faOpenLogin)faOpenLogin("Log in to share this in FasciApp.");return}loadShareApp().then(M=>M.open(model)).catch(()=>showToast("Could not open sharing"))}
+window.faShareInApp=faShareInApp;
+async function faNativeShare(model,pract){const data={title:model.title,text:model.title+" on FasciApp",url:model.url};if(navigator.share){try{await navigator.share(data);return}catch(e){if(e&&e.name==="AbortError")return}}await faCopyText(model.url);showToast("Link copied")}
 function faLabModel(key){key=String(key||"");if(!window.FA_LAB)return null;if(key.indexOf("sec:")===0){const sec=FA_LAB.sectionOf(key.slice(4));if(!sec)return null;const link=FA_LAB.url(sec.id);return {title:sec.title,line:"Fascia Lab",url:link,label:link.replace(/^https:\/\//,""),cover:""}}const parts=key.replace(/^item:/,"").split("/");const row=FA_LAB.find(faLabCat(),parts[0],parts[1]);if(!row)return null;return {title:row.title,line:row.line,url:row.url,label:row.label,cover:FA_LAB.coverSrc(row)}}
-function faLabShare(key){const model=key&&typeof key==="object"?key:faLabModel(key);if(!model||!window.FA_LAB)return;window.faLabShare=faLabShare;const old=document.getElementById("labSharePop");if(old)old.remove();const d=document.createElement("div");d.id="labSharePop";d.className="ptPop";d.innerHTML='<div class="ptPopDim" data-popx></div><div class="ptPopBox" role="dialog" aria-modal="true" aria-label="Share">'+FA_LAB.sheetHtml(Object.assign({native:!!navigator.share},model))+"</div>";document.body.appendChild(d);const cv=d.querySelector("canvas");if(cv&&window.FA_QR){try{FA_QR.draw(cv,model.url)}catch(e){}}d.addEventListener("click",async e=>{if(e.target.closest("[data-popx]")){d.remove();return}if(e.target.closest("[data-copy]")){await faCopyText(model.url);showToast("Link copied");return}const ch=e.target.closest("[data-chan]");if(ch){const t=FA_LAB.channels(model)[ch.dataset.chan];if(!t)return;if(/^mailto:/.test(t))location.href=t;else window.open(t,"_blank","noopener");return}if(e.target.closest("[data-native]")){faNativeShare(model,false);return}if(e.target.closest("[data-pract]")){faNativeShare(model,true)}})}
+function faLabShare(key){const model=key&&typeof key==="object"?key:faLabModel(key);if(!model||!window.FA_LAB)return;window.faLabShare=faLabShare;const old=document.getElementById("labSharePop");if(old)old.remove();const d=document.createElement("div");d.id="labSharePop";d.className="ptPop";d.innerHTML='<div class="ptPopDim" data-popx></div><div class="ptPopBox" role="dialog" aria-modal="true" aria-label="Share">'+FA_LAB.sheetHtml(Object.assign({native:!!navigator.share},model))+"</div>";document.body.appendChild(d);const cv=d.querySelector("canvas");if(cv&&window.FA_QR){try{FA_QR.draw(cv,model.url)}catch(e){}}d.addEventListener("click",async e=>{if(e.target.closest("[data-popx]")){d.remove();return}if(e.target.closest("[data-copy]")){await faCopyText(model.url);showToast("Link copied");return}const ch=e.target.closest("[data-chan]");if(ch){const t=FA_LAB.channels(model)[ch.dataset.chan];if(!t)return;if(/^mailto:/.test(t))location.href=t;else window.open(t,"_blank","noopener");return}if(e.target.closest("[data-native]")){faNativeShare(model,false);return}if(e.target.closest("[data-app]")){d.remove();faShareInApp(model)}})}
 window.faLabShare=faLabShare;
 document.addEventListener("click",e=>{const s=e.target.closest&&e.target.closest("[data-lab-share]");if(!s)return;e.preventDefault();e.stopPropagation();faLabShare(s.getAttribute("data-lab-share"))},true);
 document.addEventListener("keydown",e=>{const s=e.target.closest&&e.target.closest(".lshare");if(!s||(e.key!=="Enter"&&e.key!==" "))return;e.preventDefault();e.stopPropagation();s.click()},true);
@@ -1442,8 +1446,6 @@ window.faLogFor=async nm=>{show("log");await loadLog();const f=$("#sessForm");f.
  window.faOpenShare=async function(p){
   if(!p||p.consent===false||!p.slug||!window.FA_SHARE){showToast("This profile can't be shared yet");return}
   const c=ctx(p);
-  const coarse=window.matchMedia&&matchMedia("(pointer: coarse)").matches;
-  if(coarse&&navigator.share){try{await navigator.share({title:c.title,text:c.title+" on FasciApp",url:c.url});return}catch(e){if(e&&e.name==="AbortError")return}}
   popP=p; popLoc=null; popMode="share";
   box.innerHTML=FA_SHARE.shareSheetHtml({label:c.label,native:typeof navigator.share==="function"});
   box.setAttribute("aria-label","Share this profile");
@@ -1451,8 +1453,6 @@ window.faLogFor=async nm=>{show("log");await loadLog();const f=$("#sessForm");f.
  };
  window.faOpenLocShare=async function(info){
   if(!info||!info.url||!window.FA_SHARE)return;
-  const coarse=window.matchMedia&&matchMedia("(pointer: coarse)").matches;
-  if(coarse&&navigator.share){try{await navigator.share({title:info.title,text:info.title+" on FasciApp",url:info.url});return}catch(e){if(e&&e.name==="AbortError")return}}
   popP=null; popLoc=info; popMode="loc";
   box.innerHTML=FA_SHARE.shareSheetHtml({title:info.sheetTitle,label:info.label,native:typeof navigator.share==="function"});
   box.setAttribute("aria-label",info.sheetTitle||"Share");
@@ -1547,6 +1547,7 @@ window.faLogFor=async nm=>{show("log");await loadLog();const f=$("#sessForm");f.
    const c=popMode==="loc"?popLoc:ctx(popP);
    const chan=t.closest("[data-chan]");
    if(t.closest("[data-copy]")||(chan&&chan.dataset.chan==="copy")){showToast(await copyText(c.url)?"Link copied":"Could not copy the link");return}
+   if(t.closest("[data-app]")){faClosePops();faShareInApp({title:c.title,line:c.line||"",url:c.url,label:c.label||""});return}
    if(t.closest("[data-native]")){try{await navigator.share({title:c.title,text:c.title+" on FasciApp",url:c.url})}catch(err){if(!err||err.name!=="AbortError")showToast("Could not open sharing")}return}
    if(!chan)return;
    if(chan.dataset.chan==="instagram"){const ok=await copyText(c.url); showToast(ok?"Link copied. Paste it into Instagram.":"Copy the link, then paste it into Instagram."); window.open(c.targets.instagram,"_blank","noopener"); return}

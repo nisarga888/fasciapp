@@ -71,7 +71,9 @@ test("the share sheet has the Lab actions and the real account line", () => {
   assert.match(sheet, /WhatsApp/);
   assert.match(sheet, /Email/);
   assert.match(sheet, /data-native/);
-  assert.match(sheet, /Send to my practitioner/);
+  assert.match(sheet, /Share in FasciApp/);
+  assert.match(sheet, /data-app/);
+  assert.equal(/Send to my practitioner|data-pract/.test(sheet), false);
   assert.match(sheet, /QR code/);
   assert.match(sheet, /Shared with you/);
   assert.match(sheet, /fasciapp\.app\/lab\/books\/feel-to-heal/);
@@ -150,5 +152,6 @@ test("the app opens the real account form for a members Lab link", () => {
   assert.match(index, /lab-share\.js\?v=/);
   assert.match(breath, /FA_LAB\.shareBtn\("item:breathing\//);
   assert.match(app, /data-lab-share/);
-  assert.match(app, /Send to my practitioner|data-pract/);
+  assert.equal(/Send to my practitioner|data-pract/.test(app), false);
+  assert.match(app, /faShareInApp\(model\)/);
 });

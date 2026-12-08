@@ -248,11 +248,13 @@ const CHAN = {
 
 function shareSheetHtml(o){
   o = o||{};
-  const native = o.native ? '<button type="button" class="gold ptNative" data-native>Share on this phone</button>' : "";
+  const app = '<button type="button" class="gold ptNative" data-app>Share in FasciApp</button>';
+  const native = o.native ? '<button type="button" class="ghost ptNative" data-native>Share on this phone</button>' : "";
   const btn = (k, cls, label) => '<button type="button" data-chan="'+k+'"><i class="'+cls+'">'+CHAN[k]+"</i>"+label+"</button>";
   const sub = o.sub!=null ? o.sub : "Anyone with the link can open it directly.";
   return '<div class="ptPopTop"><b>'+esc(o.title||"Share this profile")+'</b><button type="button" class="ptPopX" data-popx aria-label="Close">✕</button></div>'
     +'<p class="ptPopSub">'+esc(sub)+"</p>"
+    +app
     +'<div class="ptLink"><b>'+esc(o.label||"")+'</b><button type="button" data-copy>Copy</button></div>'
     +native
     +'<div class="ptShareGrid">'
