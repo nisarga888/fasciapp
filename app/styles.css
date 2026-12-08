@@ -791,7 +791,7 @@ body.peOpen{overflow:hidden}
 .labAuthCard small,.labPreview small{display:block;color:#9fb3b5;line-height:1.35}
 .labAuthEyebrow{color:#5FC9C3!important;font-size:11px;letter-spacing:.6px;text-transform:uppercase}
 .labShareActs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 8px}
-.labShareActs .labNative,.labShareActs .labPract{grid-column:1 / -1}
+.labShareActs .labNative{grid-column:1 / -1}
 .labShareActs button{border:1px solid #C99E6788;background:#0a2a30;color:#F3EDE4;border-radius:12px;padding:10px;font:inherit;font-weight:700}
 .labQr{display:grid;place-items:center;margin:4px 0 8px}
 .labQr canvas{width:180px;height:180px;background:#F3EDE4;border-radius:12px}
@@ -1547,3 +1547,26 @@ button.csAct{display:block;width:100%;min-height:48px;margin:0 0 10px;border-rad
 .cpChip.lk{background:#C99E6722;border-color:#C99E67;color:#C99E67}.cpChip.mem{background:#5FC9C318;border-color:#5FC9C366;color:#5FC9C3}
 .cpX{width:18px;height:18px;border-radius:50%;border:0;padding:0;font:700 11px/18px var(--font);background:#C99E67;color:#02191E;display:inline-flex;align-items:center;justify-content:center}.cpChip.mem .cpX{background:#5FC9C3}
 .cpGd{background:#0e3338;border:1px solid #C99E6744;border-radius:12px;padding:9px 11px;margin:8px 0 0;font-size:12.5px;color:#d9d3ca;line-height:1.4}.cpGd b{display:block;color:#C99E67;font-size:12px;margin:0 0 2px}
+/* v0.23.359 Share in FasciApp */
+.labApp{display:block;width:100%;margin:0 0 12px}
+.saBox .labPreview{margin:6px 0 10px}
+.saFind{margin:0 0 8px}
+.saSel{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.saChip{border:1px solid #C99E67;background:#C99E6722;color:#F3EDE4;border-radius:999px;padding:5px 10px;font-size:13px;font-weight:600;line-height:1.2}
+.saList{max-height:34dvh;min-height:84px;overflow:auto;-webkit-overflow-scrolling:touch;margin:0 0 10px}
+.saHint{margin:14px 2px;font-size:14px}
+.saRow{padding-right:8px}
+.saRow .saWho{flex:1;min-width:0;display:block;text-align:left}
+.saRow .saWho b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.saRow .saWho small{display:block;color:#C99E67;font-size:12px;font-weight:600;margin-top:1px}
+.saTick{flex:none;width:24px;height:24px;border-radius:50%;border:1px solid #C99E6788;display:grid;place-items:center;font-style:normal;font-size:14px;font-weight:700;color:#02191E}
+.saRow.on .saTick{background:#C99E67;border-color:#C99E67}
+.saNote{width:100%;box-sizing:border-box;margin:0 0 10px;font-size:16px;padding:11px 12px;border-radius:12px;border:1px solid #C99E6755;background:#0a2a30;color:#F3EDE4}
+.saErr{margin:0 0 10px;color:#f1b3a4;font-size:13px}
+.saSend{display:block;width:100%;margin:0}
+.saSend:disabled{opacity:.45;cursor:default}
+.tkCard .shThumb{width:48px;height:48px;border-radius:8px;object-fit:cover;flex:none}
+.tkCard .shNote{display:block;margin-top:3px;font-size:13px;color:#02191E;line-height:1.3;overflow-wrap:anywhere}
+.bub.card{border:0}
+.tkCard.shCard small{display:block;text-align:left;margin:2px 0 0;color:#5c6b6c;opacity:1}
+.tkCard.shCard b{text-align:left}

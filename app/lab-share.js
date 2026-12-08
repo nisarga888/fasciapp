@@ -171,14 +171,46 @@ function sheetHtml(model){
   const native = model.native ? '<button type="button" class="gold big1 labNative" data-native>Share</button>' : "";
   return '<div class="ptPopTop"><b>Share</b><button type="button" class="ptPopX" data-popx aria-label="Close">✕</button></div>'
     + '<div class="labPreview">' + previewHtml(model) + "</div>"
+    + '<button type="button" class="gold big1 labApp" data-app>Share in FasciApp</button>'
     + '<div class="ptLink"><b>' + esc(model.label || "") + '</b><button type="button" data-copy>Copy link</button></div>'
     + '<div class="labShareActs">'
     + '<button type="button" data-chan="whatsapp">WhatsApp</button>'
     + '<button type="button" data-chan="email">Email</button>'
     + native
-    + '<button type="button" class="outline labPract" data-pract>Send to my practitioner</button>'
     + "</div>"
     + '<div class="labQr"><canvas width="180" height="180" aria-label="QR code for this Lab link"></canvas></div>';
+}
+/* Share in FasciApp. A share travels as a normal inbox message:
+   line 1 title, line 2 a fasciapp.app link, line 3 an optional short note. */
+const SHARE_URL = /^https:\/\/fasciapp\.app(?:\/[A-Za-z0-9._~%+-]+){1,5}(?:\?[A-Za-z0-9=&._~%+-]{0,160})?$/;
+function oneLine(s, n){ return String(s == null ? "" : s).replace(/\s+/g, " ").trim().slice(0, n); }
+function shareBody(model, note){
+  model = model || {};
+  const link = String(model.url || "").trim();
+  const title = oneLine(model.title, 120) || "FasciApp";
+  const extra = oneLine(note, 200);
+  return title + "\n" + link + (extra ? "\n" + extra : "");
+}
+function shareType(url, isProfile){
+  const path = String(url || "").replace(/^https:\/\/fasciapp\.app\/?/, "").split("?")[0].split("/").filter(Boolean);
+  if (!path.length) return "FasciApp";
+  if (path[0] === "lab") {
+    const sec = path[1] || "";
+    if (sec === "breathing") return path[2] === "gifts" ? "Breathe Now" : "Breathing practice";
+    return { books: "Book", watch: "Video", listen: "Listen", courses: "Course", live: "Live session", mood: "Mood Shift", journey: "Breath Journey", journal: "Journal", quote: "Quote" }[sec] || "Fascia Lab";
+  }
+  if (path[0] === "p" && path[2] === "toolkit") return "Toolkit";
+  if (path.length === 1) return typeof isProfile === "function" ? (isProfile(path[0]) ? "Practitioner" : "Place") : "Practitioner";
+  return "Place";
+}
+function shareNote(body, isProfile){
+  const lines = String(body || "").split("\n");
+  if (lines.length < 2 || lines.length > 3) return null;
+  const title = oneLine(lines[0], 160);
+  const url = String(lines[1] || "").trim();
+  const note = oneLine(lines[2], 200);
+  if (!title || !SHARE_URL.test(url)) return null;
+  return { title, url, note, type: shareType(url, isProfile) };
 }
 function ogDesc(row){
   if (!row) return "Practices, books, videos and live sessions in the Fascia Lab.";
@@ -244,6 +276,6 @@ function ogFiles(cat){
 return {
   SECTIONS, COURSE_SLUG, slugify, catalog, find, sectionOf, url, needsAccount, gateLine, loginLine,
   coverSrc, coverAbs, leaked, channels, shareBtn, shareIconHtml: () => ICON, previewHtml, authCardHtml,
-  sheetHtml, ogDesc, ogPage, ogFiles, esc
+  sheetHtml, shareBody, shareNote, shareType, ogDesc, ogPage, ogFiles, esc
 };
 });
