@@ -621,7 +621,7 @@ window.faSession=faSession;
 window.faAuthFor=(up,id)=>{pendingBreath=id||"lab";pendingChat=null;setMode(!!up);show("auth")};
 // ===== Inbox (lazy): inbox.js loads only when Inbox or a Message button is opened =====
 let msgUid=null,lastPull=0,inboxP=null,lastBadge=0;
-function loadInbox(){if(!inboxP)inboxP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="inbox.js?v=0.23.360";s.onload=()=>res(window.FA_INBOX);s.onerror=e=>{inboxP=null;rej(e)};document.head.appendChild(s)});return inboxP}
+function loadInbox(){if(!inboxP)inboxP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="inbox.js?v=0.23.361";s.onload=()=>res(window.FA_INBOX);s.onerror=e=>{inboxP=null;rej(e)};document.head.appendChild(s)});return inboxP}
 async function openChat(id,session){if(!(me||await faSession())){showGate("msg",id);return}pendingChat=null;loadInbox().then(I=>I.openChat(id,session)).catch(()=>showToast("Could not open messages"))}
 function closeChat(){if(window.FA_INBOX)FA_INBOX.closeChat()}
 function msgDir(on){["msgFindWrap","msgDir","msgAz"].forEach(id=>{const n=document.getElementById(id);if(n)n.hidden=!on});if(!on){const c=$("#convs");if(c)c.hidden=false}}
@@ -660,7 +660,7 @@ function faLabLink(row){closeVideo();const d=document.createElement("div");d.id=
 function faLabPlay(row){if(!row)return;if(row.kind==="breath"&&window.FasciBreath){FasciBreath.openIntro(row.id);return}if(row.kind==="video"&&row.id){openVideo(ytId(row.id)||row.id,row.title);return}if(row.kind==="course"){const c=LAB_COURSES.find(q=>q.k===row.id);if(c)labCourse(c);return}if(row.href)faLabLink(row)}
 function faCopyText(text){const fb=()=>{const ta=document.createElement("textarea");ta.value=text;ta.readOnly=true;ta.style.position="fixed";ta.style.left="-999px";document.body.appendChild(ta);ta.select();try{document.execCommand("copy")}catch(e){}ta.remove()};if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(text).catch(fb);fb();return Promise.resolve()}
 let shareAppP=null;
-function loadShareApp(){if(!shareAppP)shareAppP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="share-app.js?v=0.23.360";s.onload=()=>res(window.FA_SHARE_APP);s.onerror=e=>{shareAppP=null;rej(e)};document.head.appendChild(s)});return shareAppP}
+function loadShareApp(){if(!shareAppP)shareAppP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="share-app.js?v=0.23.361";s.onload=()=>res(window.FA_SHARE_APP);s.onerror=e=>{shareAppP=null;rej(e)};document.head.appendChild(s)});return shareAppP}
 async function faShareInApp(model){if(!model||!model.url)return;if(!(me&&me.user_id)&&!(await faSession())){if(window.faOpenLogin)faOpenLogin("Log in to share this in FasciApp.");return}loadShareApp().then(M=>M.open(model)).catch(()=>showToast("Could not open sharing"))}
 window.faShareInApp=faShareInApp;
 async function faNativeShare(model,pract){const data={title:model.title,text:model.title+" on FasciApp",url:model.url};if(navigator.share){try{await navigator.share(data);return}catch(e){if(e&&e.name==="AbortError")return}}await faCopyText(model.url);showToast("Link copied")}
