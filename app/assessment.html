@@ -54,7 +54,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold)}textarea{min-he
 .draftActs .later{background:transparent;color:var(--gold);border:1px solid var(--gold);box-shadow:none}
 .linkish{width:auto;background:none;color:var(--mut);box-shadow:none;padding:6px 0;font-size:13px;font-weight:600}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:40;background:#0a2a30;color:var(--tx);border:1px solid var(--gold);border-radius:999px;padding:8px 14px;font-size:14px;white-space:nowrap}
-body.scanSteps .sec{display:none}body.scanSteps .sec.show{display:block}body.scanSteps #steps,body.scanSteps #go{display:none}
+body.scanSteps #steps{display:none}
 button{width:100%;font:inherit;font-size:16px;font-weight:600;padding:15px;border-radius:28px;border:0;background:linear-gradient(90deg,#d8b07a,#C99E67);color:var(--bg);cursor:pointer;box-shadow:0 6px 20px #c99e6740}
 button:disabled{opacity:.6}.msg{text-align:center;font-size:14px;margin-top:8px;color:var(--mut)}
 .consent{display:flex;gap:10px;font-size:13px;color:var(--mut);line-height:1.45;margin-top:16px}.consent input{width:auto;flex:none;margin-top:3px;accent-color:var(--gold)}
@@ -72,11 +72,12 @@ button:disabled{opacity:.6}.msg{text-align:center;font-size:14px;margin-top:8px;
 .ftin{display:grid;grid-template-columns:1fr 1fr;gap:5px}.ftin input{min-width:0;padding-left:8px;padding-right:4px}
 body:not(.imp) .unI,body.imp .unM{display:none}
 /* v0.23.205 support line */.faHelp{text-align:center;font-size:12.5px;color:#9fb3b5;margin:18px 0 6px}.faHelp a{color:#C99E67;text-decoration:none;border-bottom:1px solid #c99e6766}@media print{.faHelp{display:none!important}}
+.oneNote{margin:6px 0 2px;color:var(--mut);font-size:13.5px;line-height:1.4}
 </style></head><body><div class="wrap" id="form">
 <div class="top"><a href="./" id="back">← FasciApp</a><a href="assessment-results.html">Records →</a></div>
 <nav class="steps" id="steps"><a class="on"><b>1</b>Intake<small>Form · summary</small></a><a class="off" data-s="#bbtrs"><b>2</b>Breathwork<small>BBTRS · plan</small></a><a class="off" data-s="#mer"><b>3</b>MER<small>Myofascial · plan</small></a></nav>
 <div class="hero"><div class="k">Fascia Lab</div><h1>Body Assessment</h1><p>Three photos and a short intake. Together they help plan each session around the whole body.</p></div>
-<div id="scanProg" class="scanProg" hidden><div class="spTop"><span id="spWith"></span><b id="spStep">Step 1 of 7</b></div><div class="spBars" id="spBars"></div><h2 id="spName">Client &amp; photos</h2><button type="button" id="sendClient" class="sendClient" hidden>Send to client</button><button type="button" id="draftDel" class="linkish" hidden>Delete draft</button></div>
+<div id="scanProg" class="scanProg" hidden><div class="spTop"><span id="spWith"></span><b id="spStep">Step 1 of 7</b></div><p class="oneNote">All questions on one page. Your progress saves as you go.</p><button type="button" id="sendClient" class="sendClient" hidden>Send to client</button><button type="button" id="draftDel" class="linkish" hidden>Delete draft</button></div>
 <div id="toast" class="toast" hidden>Saved · you can continue anytime</div>
 <div class="who" id="who">Checking sign-in…</div>
 
@@ -179,7 +180,7 @@ body:not(.imp) .unI,body.imp .unM{display:none}
 <p class="faHelp">Need help? <a href="mailto:hello@fasciapp.app">hello@fasciapp.app</a></p>
 </div>
 <div class="done" id="done"><h2>Assessment saved ✓</h2><p style="color:var(--mut)">Stored privately in your account.</p><button onclick="location.reload()" style="max-width:280px;margin-top:20px">New assessment</button></div>
-<div class="bar" id="bar"><div class="draftActs" id="draftActs" hidden><button type="button" class="later" id="saveLater">Save &amp; finish later</button><button type="button" id="nextStep">Next</button></div><div><button id="go">Save &amp; next: Breathwork →</button><div class="msg" id="msg"></div></div></div>
+<div class="bar" id="bar"><div class="draftActs" id="draftActs"><button type="button" class="later" id="saveLater" hidden>Save &amp; finish later</button><button id="go">Save &amp; next: Breathwork →</button></div><div class="msg" id="msg"></div></div>
 <script>try{localStorage.setItem("faScanSeen","1")}catch(e){}</script><script src="config.js?v=0.23.133"></script><script src="track.js?v=0.23.133"></script>
 <script src="gifts.js?v=0.23.191"></script><script src="vendor/supabase-js-2.118.0.min.js"></script><script src="session.js?v=0.23.297"></script>
 <script>
@@ -191,7 +192,7 @@ const files={};
 ["front","side","back"].forEach(v=>{const l=document.createElement("label");l.className="ph";l.innerHTML=sil(v)+'<span>'+v[0].toUpperCase()+v.slice(1)+'</span><small class="tp">Tap to add</small><input type="file" accept="image/*"><div class="er"></div>';
  const er=l.querySelector(".er");
  const take=f=>{er.textContent="";if(!f)return;if(f.type&&!/^image\//.test(f.type)){er.textContent="Please choose an image (JPG or PNG).";return}
-  const u=URL.createObjectURL(f),t=new Image();t.onload=()=>{files[v]=f;let i=l.querySelector("img");if(!i){i=document.createElement("img");l.prepend(i);const d=document.createElement("div");d.className="t";d.textContent=v+" ✓ tap to replace";l.append(d)}i.src=u;l.classList.add("ok")};
+  const u=URL.createObjectURL(f),t=new Image();t.onload=()=>{files[v]=f;let i=l.querySelector("img");if(!i){i=document.createElement("img");l.prepend(i);const d=document.createElement("div");d.className="t";d.textContent=v+" ✓ tap to replace";l.append(d)}i.src=u;l.classList.add("ok");try{$("#photos").dispatchEvent(new Event("input",{bubbles:true}))}catch(e){}};
   t.onerror=()=>{URL.revokeObjectURL(u);er.textContent="This photo format (e.g. HEIC) can't be opened here. Please use JPG or PNG."};t.src=u};
  l.querySelectorAll("input").forEach(n=>n.onchange=e=>{take(e.target.files[0]);e.target.value=""});
  ["dragenter","dragover"].forEach(x=>l.addEventListener(x,e=>{e.preventDefault();l.classList.add("dg")}));
@@ -232,17 +233,15 @@ const kept={front:"",side:"",back:""};let draftId=new URLSearchParams(location.s
 const STEP_NAMES=["Client & photos","Why they're here","Where it is felt","Tension & history","Body & daily life","Breath & gifts","Health & the reading"];
 const ck=n=>(n||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ł/g,"l").replace(/Ł/g,"L").trim().replace(/\s+/g," ").toLowerCase();
 let toastT;function toast(s){const t=$("#toast");if(!t)return;t.textContent=s;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2400)}
-function showStep(n){stepN=Math.max(1,Math.min(7,n));$$(".sec[data-step]").forEach(s=>s.classList.toggle("show",+s.dataset.step===stepN));
- const bars=$("#spBars");if(bars)bars.innerHTML=[1,2,3,4,5,6,7].map(i=>'<i class="'+(i<=stepN?"on":"")+'"></i>').join("");
- const lab=$("#spStep");if(lab)lab.textContent="Step "+stepN+" of 7";const nm=$("#spName");if(nm)nm.textContent=STEP_NAMES[stepN-1];
- const next=$("#nextStep");if(next)next.textContent=stepN===7?"Finish":"Next";
+function showAll(){
+ const bars=$("#spBars");if(bars)bars.hidden=true;
+ const lab=$("#spStep");if(lab)lab.hidden=true;
  const who=$("#client_name").value.trim();const w=$("#spWith");if(w)w.textContent=who?("With "+who+" · in person"):"In person";
- const send=$("#sendClient");if(send)send.hidden=stepN!==1;
- try{scrollTo(0,0)}catch(e){}}
+ const send=$("#sendClient");if(send)send.hidden=false;}
 const shrinkWebp=f=>new Promise(res=>{const im=new Image();im.onload=()=>{const s=Math.min(1,1400/Math.max(im.width||1,im.height||1)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(im.width*s));c.height=Math.max(1,Math.round(im.height*s));c.getContext("2d").drawImage(im,0,0,c.width,c.height);c.toBlob(b=>res(b||f),"image/webp",.72)};im.onerror=()=>res(f);im.src=URL.createObjectURL(f)});
 function fillDraft(d){const data=Object.assign({},d.data||{});$$("[data-k]").forEach(el=>{const k=el.dataset.k,v=data[k];if(v==null)return;if(el.classList.contains("chips")){const a=[].concat(v);el.querySelectorAll("input").forEach(i=>i.checked=a.includes(i.value))}else{el.value=v;if(el.type==="range"&&el.nextElementSibling)el.nextElementSibling.value=v}});
  const PT=((data.gifts||{}).answers)||{};for(const q in PT){const x=document.querySelector('#pqs input[name="pq_'+q+'"][value="'+PT[q]+'"]');if(x)x.checked=true}if(window.FA_unitsRefresh)FA_unitsRefresh();try{gUpd()}catch(e){}$("#warn").classList.toggle("on",!!(data.red_flags||[]).length)}
-async function saveDraft(silent){if(!ready||!user||EID||saving)return false;const name=$("#client_name").value.trim();if(!name){msg("Add the client name first.");showStep(1);return false}
+async function saveDraft(silent){if(!ready||!user||EID||saving)return false;const name=$("#client_name").value.trim();if(!name){msg("Add the client name first.");try{$("#client_name").scrollIntoView({block:"center"})}catch(e){}return false}
  saving=true;try{
   if(!draftId){const ins=await sb.from("assessment_drafts").insert({owner_id:user.id,client_name:name.slice(0,80),client_key:ck(name),step:stepN,step_count:7,data:collect()}).select("id").single();if(ins.error)throw ins.error;draftId=ins.data.id;const u=new URL(location.href);u.searchParams.set("draft",draftId);history.replaceState({},"",u.pathname+u.search)}
   for(const v of ["front","side","back"]){if(!files[v])continue;const p=user.id+"/"+draftId+"/"+v+".webp";const up=await sb.storage.from("assessment-photos").upload(p,await shrinkWebp(files[v]),{contentType:"image/webp",upsert:true});if(up.error)throw up.error;kept[v]=p;files[v]=null}
@@ -266,22 +265,32 @@ async function openSend(){if(!user)return;let credits=null,slug="";try{const st=
   if(b.dataset.send==="copy"){const done=()=>toast("Link copied");if(navigator.clipboard)navigator.clipboard.writeText(url).then(done).catch(done);else done()}});
 }
 $("#sendClient").onclick=()=>openSend();
-async function startSteps(){document.body.classList.add("scanSteps");$("#scanProg").hidden=false;$("#draftActs").hidden=false;$(".hero h1").textContent="Body Scan";
+async function startSteps(){document.body.classList.add("scanSteps");$("#scanProg").hidden=false;$("#saveLater").hidden=false;$("#go").textContent="Finish · Breathwork →";$(".hero h1").textContent="Body Scan";
  const cn=new URLSearchParams(location.search).get("client")||"";if(cn&&!$("#client_name").value)$("#client_name").value=cn.slice(0,80);
  const back=$("#back");if(back&&$("#client_name").value){back.textContent="← "+$("#client_name").value.trim();back.href="./?go="+encodeURIComponent("client:"+ck($("#client_name").value))}
  if(draftId){const r=await sb.from("assessment_drafts").select("*").eq("id",draftId).maybeSingle();draftRow=r.data;
   if(draftRow&&draftRow.assessment_id){location.replace("assessment-results.html?id="+draftRow.assessment_id+"#bbtrs");return}
   if(draftRow){$("#client_name").value=draftRow.client_name||$("#client_name").value;fillDraft(draftRow);["front","side","back"].forEach(v=>{kept[v]=draftRow["photo_"+v]||""});for(const v of ["front","side","back"])if(kept[v]){const pic=await sb.storage.from("assessment-photos").createSignedUrl(kept[v],3600);if(pic.data)setImg(v,pic.data.signedUrl)}stepN=draftRow.step||1;$("#draftDel").hidden=false}}
- showStep(stepN);ready=true}
-$("#saveLater").onclick=()=>saveDraft(false);
-$("#nextStep").onclick=async()=>{if(stepN<7){const ok=await saveDraft(true);if(!ok)return;showStep(stepN+1);return}if(!(await saveDraft(true))&&!EID)return;if($("#go").onclick)$("#go").onclick()};
+ showAll();ready=true;
+  const onEdit=e=>{if(e&&e.target&&e.target.id==="client_name")showAll();dirty=true;clearTimeout(autoT);autoT=setTimeout(autosave,2500)};
+  ["input","change"].forEach(ev=>{$("#form").addEventListener(ev,onEdit)});
+  addEventListener("pagehide",()=>{if(dirty)autosave()});
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&dirty)autosave()})
+ const backLink=$("#back");if(backLink)backLink.addEventListener("click",e=>{if(!dirty||!$("#client_name").value.trim())return;e.preventDefault();clearTimeout(autoT);closeSave=true;autosave()})
+}
+ let dirty=false,autoT=0,closeSave=false;
+const goBack=()=>{const b=$("#back");return b&&b.getAttribute("href")||"./"};
+ async function autosave(){clearTimeout(autoT);if(!dirty)return;if(!$("#client_name").value.trim())return;
+  dirty=false;if(saving){dirty=true;autoT=setTimeout(autosave,1500);return}const ok=await saveDraft(true);if(!ok){dirty=true;autoT=setTimeout(autosave,8000)}else if(closeSave)location.href=goBack()
+   else toast("Autosaved · you can continue anytime")}
+$("#saveLater").onclick=async()=>{if(!$("#client_name").value.trim()){msg("Add the client name first.");try{$("#client_name").scrollIntoView({block:"center"})}catch(e){}}else{clearTimeout(autoT);dirty=false;const ok=await saveDraft(false);if(ok)location.href=goBack()}};
 $("#draftDel").onclick=async()=>{if(!draftId||!confirm("Delete this draft? Photos in it are removed."))return;const paths=["front","side","back"].map(v=>kept[v]).filter(Boolean);if(paths.length)await sb.storage.from("assessment-photos").remove(paths);await sb.from("assessment_drafts").delete().eq("id",draftId);const back=$("#back");location.href=back&&back.getAttribute("href")||"./"};
 $("#go").onclick=async()=>{
- if(finishing)return;finishing=true;
+ if(finishing)return;finishing=true;dirty=false;clearTimeout(autoT);
  if(!user){finishing=false;return msg("Please sign in to FasciApp first.");}
  if(draftRow&&draftRow.assessment_id){location.href="assessment-results.html?id="+draftRow.assessment_id+"#bbtrs";return}
  if(!$("#consent").checked){finishing=false;return msg("Please tick the consent box at the end.");}
- if(!rec&&["front","side","back"].some(v=>!files[v]&&!kept[v])){finishing=false;return (msg("Please add all three photos."),showStep(1));}
+ if(!rec&&["front","side","back"].some(v=>!files[v]&&!kept[v])){finishing=false;return (msg("Please add all three photos at the top of the page."),(()=>{try{$("#photos").scrollIntoView({block:"center",behavior:"smooth"})}catch(e){}})());}
  const b=$("#go");b.disabled=true;b.textContent="Saving privately…";
  try{let id2;const id=rec?rec.id:crypto.randomUUID(),d=collect(),row={id,owner_id:user.id,client_name:$("#client_name").value.trim()||null,data:d,red_flags:d.red_flags||[]};delete d.red_flags;
   if(rec){row.id=id2=rec.id;row.owner_id=rec.owner_id}const rid=row.id;
@@ -290,7 +299,7 @@ $("#go").onclick=async()=>{
   else{const {error}=await sb.from("assessments").insert(row);if(error)throw error;draftRow=draftRow||{};draftRow.assessment_id=id;if(draftId)await sb.from("assessment_drafts").update({assessment_id:id,updated_at:new Date().toISOString()}).eq("id",draftId)}
   window.FA_ph&&FA_ph(rec?"assessment_updated":"assessment_submitted",{});if(!rec)ev("assessment_saved",{});
   b.textContent="Saved ✓";document.body.classList.add("leave");setTimeout(()=>location.href="assessment-results.html?id="+id+(rec?"#intake":"#bbtrs"),480);
- }catch(e){finishing=false;if(/SCAN_LIMIT/.test(e.message||"")){$("#msg").innerHTML='No scans left. <a style="color:var(--gold)" href="/scan/#pricing">Choose a plan →</a>';b.textContent="No scans left";return}msg("Could not save: "+(e.message||e));b.disabled=false;b.textContent="Save & next: Breathwork →"}};
+ }catch(e){finishing=false;if(/SCAN_LIMIT/.test(e.message||"")){$("#msg").innerHTML='No scans left. <a style="color:var(--gold)" href="/scan/#pricing">Choose a plan →</a>';b.textContent="No scans left";return}msg("Could not save: "+(e.message||e));b.disabled=false;b.textContent="Finish · Breathwork →"}};
 })();
 </script><script>/* v0.23.168 back to Calendar & clients or the client */(function(){function b(){try{var r=JSON.parse(sessionStorage.getItem("fa_ret")||"null");if(!r)return;var a=document.getElementById("back")||document.querySelector('a[href="./"]');if(a){a.href="./?go="+encodeURIComponent(r.go);a.textContent="← "+r.label}}catch(e){}}b();addEventListener("DOMContentLoaded",b);setTimeout(b,1200)})();</script><script>/* v0.23.204: height/weight unit toggle. Always stores metric (height_cm whole, weight_kg 1 decimal). */
 (()=>{const g=i=>document.getElementById(i),KEY="fa_units",hCm=g("hCm"),wKg=g("wKg"),hFt=g("hFt"),hIn=g("hIn"),wLb=g("wLb");
