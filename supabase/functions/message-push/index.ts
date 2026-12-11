@@ -133,15 +133,22 @@ function letter(title: string, rows: string[], link: string) {
 
 async function sessionLine(admin: ReturnType<typeof createClient>, sender: string, recipient: string, bookingId: string) {
   const zone = await admin.from("practitioner_availability").select("tz,city_label").eq("user_id", sender).maybeSingle();
-  const tz = zone.data?.tz || "UTC";
-  const city = String(zone.data?.city_label || "").trim();
+  let tz = zone.data?.tz || "UTC";
+  let city = String(zone.data?.city_label || "").trim();
   const found = bookingId
-    ? await admin.from("booking_requests").select("starts_at,session_minutes,modality").eq("id", bookingId).maybeSingle()
-    : await admin.from("booking_requests").select("starts_at,session_minutes,modality").eq("practitioner_id", sender).eq("client_user_id", recipient).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    ? await admin.from("booking_requests").select("starts_at,session_minutes,modality,location").eq("id", bookingId).maybeSingle()
+    : await admin.from("booking_requests").select("starts_at,session_minutes,modality,location").eq("practitioner_id", sender).eq("client_user_id", recipient).order("created_at", { ascending: false }).limit(1).maybeSingle();
   const row = found.data;
   if (!row || !row.starts_at) return "";
+  const location = String(row.location || "").trim();
+  if (location) {
+    city = location;
+    const places = await admin.rpc("fa_booking_locations", { p_user: sender });
+    const hit = (Array.isArray(places.data) ? places.data : []).find((l: { label?: string }) => String(l?.label || "") === location);
+    if (hit?.tz) tz = String(hit.tz);
+  }
   const when = whenLine(row.starts_at, tz, city);
-  return [when, row.session_minutes ? row.session_minutes + " min" : "", row.modality || ""].filter(Boolean).join(" · ");
+  return [when, row.session_minutes ? row.session_minutes + " min" : "", row.modality || "", location ? "Location: " + location : ""].filter(Boolean).join(" · ");
 }
 
 Deno.serve(async (req) => {
@@ -181,12 +188,13 @@ Deno.serve(async (req) => {
 });
 
 async function plannedLine(admin: ReturnType<typeof createClient>, sessionId: string) {
-  const row = await admin.from("planned_sessions").select("starts_at,modality,tz,practitioner_id").eq("id", sessionId).maybeSingle();
+  const row = await admin.from("planned_sessions").select("starts_at,modality,tz,practitioner_id,location").eq("id", sessionId).maybeSingle();
   const data = row.data;
   if (!data?.starts_at) return "";
   const zone = await admin.from("practitioner_availability").select("city_label").eq("user_id", data.practitioner_id).maybeSingle();
-  const when = whenLine(data.starts_at, data.tz || "UTC", String(zone.data?.city_label || ""));
-  return [when, data.modality || ""].filter(Boolean).join(" · ");
+  const location = String(data.location || "").trim();
+  const when = whenLine(data.starts_at, data.tz || "UTC", location || String(zone.data?.city_label || ""));
+  return [when, data.modality || "", location ? "Location: " + location : ""].filter(Boolean).join(" · ");
 }
 
 async function mailClient(admin: ReturnType<typeof createClient>, sender: string, recipient: string, messageId: string, previewBody: string) {
