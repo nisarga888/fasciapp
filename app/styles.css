@@ -1570,7 +1570,7 @@ button.csAct{display:block;width:100%;min-height:48px;margin:0 0 10px;border-rad
 .bub.card{border:0}
 .tkCard.shCard small{display:block;text-align:left;margin:2px 0 0;color:#5c6b6c;opacity:1}
 .tkCard.shCard b{text-align:left}
-/* Multi-location 4-week booking + Calendar Sync (v0.23.363) */
+/* Multi-location 4-week booking + Calendar Sync (v0.23.364) */
 .bkTop{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
 .bkTop>div>b{font-size:16.5px}
 .bkTop .bkMeta{margin:2px 0 0}
@@ -1629,3 +1629,12 @@ button.csAct{display:block;width:100%;min-height:48px;margin:0 0 10px;border-rad
 .bkPlan .bkD.other i{text-decoration:none}
 .bkEdit .bkPlanBody{margin:0 0 8px}
 .bkEdit .bkZones summary{color:#C99E67}
+/* Client overview + clickable session timeline (v0.23.364) */
+.clOv{margin:0 0 12px;border-color:#C99E6755}.ovH{display:flex;align-items:center;gap:8px}.ovH b{flex:1;font-family:Georgia,serif;font-weight:400;font-size:20px;color:#C99E67}
+.ovR{margin-top:8px}.ovR small{display:block;color:#9fb3b5;font-size:11px;letter-spacing:.08em;text-transform:uppercase}.ovR p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}.ovR p.none{color:#6f8a8d;font-style:italic}
+#ovForm{display:flex;flex-direction:column;gap:8px}#ovForm label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#9fb3b5}#ovForm input,#ovForm textarea,#seT{font-size:16px;width:100%;box-sizing:border-box}#ovForm textarea{resize:vertical}.ovBt{display:flex;gap:8px}
+.slTap{width:100%;box-sizing:border-box;text-align:left;color:inherit;font:inherit;cursor:pointer;align-items:center}.slTap>div{flex:1;min-width:0}.slTap:active,.slTap:hover{border-color:#C99E67}.slTap .fpAr{color:#C99E67;font-size:22px}
+.slBd{font-style:normal;display:inline-block;font-size:11px;font-weight:700;border-radius:8px;padding:2px 7px;vertical-align:1px;border:1px solid #ffffff22;color:#9fb3b5}.slBd.up{color:#02191E;background:#C99E67;border-color:#C99E67}.slBd.done{color:#9fd3c4;border-color:#9fd3c455}.slBd.req{color:#C99E67;border-color:#C99E67}
+.slLoc{color:#C99E67!important}.slRow .slPv{margin-top:4px;color:#d7e2e0;overflow-wrap:anywhere}.slRow .slPv.none{color:#6f8a8d;font-style:italic}
+.seBox{margin:6px 0 12px}.seR{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid #ffffff14}.seR small{width:92px;color:#9fb3b5}.seR span{flex:1;overflow-wrap:anywhere}
+#seF{display:flex;flex-direction:column;gap:8px}#seF label{font-size:14px}#seT{resize:vertical;min-height:120px}.seSt{min-height:18px;margin:0;color:#9fd3c4}.seGo{display:block;text-align:center;color:#C99E67;margin:12px 0 4px}

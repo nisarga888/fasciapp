@@ -1,6 +1,6 @@
 /* v0.23.282 Session times use the device IANA zone. The stored instant is UTC. */
 (function(){
-const BUILD="0.23.363";function browserTz(){try{const z=Intl.DateTimeFormat().resolvedOptions().timeZone;return z&&z.length<80?z:"UTC"}catch(e){return "UTC"}}try{window.FA_BUILD=BUILD}catch(e){}const faU=()=>{try{return me}catch(e){return window.faMe}};let soonOpen=false,vm="month",C=null,list=[],loaded=false,sel=null,wk0=null,editId=null;
+const BUILD="0.23.364";function browserTz(){try{const z=Intl.DateTimeFormat().resolvedOptions().timeZone;return z&&z.length<80?z:"UTC"}catch(e){return "UTC"}}try{window.FA_BUILD=BUILD}catch(e){}const faU=()=>{try{return me}catch(e){return window.faMe}};let soonOpen=false,vm="month",C=null,list=[],loaded=false,sel=null,wk0=null,editId=null;
 const q=s=>document.querySelector(s),E=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function sb(){if(window.scanSb)return window.scanSb;if(!C){const c=window.FASCIAPP_CONFIG||{};C=window.supabase.createClient(c.SUPABASE_URL,c.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:false,detectSessionInUrl:false,storage:window.localStorage,storageKey:"fasciapp-auth"}})}return C}
 function parts(d,zone){return FA_TZ.partsIn(d,zone||browserTz())}
@@ -151,14 +151,15 @@ window.faHub=function(k,arg){const cur=(document.querySelector(".screen.active")
  const key=k+(k==="clients"?":"+(arg===undefined?null:arg):"");const y=hubScr[key]||0;const go=()=>{M.scrollTop=y};requestAnimationFrame(()=>requestAnimationFrame(go));setTimeout(go,150);setTimeout(go,400)};
 /* v0.23.161 Clients overview: planned sessions + log entries + scans grouped by client name */
 let cKey=null;const ck=n=>(n||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ł/g,"l").replace(/Ł/g,"L").trim().replace(/\s+/g," ").toLowerCase();
-async function cData(){await load(true);asm=null;await loadAsm();let S=[];try{const r=await sb().from("sessions").select("*").order("date");S=r.data||[]}catch(e){}
+async function cData(){await load(true);asm=null;await loadAsm();let S=[];try{const r=await sb().from("sessions").select("*").order("date");S=r.data||[]}catch(e){}await loadPriv();
  const byP={};list.forEach(p=>byP[p.id]=p);const G={};const g=(n)=>{const k=ck(n);if(!k)return null;return G[k]||(G[k]={k,name:n.trim(),plan:[],log:[],asm:[]})};
  list.forEach(p=>{const c=g(p.client_name);if(c)c.plan.push(p)});
  S.forEach(x=>{const p=x.planned_id&&byP[x.planned_id];const c=g(p?p.client_name:(x.client_name||x.initials));if(c)c.log.push(x)});
  (asm||[]).forEach(a=>{const c=g(a.client_name);if(c)c.asm.push(a)});
+ Object.values(G).forEach(c=>{c.ov=ovMap[c.k]||null;c.req=[]});BR.forEach(r=>{const c=G[ck(r.client_name||r.guest_name)];if(c)c.req.push(r)});
  return Object.values(G).map(c=>{const now=new Date(),d=[...c.plan.filter(p=>p.t<now).map(p=>dkey(p.t)),...c.log.filter(x=>!x.planned_id).map(x=>x.date)].sort();c.n=c.plan.filter(p=>p.t<now).length+c.log.filter(x=>!x.planned_id).length;c.last=d.pop()||"";return c}).sort((a,b)=>(b.last||"").localeCompare(a.last||"")||a.name.localeCompare(b.name))}
 const dd=k=>k?fmt(noon(k),{day:"numeric",month:"short",year:"numeric"}):"—";
-window.faClients=async function(key){if(!faU()){show("auth");return}show("clients");cKey=key===undefined?null:key;const B=q("#clBody");if(!cCache)B.innerHTML='<p class="muted center">Loading…</p>';else paintC(cCache);await window.faAutoLog();await loadScanSt();const C=await cData();const sig=JSON.stringify(C.map(c=>[c.k,c.n,c.last,c.asm.length,c.plan.map(p=>p.id+p.starts_at+(p.note||"")),c.log.map(x=>x.id+(x.comment||""))]));if(cCache&&sig===cSig&&B.dataset.k===String(cKey))return;cCache=C;cSig=sig;paintC(C)};
+window.faClients=async function(key){if(!faU()){show("auth");return}show("clients");cKey=key===undefined?null:key;const B=q("#clBody");if(!cCache)B.innerHTML='<p class="muted center">Loading…</p>';else paintC(cCache);await window.faAutoLog();await loadScanSt();const C=await cData();const sig=JSON.stringify(C.map(c=>[c.k,c.n,c.last,c.asm.length,c.plan.map(p=>p.id+p.starts_at+(p.note||"")),c.log.map(x=>x.id+(x.comment||"")),c.ov&&c.ov.updated_at||"",c.req.map(r=>r.id+r.starts_at)]))+privSig;if(cCache&&sig===cSig&&B.dataset.k===String(cKey))return;cCache=C;cSig=sig;paintC(C)};
 let cCache=null,cSig="";window.faClientsDirty=()=>{cSig=""};
 
 let scanSt=null;
@@ -166,11 +167,51 @@ async function loadScanSt(){try{const {data}=await sb().rpc("fa_scan_status");sc
 function scanAllowed(d){if(!d)return true;return !!(d.admin||d.active||(d.trial_remaining||0)>0)}
 function scanLeft(d){if(!d)return "";if(d.admin||(d.active&&d.plan!=="single"))return "Unlimited";const n=d.trial_remaining||0;return n+" credit"+(n===1?"":"s")+" left"}
 function personIni(n){const p=String(n||"").trim().split(/\s+/).filter(Boolean).slice(0,2);return p.map(w=>w.charAt(0).toUpperCase()+".").join(" ")||"—"}
-function logItems(c){
- const cal=c.plan.map(p=>({k:p.starts_at,man:false,when:dd(dkey(p.t))+" · "+slot(p),type:p.modality||"MER",dur:"60 min",note:p.note||""}));
- const man=c.log.filter(x=>!x.planned_id).map(x=>({k:(x.date||"")+"T"+(x.session_time||"12:00"),man:true,when:dd(x.date)+(x.session_time?" · "+x.session_time:""),type:x.session_type||"MER",dur:(x.duration?x.duration+" min":""),note:x.comment||""}));
- return cal.concat(man).sort((a,b)=>String(b.k).localeCompare(String(a.k)));
-}
+
+/* v0.23.364 private client overview + per-session comments (owner-only tables, RLS) */
+let ovMap={},scMap={},BR=[],privSig="";
+async function loadPriv(){ovMap={};scMap={};BR=[];let sg="";try{const [a,b,c]=await Promise.all([sb().from("client_overviews").select("client_key,client_name,main_issue,intention,overview,updated_at"),sb().from("session_comments").select("session_ref,body,updated_at"),sb().rpc("fa_my_booking_requests")]);(a.data||[]).forEach(o=>{ovMap[o.client_key]=o;sg+=o.updated_at});(b.data||[]).forEach(o=>{scMap[o.session_ref]=o;sg+=o.updated_at});BR=Array.isArray(c.data)?c.data.filter(r=>r.status==="requested"||r.status==="suggested"):[]}catch(e){}privSig=sg}
+async function myId(){const u=faU();const i=u&&(u.user_id||u.id);if(i)return i;try{const r=await sb().auth.getSession();return r.data.session.user.id}catch(e){return ""}}
+const clock=()=>new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+function sessItems(c){const now=new Date();const out=[];
+ c.plan.forEach(p=>{const l=c.log.find(x=>x.planned_id===p.id),ref="p:"+p.id,sc=scMap[ref],past=p.t<now;
+  out.push({ref,k:p.starts_at,kind:"plan",p,l,past,type:p.modality||"MER",when:dd(dkey(p.t))+" · "+slot(p),dur:"60 min",loc:p.location||"",status:past?"Completed":"Upcoming",cls:past?"done":"up",comment:(sc&&sc.body)||(l&&l.comment)||"",note:p.note||"",saved:sc&&sc.updated_at||""})});
+ c.log.filter(x=>!x.planned_id).forEach(x=>{out.push({ref:"s:"+x.id,k:(x.date||"")+"T"+(x.session_time||"12:00"),kind:"log",l:x,man:true,past:true,type:x.session_type||"MER",when:dd(x.date)+(x.session_time?" · "+x.session_time:""),dur:x.duration?x.duration+" min":"",loc:"",status:"Completed",cls:"done",comment:x.comment||"",note:"",saved:""})});
+ (c.req||[]).forEach(r=>{const t=new Date(r.starts_at),ref="b:"+r.id,sc=scMap[ref];out.push({ref,k:r.starts_at,kind:"req",r,past:false,type:r.modality||"MER",when:dd(dkey(t))+" · "+fmt(t,{hour:"2-digit",minute:"2-digit",timeZone:r.tz||undefined}),dur:r.session_minutes?r.session_minutes+" min":"",loc:r.location||r.city_label||"",status:r.status==="suggested"?"Suggested":"Requested",cls:"req",comment:(sc&&sc.body)||"",note:r.note||"",saved:sc&&sc.updated_at||""})});
+ return out.sort((a,b)=>String(b.k).localeCompare(String(a.k)))}
+function prevTxt(t){t=String(t||"").replace(/\s+/g," ").trim();return t.length>90?t.slice(0,90)+"…":t}
+function sessRow(x){return '<button type="button" class="slRow slTap'+(x.man?" man":"")+'" data-sref="'+E(x.ref)+'" aria-label="Open session '+E(x.when)+'">'+(x.man?'<span class="slMan">Manual</span>':'<span class="slCal" aria-hidden="true">📅</span>')+'<div><b>'+E(x.type)+'</b> <em class="slBd '+x.cls+'">'+x.status+'</em><span>'+E(x.when)+(x.dur?" · "+E(x.dur):"")+'</span>'+(x.loc?'<span class="slLoc">📍 '+E(x.loc)+'</span>':'')+'<small class="slPv'+(x.comment?"":" none")+'">'+(x.comment?'💬 '+E(prevTxt(x.comment)):(x.note?E(prevTxt(x.note)):'Tap to add a comment'))+'</small></div><span class="fpAr" aria-hidden="true">›</span></button>'}
+function ovHtml(c){const o=c.ov||{},f=(l,v)=>'<div class="ovR"><small>'+l+'</small><p'+(v?'':' class="none"')+'>'+(v?E(v):'Not set yet')+'</p></div>';
+ return '<div class="card clOv" id="clOv"><div class="ovH"><b>Client overview</b><button type="button" class="ghost sm" id="ovEd">'+(c.ov?'Edit':'Add')+'</button></div><small class="muted">Private. Only you can see this.</small><div id="ovView">'+f("Main issue",o.main_issue)+f("Intention",o.intention)+f("Overview & general notes",o.overview)+'</div>'
+  +'<form id="ovForm" hidden><label>Main issue<input name="main_issue" maxlength="300" placeholder="What brings them to you"></label><label>Intention<input name="intention" maxlength="500" placeholder="What they want from the work"></label><label>Overview &amp; general notes<textarea name="overview" rows="5" maxlength="4000" placeholder="Background, patterns, anything worth remembering"></textarea></label><p class="msg" id="ovSt" role="status"></p><div class="ovBt"><button type="submit" class="gold sm">Save</button><button type="button" class="ghost sm" id="ovCx">Cancel</button></div></form></div>'}
+function mountOv(c){const box=q("#clOv");if(!box)return;const F=q("#ovForm"),V=q("#ovView"),Bt=q("#ovEd"),St=q("#ovSt");
+ const show=ed=>{F.hidden=!ed;V.hidden=ed;Bt.hidden=ed;if(ed){const o=c.ov||{};F.main_issue.value=o.main_issue||"";F.intention.value=o.intention||"";F.overview.value=o.overview||"";St.textContent="";F.main_issue.focus()}};
+ Bt.onclick=()=>show(true);q("#ovCx").onclick=()=>show(false);
+ F.onsubmit=async e=>{e.preventDefault();const id=await myId();if(!id){St.textContent="Please sign in again.";return}const row={practitioner_id:id,client_key:c.k,client_name:c.name,main_issue:F.main_issue.value.trim(),intention:F.intention.value.trim(),overview:F.overview.value.trim(),updated_at:new Date().toISOString()};
+  St.textContent="Saving…";const r=await sb().from("client_overviews").upsert(row,{onConflict:"practitioner_id,client_key"});if(r.error){St.textContent="Could not save. Try again.";return}
+  c.ov=row;ovMap[c.k]=row;const n=document.createElement("div");n.innerHTML=ovHtml(c);box.replaceWith(n.firstChild);mountOv(c);const s2=q("#ovSt");s2.textContent="Saved ✓ "+clock()}}
+function openSess(c,x){const o=q("#sesDim"),sh=q("#sesSheet");if(o)o.remove();if(sh)sh.remove();
+ const ln=(l,v)=>v?'<div class="seR"><small>'+l+'</small><span>'+E(v)+'</span></div>':'';
+ const link=x.kind==="plan"?'<a href="#" class="seGo" data-op="'+E(x.p.id)+'">Open in calendar</a>':x.kind==="req"?'<a href="#" class="seGo" data-inb="1">Open booking requests</a>':'';
+ const s=sheet("ses",'<div class="grab"></div><div class="calSh"><b>'+E(x.type)+' <em class="slBd '+x.cls+'">'+x.status+'</em></b><button type="button" data-x aria-label="Close">✕</button></div><p class="slNote">'+E(c.name)+'</p><div class="seBox">'+ln("When",x.when)+ln("Length",x.dur)+ln("Where",x.loc)+ln("Type",x.type+(x.man?" · logged manually":""))+ln("Status",x.status)+(x.kind==="plan"?ln("Calendar note",x.note):ln("Client note",x.note))+'</div>'
+  +'<form id="seF"><label for="seT">Session comment <small class="muted">Private · only you</small></label><textarea id="seT" maxlength="4000" rows="6" placeholder="What came up, what you did, what to follow up…"></textarea><p class="msg seSt" id="seSt" role="status">'+(x.saved?'Last saved '+E(fmt(new Date(x.saved),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})):'')+'</p><button type="submit" class="gold">Save comment</button></form>'+link);
+ const T=s.querySelector("#seT");T.value=x.comment;
+ s.querySelector("#seF").onsubmit=async e=>{e.preventDefault();const St=s.querySelector("#seSt"),body=T.value.trim(),id=await myId();if(!id){St.textContent="Please sign in again.";return}
+  St.textContent="Saving…";let err=null;const now=new Date().toISOString();
+  try{
+   if(x.kind==="log"){const r=await sb().from("sessions").update({comment:body||null}).eq("id",x.l.id);err=r.error}
+   else{
+    if(body){const r=await sb().from("session_comments").upsert({practitioner_id:id,session_ref:x.ref,client_key:c.k,body,updated_at:now},{onConflict:"practitioner_id,session_ref"});err=r.error}
+    else{const r=await sb().from("session_comments").delete().eq("session_ref",x.ref).eq("practitioner_id",id);err=r.error}
+    if(!err&&x.l){const r=await sb().from("sessions").update({comment:body||null}).eq("id",x.l.id);err=r.error}
+   }
+  }catch(ex){err=ex}
+  if(err){St.textContent="Could not save. Try again.";return}
+  if(x.kind==="log")x.l.comment=body||null;else{if(body)scMap[x.ref]={session_ref:x.ref,body,updated_at:now};else delete scMap[x.ref];if(x.l)x.l.comment=body||null}
+  x.comment=body;x.saved=body?now:"";St.textContent=body?"Saved ✓ "+clock():"Comment removed ✓";
+  const row=[...document.querySelectorAll("[data-sref]")].find(b=>b.dataset.sref===x.ref);if(row){const pv=row.querySelector(".slPv");pv.className="slPv"+(body?"":" none");pv.textContent=body?"💬 "+prevTxt(body):(x.note?prevTxt(x.note):"Tap to add a comment")}};
+ s.onclick=e=>{const o=e.target.closest("[data-op]");if(o){e.preventDefault();s._close();window.faOpenCal(o.dataset.op)}if(e.target.closest("[data-inb]")){e.preventDefault();s._close();window.faBookingFocus=x.r.id;show("inbox")}};
+ q("#sesDim").classList.add("open");s.classList.add("open");setTimeout(()=>{try{T.focus({preventScroll:true})}catch(e){}},300)}
 function clientPage(c,C){
  const now=new Date(),A0=c.asm[0],first=(c.name||"").split(/\s+/)[0]||"there",left=scanLeft(scanSt),on=scanAllowed(scanSt);
  const since=c.last?dd(c.last):"—";
@@ -178,14 +219,14 @@ function clientPage(c,C){
  const banner=fresh?'<div class="inNew"><b>New assessment</b><small>'+E(c.name)+' · already on this profile</small><a href="assessment-results.html?id='+encodeURIComponent(fresh.id)+'">Open the report</a></div>':'';
  const view="";
  const send=on?'<button type="button" class="clSend" id="clSend">Send assessment to client</button><p class="clCred">'+E(left)+'</p>':'<button type="button" class="clSend" id="clBuy">Buy forms</button><p class="clCred">'+E(left||"0 credits left")+'</p><p class="clBuyLine">Assessments use your Body Scan credits. Buy credits to send a link.</p>';
- const rows=logItems(c).map(x=>'<div class="slRow'+(x.man?" man":"")+'">'+(x.man?'<span class="slMan">Manual</span>':'<span class="slCal" aria-hidden="true">📅</span>')+'<div><b>'+E(x.type)+'</b> <span>'+E(x.when)+(x.dur?" · "+E(x.dur):"")+'</span>'+(x.note?'<small>'+E(x.note)+'</small>':'')+'</div></div>').join("");
+ const rows=sessItems(c).map(sessRow).join("");
  const merge=C.length>1?'<div class="clMg"><select id="clMgS"><option value="">Merge with…</option>'+C.filter(x=>x.k!==c.k).map(x=>'<option value="'+E(x.k)+'">'+E(x.name)+'</option>').join("")+'</select></div>':'';
- return '<button type="button" class="back mapBack" id="clBk">← Calendar &amp; clients</button><h2 class="clName">'+E(c.name)+'</h2><p class="clSince">Client · since '+E(since)+'</p><div class="clKick">CLIENT REVIEW</div>'
+ return '<button type="button" class="back mapBack" id="clBk">← Calendar &amp; clients</button><h2 class="clName">'+E(c.name)+'</h2><p class="clSince">Client · since '+E(since)+'</p>'+ovHtml(c)+'<div class="clKick">CLIENT REVIEW</div>'
   +'<a class="clCtaB" id="clMake" href="assessment.html?client='+encodeURIComponent(c.name)+'">◎ Make assessment plan with client</a>'+view+send+banner
   +'<div class="slH"><b>ASSESSMENTS</b></div><p class="slNote">Drafts stay on this profile until you finish them. A finished scan is the report.</p><div id="clAsm" class="asmList"></div>'
   +'<div class="card clProg"><b>Progress summary</b><div class="clNums"><div><b>'+c.n+'</b><small>done</small></div><div><b>'+c.asm.length+'</b><small>scan'+(c.asm.length==1?'':'s')+'</small></div><div><b>'+c.plan.filter(p=>p.t>=now).length+'</b><small>planned</small></div></div></div>'
   +'<div id="pnRec"></div><div id="inCl"></div>'
-  +'<div class="slH"><b>SESSION LOG</b></div><div class="slAct"><button type="button" class="gold sm" id="clAddMan">+ Add session manually</button><button type="button" class="ghost sm" id="clExp">Export</button></div><p class="slNote">Calendar sessions appear automatically. Manual entries are tagged.</p><div class="slList">'+(rows||'<p class="muted">No sessions yet.</p>')+'</div>'+merge;
+  +'<div class="slH"><b>SESSION LOG</b></div><div class="slAct"><button type="button" class="gold sm" id="clAddMan">+ Add session manually</button><button type="button" class="ghost sm" id="clExp">Export</button></div><p class="slNote">Past and upcoming sessions. Tap one to read or add your private comment.</p><div class="slList">'+(rows||'<p class="muted">No sessions yet.</p>')+'</div>'+merge;
 }
 function sheet(id,html){let d=q("#"+id+"Dim"),s=q("#"+id+"Sheet");if(s)return s;d=document.createElement("div");d.id=id+"Dim";d.className="calDim";s=document.createElement("div");s.id=id+"Sheet";s.className="calSheet";s.setAttribute("role","dialog");s.innerHTML=html;document.body.append(d,s);const cl=()=>{d.classList.remove("open");s.classList.remove("open")};d.onclick=cl;s.querySelectorAll("[data-x]").forEach(b=>b.onclick=cl);s._close=cl;return s}
 async function openSend(c){
@@ -225,15 +266,15 @@ function paintC(C){const B=q("#clBody");B.dataset.k=String(cKey);
   ...c.log.filter(x=>!x.planned_id).map(x=>({k:x.date+"T12:00",h:'<div class="clEv"><span class="clD">'+dd(x.date)+'</span><b>Log · '+E(x.session_type||"MER")+(x.duration?' · '+x.duration+' min':'')+'</b>'+(x.comment?'<p>'+E(x.comment)+'</p>':'')+'</div>'})),
   ...c.asm.map(a=>({k:a.created_at,h:'<div class="clEv sc"><span class="clD">'+dd(dkey(new Date(a.created_at)))+'</span><b>◎ Scan assessment</b><span class="clA"><a href="assessment-results.html?id='+encodeURIComponent(a.id)+'">View</a></span></div>'}))].sort((a,b)=>b.k.localeCompare(a.k));
  B.innerHTML=clientPage(c,C);
- q("#clBk").onclick=()=>window.faHub("cal");if(window.faIntakeClient)faIntakeClient(c.name,c.k);if(window.FA_NOTES)FA_NOTES.mount(q("#pnRec"),{clientName:c.name,place:"record",title:"Session notes",sync:"Synced with reading & calendar",training:"MER",sessionDate:dkey(new Date()),assessmentId:A0&&A0.id,onOpenReading:()=>{if(A0)location.href="assessment-results.html?id="+encodeURIComponent(A0.id)+"#mer"}});{const M=q("#clMgS");if(M)M.onchange=async()=>{const o=C.find(x=>x.k===M.value);if(!o)return;
+ q("#clBk").onclick=()=>window.faHub("cal");mountOv(c);if(window.faIntakeClient)faIntakeClient(c.name,c.k);if(window.FA_NOTES)FA_NOTES.mount(q("#pnRec"),{clientName:c.name,place:"record",title:"Session notes",sync:"Synced with reading & calendar",training:"MER",sessionDate:dkey(new Date()),assessmentId:A0&&A0.id,onOpenReading:()=>{if(A0)location.href="assessment-results.html?id="+encodeURIComponent(A0.id)+"#mer"}});{const M=q("#clMgS");if(M)M.onchange=async()=>{const o=C.find(x=>x.k===M.value);if(!o)return;
   if(!confirm('Merge "'+o.name+'" into "'+c.name+'"?\n\n'+o.plan.length+' calendar session(s), '+o.log.filter(x=>!x.planned_id).length+' log entr(ies) and '+o.asm.length+' scan(s) will be renamed to "'+c.name+'". This cannot be undone automatically.')){M.value="";return}
   try{const ids=a=>a.map(x=>x.id);let r;
    if(o.plan.length){r=await sb().from("planned_sessions").update({client_name:c.name}).in("id",ids(o.plan));if(r.error)throw r.error}
    const L=o.log.filter(x=>!x.planned_id);if(L.length){r=await sb().from("sessions").update({client_name:c.name}).in("id",ids(L));if(r.error)throw r.error}
    if(o.asm.length){r=await sb().from("assessments").update({client_name:c.name}).in("id",ids(o.asm));if(r.error)throw r.error}
-   if(window.FA_NOTES)await FA_NOTES.renameClient(o.k,c.k,c.name);
+   if(window.FA_NOTES)await FA_NOTES.renameClient(o.k,c.k,c.name);if(o.ov&&!c.ov){try{await sb().from("client_overviews").update({client_key:c.k,client_name:c.name}).eq("client_key",o.k)}catch(e){}}
    cSig="";window.faClients(c.k)}catch(x){alert("Could not merge: "+(x.message||x));M.value=""}}}const planBtn=q("#clPlan");if(planBtn)planBtn.onclick=()=>window.faPlanFor(c.name);q("#clExp").onclick=()=>window.faExport("");const sendBtn=q("#clSend");if(sendBtn)sendBtn.onclick=()=>openSend(c);const buyBtn=q("#clBuy");if(buyBtn)buyBtn.onclick=()=>{if(window.faOpenScanPlans)window.faOpenScanPlans();else show("scan")};const manBtn=q("#clAddMan");if(manBtn)manBtn.onclick=()=>openManual(c);paintAsm(c);
- B.onclick=async e=>{const dd=e.target.closest("[data-ddraft]");if(dd){e.preventDefault();if(!confirm("Delete this draft? Photos in it are removed."))return;const row=await sb().from("assessment_drafts").select("photo_front,photo_side,photo_back,assessment_id").eq("id",dd.dataset.ddraft).maybeSingle();const d=row.data;if(d&&!d.assessment_id){const paths=[d.photo_front,d.photo_side,d.photo_back].filter(Boolean);if(paths.length)await sb().storage.from("assessment-photos").remove(paths);await sb().from("assessment_drafts").delete().eq("id",dd.dataset.ddraft)}cSig="";window.faClients(c.k);return}const o=e.target.closest("[data-op]"),v=e.target.closest("[data-vl]");if(o){e.preventDefault();window.faOpenCal(o.dataset.op)}if(v){e.preventDefault();window.faShowLog(v.dataset.vl)}}}
+ B.onclick=async e=>{const sr=e.target.closest("[data-sref]");if(sr){const it=sessItems(c).find(i=>i.ref===sr.dataset.sref);if(it)openSess(c,it);return}const dd=e.target.closest("[data-ddraft]");if(dd){e.preventDefault();if(!confirm("Delete this draft? Photos in it are removed."))return;const row=await sb().from("assessment_drafts").select("photo_front,photo_side,photo_back,assessment_id").eq("id",dd.dataset.ddraft).maybeSingle();const d=row.data;if(d&&!d.assessment_id){const paths=[d.photo_front,d.photo_side,d.photo_back].filter(Boolean);if(paths.length)await sb().storage.from("assessment-photos").remove(paths);await sb().from("assessment_drafts").delete().eq("id",dd.dataset.ddraft)}cSig="";window.faClients(c.k);return}const o=e.target.closest("[data-op]"),v=e.target.closest("[data-vl]");if(o){e.preventDefault();window.faOpenCal(o.dataset.op)}if(v){e.preventDefault();window.faShowLog(v.dataset.vl)}}}
 function paintAsm(c){const box=q("#clAsm");if(!box)return;box.innerHTML='<p class="muted">Loading…</p>';sb().from("assessment_drafts").select("id,step,step_count,updated_at").eq("client_key",c.k).is("assessment_id",null).order("updated_at",{ascending:false}).then(r=>{if(!q("#clAsm")||q("#clName")&&q("#clName").textContent!==c.name)return;const drafts=r.data||[];const when=iso=>{try{return new Date(iso).toLocaleDateString("en-GB",{day:"numeric",month:"short"})}catch(e){return ""}};
  const dHtml=drafts.map(d=>'<article class="asmCard draft"><div class="asmTop"><span class="asmTag draft">Draft</span><b>Body Scan</b></div><small>Last saved '+when(d.updated_at)+'</small><a class="asmGo" href="assessment.html?draft='+encodeURIComponent(d.id)+'&client='+encodeURIComponent(c.name)+'">Continue</a><button type="button" class="linkish" data-ddraft="'+E(d.id)+'">Delete draft</button></article>').join("");
  const done=(c.asm||[]).map(a=>'<article class="asmCard done"><div class="asmTop"><span class="asmTag done">Completed</span><b>Body Scan</b></div><small>Finished '+when(a.created_at)+' · '+(a.report_ready_at||a.report?"report ready":"report being prepared")+'</small><a class="asmView" href="assessment-results.html?id='+encodeURIComponent(a.id)+'#plan">View report</a></article>').join("");
