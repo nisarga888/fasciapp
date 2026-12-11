@@ -381,10 +381,11 @@
   function blank() {
     return { minutes: 60, gap: 0, view: 0, slots: DAYS.map(() => []), extra: DAYS.map(() => []), tz: zone(), city: "", warn: "", locs: [], dates: {}, busy: [], hasRow: false };
   }
-  function zoneChoices() {
+  function zoneChoices(current) {
     let list = ["UTC"];
     try { if (Intl.supportedValuesOf) list = Intl.supportedValuesOf("timeZone"); } catch (e) {}
-    if (state.tz && list.indexOf(state.tz) < 0) list = [state.tz].concat(list);
+    const cur = current || state.tz;
+    if (cur && list.indexOf(cur) < 0) list = [cur].concat(list);
     return list;
   }
   let state = blank();
@@ -431,12 +432,12 @@
     const days = keptDays();
     const n = slotCount(days);
     if (!n) return '<div class="bkSum"><span>Availability</span><button type="button" class="ghost sm" id="bkOpen">Add your availability</button></div>';
-    return '<div class="bkSum"><span>Availability · ' + esc(daySpan(days)) + " · " + n + " slot" + (n === 1 ? "" : "s") + '</span><button type="button" class="ghost sm" id="bkOpen">Edit</button></div>' + toolsHtml();
+    return '<div class="bkSum"><span>Availability · ' + esc(daySpan(days)) + " · " + n + " slot" + (n === 1 ? "" : "s") + (state.locs.length > 1 ? " · " + esc(planSummary()) : "") + '</span><button type="button" class="ghost sm" id="bkOpen">Edit</button></div>' + toolsHtml();
   }
   function toolsHtml() {
     if (!state.hasRow) return "";
     const busy = (state.busy || []).length;
-    return '<div class="bkTools"><button type="button" class="bkTool" id="bkDates"><b>Dates &amp; locations</b><small>' + esc(planSummary()) + '</small></button><button type="button" class="bkTool" id="bkSync"><b>Calendar Sync</b><small>' + (busy ? busy + " busy time" + (busy === 1 ? "" : "s") + " blocked" : "Subscribe link · import .ics") + "</small></button></div>";
+    return '<div class="bkTools"><button type="button" class="bkTool" id="bkSync"><b>Calendar Sync</b><small>' + (busy ? busy + " busy time" + (busy === 1 ? "" : "s") + " blocked" : "Subscribe link · import .ics") + "</small></button></div>";
   }
   function optList(placeholder, count, step) {
     let html = '<option value="">' + placeholder + "</option>";
@@ -460,12 +461,25 @@
       return '<button type="button" class="bkChip' + (on ? " on" : blocked ? " off" : "") + '" data-slot="' + t + '"' + (blocked ? " disabled" : "") + ">" + clock(t) + "</button>";
     }).join("");
     const own = ownHtml(extra, plan);
-    const zones = zoneChoices().map(z => '<option value="' + esc(z) + '"' + (z === state.tz ? " selected" : "") + ">" + esc(z) + "</option>").join("");
+    const multi = state.locs.length > 1;
+    if (multi && !state.locs.some(l => l.label === pln.loc)) pln.loc = primaryLoc();
+    const weekly = !multi || pln.loc === primaryLoc();
+    const here = multi ? state.locs.find(l => l.label === pln.loc) : null;
+    const shownTz = here && !weekly ? here.tz : state.tz;
+    const zones = zoneChoices(shownTz).map(z => '<option value="' + esc(z) + '"' + (z === shownTz ? " selected" : "") + ">" + esc(z) + "</option>").join("");
+    const where = multi ? '<label class="lbl">Location<select id="bkLoc" aria-label="Location">' + state.locs.map(l => '<option value="' + esc(l.label) + '"' + (l.label === pln.loc ? " selected" : "") + ">" + esc(placeFull(l)) + "</option>").join("") + "</select></label>" : "";
+    const weeklyHtml = weekly
+      ? '<p class="bkLab">' + (multi ? "Weekly hours · " + esc(primaryLoc()) : "Days") + '</p><div class="bkDays">' + days + "</div>"
+        + '<div class="bkChips">' + chips + '</div><div class="bkOwnRow" id="bkOwnList">' + own + '</div><div class="bkPick"><select id="bkHour" aria-label="Hour">' + optList("Hour", 24, 1) + '</select><select id="bkMin" aria-label="Minutes">' + optList("Min", 60, 5) + '</select><button type="button" class="gold" id="bkAdd">Add</button></div><p class="bkSaved" id="bkSaved" aria-live="polite"></p><p class="bkWarn" id="bkWarn">' + (plan.extraOff.length ? esc(plan.extraOff.map(clock).join(", ")) + (plan.extraOff.length > 1 ? " overlap" : " overlaps") + " another session. Remove it, or turn off the other time." : esc(state.warn || "")) + '</p><button type="button" class="bkCopy" data-copy>Copy to all days</button>'
+      : '<p class="bkFine">Your weekly hours belong to ' + esc(primaryLoc()) + ". For " + esc(pln.loc) + ", pick its dates below.</p>";
+    const datesBox = multi
+      ? '<p class="bkLab">Dates · ' + esc(pln.loc) + '</p><div class="bkPlanBody">' + planHtml() + "</div>"
+      : '<details class="bkZones"><summary>Specific dates, next 4 weeks</summary><div class="bkPlanBody">' + planHtml() + "</div></details>";
     return '<div class="bkEdit"><div class="bkHead"><b>Your availability</b><button type="button" class="bkX" data-close aria-label="Close">×</button></div><p class="muted">Clients can request a time. You accept it into this calendar. Times are in your time zone.</p>'
-      + '<label class="lbl">Time zone<select id="bkTz">' + zones + "</select></label>"
+      + '<label class="lbl">Time zone<select id="bkTz" data-loc="' + esc(weekly ? "" : pln.loc) + '">' + zones + "</select></label>"
+      + where
       + '<p class="bkLab">Session length</p><div class="bkSeg">' + seg("len", state.minutes, [[60, "60 min"], [90, "90 min"]]) + "</div>"
-      + '<p class="bkLab">Days</p><div class="bkDays">' + days + "</div>"
-      + '<div class="bkChips">' + chips + '</div><div class="bkOwnRow" id="bkOwnList">' + own + '</div><div class="bkPick"><select id="bkHour" aria-label="Hour">' + optList("Hour", 24, 1) + '</select><select id="bkMin" aria-label="Minutes">' + optList("Min", 60, 5) + '</select><button type="button" class="gold" id="bkAdd">Add</button></div><p class="bkSaved" id="bkSaved" aria-live="polite"></p><p class="bkWarn" id="bkWarn">' + (plan.extraOff.length ? esc(plan.extraOff.map(clock).join(", ")) + (plan.extraOff.length > 1 ? " overlap" : " overlaps") + " another session. Remove it, or turn off the other time." : esc(state.warn || "")) + '</p><button type="button" class="bkCopy" data-copy>Copy to all days</button>'
+      + weeklyHtml + datesBox
       + '<label class="lbl">City on the booking card<input id="bkCity" maxlength="80" value="' + esc(state.city) + '" placeholder="e.g. Warsaw"></label>'
       + '<div class="bkFoot"><button type="button" class="ghost" data-cancel>Cancel</button><button type="button" class="gold" id="bkSave">Save availability</button></div><p class="msg" id="bkMsg"></p></div>';
   }
@@ -475,14 +489,17 @@
     const city = box.querySelector("#bkCity");
     const tz = box.querySelector("#bkTz");
     if (city) state.city = city.value;
-    if (tz) state.tz = tz.value;
+    if (tz) {
+      const loc = tz.dataset.loc ? state.locs.find(l => l.label === tz.dataset.loc) : null;
+      if (loc) loc.tz = tz.value; else { state.tz = tz.value; if (state.locs[0]) state.locs[0].tz = tz.value; }
+    }
   }
   function paintHost() {
     const host = document.getElementById("bookEdit");
     if (!host) return;
     if (!editing) {
       host.innerHTML = summaryHtml();
-      host.onclick = e => { if (e.target.closest("#bkOpen")) openEditor(); else if (e.target.closest("#bkDates")) openPlan(); else if (e.target.closest("#bkSync")) openSync(false); };
+      host.onclick = e => { if (e.target.closest("#bkOpen")) openEditor(); else if (e.target.closest("#bkSync")) openSync(false); };
       return;
     }
     paintEditor();
@@ -490,6 +507,7 @@
   function openEditor() {
     editing = true;
     wantOpen = false;
+    resetPlan();
     paintHost();
     const el = document.getElementById("bookEdit");
     if (el) el.scrollIntoView({ block: "start" });
@@ -507,7 +525,12 @@
     host.innerHTML = editorHtml();
     host.onclick = onEditor;
     const tz = host.querySelector("#bkTz");
-    if (tz) tz.onchange = () => { state.tz = tz.value; };
+    if (tz) tz.onchange = () => {
+      const loc = tz.dataset.loc ? state.locs.find(l => l.label === tz.dataset.loc) : null;
+      if (loc) { loc.tz = tz.value; savePlan(); } else state.tz = tz.value;
+    };
+    const where = host.querySelector("#bkLoc");
+    if (where) where.onchange = () => { readFields(); pln.loc = where.value; pln.picked = []; pln.mins = []; pln.msg = ""; paintEditor(); };
     const city = host.querySelector("#bkCity");
     if (city) city.oninput = () => { state.city = city.value; };
   }
@@ -634,6 +657,7 @@
     const t = e.target.closest("button");
     if (!t || !t.closest("#bookEdit")) return;
     readFields();
+    if (t.closest(".bkPlanBody")) return planClick(t);
     if (t.dataset.close != null || t.dataset.cancel != null) return closeEditor();
     if (t.id === "bkSave") return saveEditor();
     if (t.id === "bkAdd") return addFromPick();
@@ -723,134 +747,124 @@
     keys.forEach(k => { const p = dayPlan(k); if (p.mins.length && p.loc && cities.indexOf(p.loc) < 0) cities.push(p.loc); });
     return (n ? n + " day" + (n === 1 ? "" : "s") + " set" : "Weekly hours") + (cities.length ? " · " + cities.join(", ") : "");
   }
-  const plan = { loc: "", picked: [], mins: [], msg: "" };
+  const pln = { loc: "", picked: [], mins: [], msg: "" };
   function planTimes() {
     const grid = startTimes(state.minutes, state.gap);
     const all = grid.slice();
-    plan.mins.forEach(m => { if (all.indexOf(m) < 0) all.push(m); });
+    pln.mins.forEach(m => { if (all.indexOf(m) < 0) all.push(m); });
     return all.sort((a, b) => a - b);
   }
   function planHtml() {
     const keys = gridKeys(planToday());
     const multi = state.locs.length > 1;
-    const locs = multi ? '<p class="bkLab">Location</p><div class="bkSeg">' + state.locs.map(l => '<button type="button" data-ploc="' + esc(l.label) + '" class="bkL' + locIndex(l.label) + (l.label === plan.loc ? " on" : "") + '">' + esc(l.label) + "</button>").join("") + "</div>" : "";
+    const here = multi ? pln.loc : primaryLoc();
     const dow = keys.slice(0, 7).map((k, i) => '<button type="button" data-pdow="' + i + '" aria-label="Pick every ' + esc(DAYFULL[weekdayOf(k)]) + '">' + esc(pillParts(k).wd) + "</button>").join("");
     const cells = keys.map((k, i) => {
       const p = dayPlan(k);
       const day = Number(k.slice(8));
       const mon = i === 0 || day === 1 ? " " + MONTHS[Number(k.slice(5, 7)) - 1] : "";
       const tag = p.kind === "off" ? "off" : p.mins.length ? (multi ? esc(p.loc.slice(0, 3)) : String(p.mins.length)) : "";
-      const cls = "bkD" + (plan.picked.indexOf(k) >= 0 ? " pick" : "") + (p.kind === "dated" ? " dated bkL" + locIndex(p.loc) : p.kind === "off" ? " closed" : p.mins.length ? " weekly bkL0" : " empty");
-      return '<button type="button" class="' + cls + '" data-pday="' + k + '" aria-pressed="' + (plan.picked.indexOf(k) >= 0) + '" aria-label="' + esc(shortDay(k)) + '">' + day + "<i>" + (tag || esc(mon.trim())) + "</i></button>";
+      const other = multi && p.mins.length && p.loc !== here ? " other" : "";
+      const cls = "bkD" + (pln.picked.indexOf(k) >= 0 ? " pick" : "") + other + (p.kind === "dated" ? " dated bkL" + locIndex(p.loc) : p.kind === "off" ? " closed" : p.mins.length ? " weekly bkL" + locIndex(p.loc) : " empty");
+      return '<button type="button" class="' + cls + '" data-pday="' + k + '" aria-pressed="' + (pln.picked.indexOf(k) >= 0) + '" aria-label="' + esc(shortDay(k)) + '">' + day + "<i>" + (tag || esc(mon.trim())) + "</i></button>";
     }).join("");
-    const chips = planTimes().map(t => '<button type="button" class="bkChip' + (plan.mins.indexOf(t) >= 0 ? " on" : "") + '" data-ptime="' + t + '">' + clock(t) + "</button>").join("");
-    const zones = state.locs.slice(1).map(l => '<label class="lbl">' + esc(l.label) + ' time zone<select data-ptz="' + esc(l.label) + '">' + zoneChoices().map(z => '<option value="' + esc(z) + '"' + (z === l.tz ? " selected" : "") + ">" + esc(z) + "</option>").join("") + "</select></label>").join("");
-    const n = plan.picked.length;
+    const chips = planTimes().map(t => '<button type="button" class="bkChip' + (pln.mins.indexOf(t) >= 0 ? " on" : "") + '" data-ptime="' + t + '">' + clock(t) + "</button>").join("");
+    const n = pln.picked.length;
+    const moves = multi ? pln.picked.filter(k => { const p = dayPlan(k); return p.mins.length && p.loc !== here; }).length : 0;
     const legend = multi ? state.locs.map(l => '<span class="bkLg bkL' + locIndex(l.label) + '"><b></b>' + esc(l.label) + "</span>").join("") + '<span class="bkLg"><b class="o"></b>Day off</span>' : '<span class="bkLg bkL0"><b></b>Open</span><span class="bkLg"><b class="o"></b>Day off</span>';
-    return '<p class="muted">Tap days, choose times, then apply. Days you leave alone use your weekly hours' + (primaryLoc() ? " in " + esc(primaryLoc()) : "") + ".</p>"
-      + locs
+    return '<p class="muted">' + (multi ? "Each date belongs to one city. Tap days for " + esc(here) + ", choose times, then apply. A date set for another city moves here." : "Tap days, choose times, then apply. Days you leave alone use your weekly hours.") + "</p>"
       + '<div class="bkCalH"><b>4 weeks ahead</b><span>' + esc(rangeText([keys[0], keys[27]])) + '</span></div><div class="bkDow bkDowPick">' + dow + '</div><div class="bkGrid bkPlan">' + cells + '</div><div class="bkLegend">' + legend + "</div>"
       + '<div class="bkQuick"><button type="button" class="ghost sm" data-pq="weekdays">Weekdays</button><button type="button" class="ghost sm" data-pq="all">All 4 weeks</button><button type="button" class="ghost sm" data-pq="none"' + (n ? "" : " disabled") + ">Clear</button></div>"
       + '<p class="bkLab">Times' + (n ? " · " + n + " day" + (n === 1 ? "" : "s") + " picked" : "") + '</p><div class="bkChips">' + chips + '</div><div class="bkPick"><select id="bpHour" aria-label="Hour">' + optList("Hour", 24, 1) + '</select><select id="bpMin" aria-label="Minutes">' + optList("Min", 60, 5) + '</select><button type="button" class="ghost" data-padd>Add</button></div>'
-      + '<button type="button" class="gold bkApply" data-papply' + (n ? "" : " disabled") + ">" + (n ? "Apply" + (multi ? " " + esc(plan.loc) : "") + " to " + n + " day" + (n === 1 ? "" : "s") : "Pick days first") + "</button>"
+      + '<button type="button" class="gold bkApply" data-papply' + (n ? "" : " disabled") + ">" + (n ? "Apply" + (multi ? " " + esc(here) : "") + " to " + n + " day" + (n === 1 ? "" : "s") : "Pick days first") + "</button>" + (moves ? '<p class="bkFine">Moves ' + moves + " day" + (moves === 1 ? "" : "s") + " from another city to " + esc(here) + ".</p>" : "")
       + '<div class="bkActs bkPlanActs"><button type="button" class="ghost sm" data-pweekly' + (n ? "" : " disabled") + '>Use weekly hours</button><button type="button" class="ghost sm" data-poff' + (n ? "" : " disabled") + ">Day off</button></div>"
-      + (zones ? '<details class="bkZones"><summary>Time zones</summary>' + zones + "</details>" : "")
-      + '<p class="bkSaved" id="bpSaved" aria-live="polite">' + esc(plan.msg) + "</p>";
+      + '<p class="bkSaved" id="bpSaved" aria-live="polite">' + esc(pln.msg) + "</p>";
   }
   async function savePlan() {
     const client = sb();
     if (!client) return;
-    const r = await client.rpc("fa_save_location_dates", { p_locations: state.locs.map(l => ({ label: l.label, tz: l.tz })), p_dates: datesPayload() });
-    plan.msg = r.error ? (missing(r.error) ? "Dates aren't on the server yet." : r.error.message) : "Saved";
+    const r = await client.rpc("fa_save_location_dates", { p_locations: state.locs.slice(1).map(l => ({ label: l.label, tz: l.tz })), p_dates: datesPayload() });
+    pln.msg = r.error ? (missing(r.error) ? "Dates aren't on the server yet." : r.error.message) : "Saved";
     paintPlan();
-    paintHost();
+    if (!editing) paintHost();
   }
   function paintPlan() {
-    const d = document.getElementById("bkPop");
-    const body = d && d.querySelector(".bkPlanBody");
+    const body = document.querySelector("#bookEdit .bkPlanBody");
     if (body) body.innerHTML = planHtml();
   }
-  function openPlan() {
-    plan.loc = plan.loc && state.locs.some(l => l.label === plan.loc) ? plan.loc : primaryLoc();
-    plan.picked = [];
-    plan.mins = [];
-    plan.msg = "";
-    const d = sheet('<div class="bkPlanBody">' + planHtml() + "</div>", "Dates & locations");
-    d.onclick = e => {
-      if (e.target.closest("[data-bkx]")) { d.remove(); return; }
-      const b = e.target.closest("button");
-      if (!b) return;
-      plan.msg = "";
-      if (b.dataset.ploc != null) plan.loc = b.dataset.ploc;
+  function resetPlan() {
+    pln.loc = pln.loc && state.locs.some(l => l.label === pln.loc) ? pln.loc : primaryLoc();
+    pln.picked = [];
+    pln.mins = [];
+    pln.msg = "";
+  }
+  function planClick(b) {
+    const d = document.getElementById("bookEdit");
+    {
+      pln.msg = "";
       if (b.dataset.pday) {
         const k = b.dataset.pday;
-        const at = plan.picked.indexOf(k);
-        if (at >= 0) plan.picked.splice(at, 1);
+        const at = pln.picked.indexOf(k);
+        if (at >= 0) pln.picked.splice(at, 1);
         else {
-          if (!plan.picked.length) { const p = dayPlan(k); plan.mins = p.mins.slice(); if (p.kind === "dated" && p.loc) plan.loc = p.loc; }
-          plan.picked.push(k);
+          if (!pln.picked.length) { const p = dayPlan(k); pln.mins = p.mins.slice(); }
+          pln.picked.push(k);
         }
       }
       if (b.dataset.pdow != null) {
         const keys = gridKeys(planToday());
         const col = keys.filter((k, i) => i % 7 === Number(b.dataset.pdow));
-        const allIn = col.every(k => plan.picked.indexOf(k) >= 0);
-        if (!plan.picked.length && !allIn) plan.mins = dayPlan(col[0]).mins.slice();
-        col.forEach(k => { const at = plan.picked.indexOf(k); if (allIn && at >= 0) plan.picked.splice(at, 1); else if (!allIn && at < 0) plan.picked.push(k); });
+        const allIn = col.every(k => pln.picked.indexOf(k) >= 0);
+        if (!pln.picked.length && !allIn) pln.mins = dayPlan(col[0]).mins.slice();
+        col.forEach(k => { const at = pln.picked.indexOf(k); if (allIn && at >= 0) pln.picked.splice(at, 1); else if (!allIn && at < 0) pln.picked.push(k); });
       }
       if (b.dataset.pq) {
         const keys = gridKeys(planToday());
-        if (b.dataset.pq === "none") plan.picked = [];
+        if (b.dataset.pq === "none") pln.picked = [];
         else {
-          if (!plan.picked.length) plan.mins = weeklyFor(keys.find(k => weekdayOf(k) < 5) || keys[0]).slice();
-          plan.picked = keys.filter(k => b.dataset.pq === "all" || weekdayOf(k) < 5);
+          if (!pln.picked.length) pln.mins = weeklyFor(keys.find(k => weekdayOf(k) < 5) || keys[0]).slice();
+          pln.picked = keys.filter(k => b.dataset.pq === "all" || weekdayOf(k) < 5);
         }
       }
       if (b.dataset.ptime != null) {
         const t = Number(b.dataset.ptime);
-        const at = plan.mins.indexOf(t);
-        if (at >= 0) plan.mins.splice(at, 1);
-        else plan.mins = tidySlots(plan.mins.concat([t]), state.minutes, state.gap).indexOf(t) >= 0 ? plan.mins.concat([t]).sort((x, y) => x - y) : plan.mins;
-        if (at < 0 && plan.mins.indexOf(t) < 0) plan.msg = clock(t) + " overlaps another time.";
+        const at = pln.mins.indexOf(t);
+        if (at >= 0) pln.mins.splice(at, 1);
+        else pln.mins = tidySlots(pln.mins.concat([t]), state.minutes, state.gap).indexOf(t) >= 0 ? pln.mins.concat([t]).sort((x, y) => x - y) : pln.mins;
+        if (at < 0 && pln.mins.indexOf(t) < 0) pln.msg = clock(t) + " overlaps another time.";
       }
       if (b.dataset.padd != null) {
         const h = d.querySelector("#bpHour"), m = d.querySelector("#bpMin");
         const t = h && m && h.value !== "" && m.value !== "" ? minsOf(h.value + ":" + m.value) : null;
-        if (t == null) plan.msg = "Choose an hour and minutes.";
-        else if (t + Number(state.minutes) > 24 * 60) plan.msg = "That session would run past midnight.";
-        else if (tidySlots(plan.mins.concat([t]), state.minutes, state.gap).indexOf(t) < 0 || plan.mins.indexOf(t) >= 0) plan.msg = clock(t) + " overlaps another time.";
-        else plan.mins = plan.mins.concat([t]).sort((x, y) => x - y);
+        if (t == null) pln.msg = "Choose an hour and minutes.";
+        else if (t + Number(state.minutes) > 24 * 60) pln.msg = "That session would run past midnight.";
+        else if (tidySlots(pln.mins.concat([t]), state.minutes, state.gap).indexOf(t) < 0 || pln.mins.indexOf(t) >= 0) pln.msg = clock(t) + " overlaps another time.";
+        else pln.mins = pln.mins.concat([t]).sort((x, y) => x - y);
       }
-      if (b.dataset.papply != null && plan.picked.length) {
-        if (!plan.mins.length) { plan.msg = "Choose at least one time, or use Day off."; paintPlan(); return; }
-        plan.picked.forEach(k => { state.dates[k] = { loc: state.locs.length > 1 ? plan.loc : primaryLoc(), mins: tidySlots(plan.mins, state.minutes, state.gap) }; });
-        plan.picked = [];
+      if (b.dataset.papply != null && pln.picked.length) {
+        if (!pln.mins.length) { pln.msg = "Choose at least one time, or use Day off."; paintPlan(); return; }
+        pln.picked.forEach(k => { state.dates[k] = { loc: state.locs.length > 1 ? pln.loc : primaryLoc(), mins: tidySlots(pln.mins, state.minutes, state.gap) }; });
+        pln.picked = [];
         paintPlan();
         savePlan();
         return;
       }
-      if (b.dataset.pweekly != null && plan.picked.length) {
-        plan.picked.forEach(k => { delete state.dates[k]; });
-        plan.picked = [];
+      if (b.dataset.pweekly != null && pln.picked.length) {
+        pln.picked.forEach(k => { delete state.dates[k]; });
+        pln.picked = [];
         paintPlan();
         savePlan();
         return;
       }
-      if (b.dataset.poff != null && plan.picked.length) {
-        plan.picked.forEach(k => { state.dates[k] = { off: true }; });
-        plan.picked = [];
+      if (b.dataset.poff != null && pln.picked.length) {
+        pln.picked.forEach(k => { state.dates[k] = { off: true }; });
+        pln.picked = [];
         paintPlan();
         savePlan();
         return;
       }
       paintPlan();
-    };
-    d.onchange = e => {
-      const s = e.target.closest("[data-ptz]");
-      if (!s) return;
-      const loc = state.locs.find(l => l.label === s.dataset.ptz);
-      if (loc) { loc.tz = s.value; savePlan(); }
-    };
+    }
   }
 
   // ----- Calendar Sync: private subscribe link + import busy times -----

@@ -226,3 +226,17 @@ test("multi-location availability and Calendar Sync stay owner-only", () => {
   assert.match(src, /not a live Google connection/);
   assert.equal(/OAuth|Connect Google/i.test(src), false);
 });
+
+test("Your availability holds the location picker and one city per date", () => {
+  const src = fs.readFileSync(path.join(__dirname, "booking.js"), "utf8");
+  const at = src.indexOf("function editorHtml");
+  const html = src.slice(at, src.indexOf("function readFields"));
+  assert.ok(html.indexOf('<select id="bkTz"') < html.indexOf("+ where"));
+  assert.ok(html.indexOf("+ where") < html.indexOf("Session length"));
+  assert.match(html, /id="bkLoc"/);
+  assert.equal(src.includes('id="bkDates"'), false);
+  const sql = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261211130000_one_city_per_date.sql"), "utf8");
+  assert.match(sql, /create trigger availability_dates_one_city\s+before insert or update on public\.availability_dates/);
+  assert.match(sql, /d\.location is distinct from new\.location/);
+  assert.match(sql, /A date can only belong to one location\./);
+});
