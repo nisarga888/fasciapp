@@ -49,7 +49,8 @@ test("the break shifts the start times, and a week summarizes", () => {
   assert.equal(BOOK.shiftLine("Warsaw", "Europe/Warsaw", 60), "Times in Warsaw time · your time is +1h");
   assert.equal(BOOK.shiftLine("Warsaw", "Europe/Warsaw", 0), "Times in Warsaw time");
   const offer = editor.slice(editor.indexOf("function paintOffer"), editor.indexOf("async function linkedUser"));
-  assert.match(offer, /Next 7 days/);
+  assert.match(offer, /4 weeks ahead/);
+  assert.match(offer, /data-bkloc/);
   assert.match(offer, /class="bkTime"/);
   assert.equal(offer.includes("slotFace"), false);
 });
@@ -160,4 +161,68 @@ test("booking requests stay private to the practitioner", () => {
   assert.match(scan, /Send to client/);
   assert.match(scan, /Your FasciApp intake form/);
   assert.match(scan, /data-send="mail"/);
+});
+
+test("multi-location offers group times per location and zone", () => {
+  const offer = {
+    session_minutes: 90, tz: "Europe/Paris", city_label: "",
+    locations: [{ label: "Toulouse", tz: "Europe/Paris", country: "France" }, { label: "Dublin", tz: "Europe/Dublin", country: "Ireland" }, { label: "Barcelona", tz: "Europe/Madrid", country: "Spain" }],
+    slots: ["2026-12-12T08:30:00Z", "2026-12-17T10:00:00Z", "2026-12-17T23:30:00Z"],
+    times: [{ t: "2026-12-12T08:30:00Z", loc: "Toulouse" }, { t: "2026-12-17T10:00:00Z", loc: "Dublin" }, { t: "2026-12-17T23:30:00Z", loc: "Toulouse" }]
+  };
+  const g = BOOK.offerPlaces(offer);
+  assert.deepEqual(g.locs.map(l => l.label), ["Toulouse", "Dublin", "Barcelona"]);
+  assert.deepEqual(Object.keys(g.byLoc.Toulouse).sort(), ["2026-12-12", "2026-12-18"]);
+  assert.deepEqual(g.byLoc.Dublin["2026-12-17"], ["2026-12-17T10:00:00Z"]);
+  assert.deepEqual(g.byLoc.Barcelona, {});
+  const legacy = BOOK.offerPlaces({ tz: "Europe/Warsaw", city_label: "Warsaw", slots: ["2026-12-14T09:00:00Z"] });
+  assert.deepEqual(legacy.locs.map(l => l.label), ["Warsaw"]);
+  assert.deepEqual(legacy.byLoc.Warsaw["2026-12-14"], ["2026-12-14T09:00:00Z"]);
+  const keys = BOOK.gridKeys("2026-12-11");
+  assert.equal(keys.length, 28);
+  assert.equal(keys[27], "2027-01-07");
+  assert.equal(BOOK.weekdayOf("2026-12-11"), 4);
+});
+
+test("an .ics import becomes busy intervals", () => {
+  const ics = [
+    "BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:a", "DTSTART:20261214T090000Z", "DTEND:20261214T100000Z", "SUMMARY:Dentist", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:b", "DTSTART;TZID=Europe/Paris:20261215T140000", "DTEND;TZID=Europe/Paris:20261215T153000", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:c", "DTSTART;VALUE=DATE:20261220", "DTEND;VALUE=DATE:20261221", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:d", "DTSTART:20261216T080000Z", "DTEND:20261216T090000Z", "TRANSP:TRANSPARENT", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:e", "DTSTART;TZID=Europe/Paris:20261214T183000", "DURATION:PT1H", "RRULE:FREQ=WEEKLY;BYDAY=MO,WE;COUNT=4", "EXDATE;TZID=Europe/Paris:20261216T183000", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:f", "DTSTART:20261218T090000Z", "DTEND:20261218T100000Z", "STATUS:CANCELLED", "END:VEVENT",
+    "END:VCALENDAR"
+  ].join("\r\n");
+  const out = BOOK.parseIcs(ics, { now: "2026-12-11T10:00:00Z", tz: "Europe/Paris", days: 60 });
+  assert.deepEqual(out, [
+    { s: "2026-12-14T09:00:00.000Z", e: "2026-12-14T10:00:00.000Z" },
+    { s: "2026-12-14T17:30:00.000Z", e: "2026-12-14T18:30:00.000Z" },
+    { s: "2026-12-15T13:00:00.000Z", e: "2026-12-15T14:30:00.000Z" },
+    { s: "2026-12-19T23:00:00.000Z", e: "2026-12-20T23:00:00.000Z" },
+    { s: "2026-12-21T17:30:00.000Z", e: "2026-12-21T18:30:00.000Z" },
+    { s: "2026-12-23T17:30:00.000Z", e: "2026-12-23T18:30:00.000Z" }
+  ]);
+  assert.equal(BOOK.zonedUtc(2027, 3, 28, 12, 0, "Europe/Paris").toISOString(), "2027-03-28T10:00:00.000Z");
+});
+
+test("multi-location availability and Calendar Sync stay owner-only", () => {
+  const sql = fs.readFileSync(path.join(__dirname, "../supabase/migrations/20261211120000_multi_location_booking.sql"), "utf8");
+  ["availability_locations", "availability_dates", "busy_blocks", "calendar_feeds"].forEach(t => {
+    assert.match(sql, new RegExp("alter table public\\." + t + " enable row level security"));
+    assert.match(sql, new RegExp("revoke all on table public\\." + t + " from public, anon, authenticated"));
+  });
+  assert.match(sql, /grant select on table public\.calendar_feeds to authenticated;/);
+  assert.equal(/to anon/.test(sql.split("revoke all on function")[0]), false);
+  assert.match(sql, /create or replace function public\.fa_open_slots\(p_user uuid\)\nreturns table\(starts_at timestamptz\)/);
+  assert.match(sql, /add column if not exists location text/);
+  assert.match(sql, /booking_request_location before insert on public\.booking_requests/);
+  const fn = fs.readFileSync(path.join(__dirname, "../supabase/functions/calendar-ics/index.ts"), "utf8");
+  assert.match(fn, /\^\[0-9a-f\]\{64\}\$/);
+  assert.match(fn, /text\/calendar/);
+  assert.match(fn, /cancelled_at/);
+  assert.match(fs.readFileSync(path.join(__dirname, "../supabase/config.toml"), "utf8"), /\[functions\.calendar-ics\]\nverify_jwt = false/);
+  const src = fs.readFileSync(path.join(__dirname, "booking.js"), "utf8");
+  assert.match(src, /not a live Google connection/);
+  assert.equal(/OAuth|Connect Google/i.test(src), false);
 });
