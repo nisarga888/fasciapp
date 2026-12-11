@@ -112,6 +112,180 @@
     if (em && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return "That email does not look right.";
     return "";
   }
+  function gridKeys(todayKey) {
+    const out = [];
+    for (let i = 0; i < 28; i++) out.push(addDaysKey(todayKey, i));
+    return out;
+  }
+  function weekdayOf(key) {
+    const p = String(key).split("-").map(Number);
+    return (new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay() + 6) % 7;
+  }
+  function shortDay(key) {
+    const p = pillParts(key);
+    return p.wd + " " + p.day + " " + MONTHS[Number(String(key).slice(5, 7)) - 1];
+  }
+  function offerPlaces(offer) {
+    const base = (offer && offer.tz) || "UTC";
+    const locs = [];
+    ((offer && offer.locations) || []).forEach(l => {
+      const label = String((l && l.label) || "").trim();
+      if (label && !locs.some(x => x.label === label)) locs.push({ label: label, tz: l.tz || base, country: String(l.country || "").trim() });
+    });
+    if (!locs.length) locs.push({ label: String((offer && offer.city_label) || "").trim(), tz: base, country: "" });
+    const times = offer && Array.isArray(offer.times) && offer.times.length ? offer.times : ((offer && offer.slots) || []).map(t => ({ t: t, loc: "" }));
+    const byLoc = {};
+    locs.forEach(l => { byLoc[l.label] = {}; });
+    times.forEach(x => {
+      const iso = x && (x.t || x);
+      if (!iso) return;
+      const loc = locs.find(l => l.label === (x.loc || "")) || locs[0];
+      const key = dayKey(iso, loc.tz);
+      (byLoc[loc.label][key] = byLoc[loc.label][key] || []).push(iso);
+    });
+    return { locs: locs, byLoc: byLoc };
+  }
+  function firstOpen(byDay) {
+    return Object.keys(byDay || {}).filter(k => byDay[k] && byDay[k].length).sort()[0] || "";
+  }
+  function placeFull(loc) {
+    return [loc.label, loc.country].filter(Boolean).join(", ");
+  }
+  // Wall-clock time in a zone to a UTC Date.
+  function zoneOffset(ms, tz) {
+    const o = {};
+    new Intl.DateTimeFormat("en-GB", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(new Date(ms)).forEach(p => { o[p.type] = p.value; });
+    if (o.hour === "24") o.hour = "00";
+    return Date.UTC(+o.year, +o.month - 1, +o.day, +o.hour, +o.minute, +o.second) - ms;
+  }
+  function zonedUtc(y, mo, d, h, mi, tz) {
+    const guess = Date.UTC(y, mo - 1, d, h, mi);
+    try {
+      let t = guess - zoneOffset(guess, tz);
+      t = guess - zoneOffset(t, tz);
+      return new Date(t);
+    } catch (e) { return new Date(guess); }
+  }
+  const WINZONES = { "W. Europe Standard Time": "Europe/Berlin", "Romance Standard Time": "Europe/Paris", "GMT Standard Time": "Europe/London", "Central European Standard Time": "Europe/Warsaw", "Central Europe Standard Time": "Europe/Budapest", "FLE Standard Time": "Europe/Helsinki", "GTB Standard Time": "Europe/Athens", "E. Europe Standard Time": "Europe/Chisinau", "Eastern Standard Time": "America/New_York", "Central Standard Time": "America/Chicago", "Mountain Standard Time": "America/Denver", "Pacific Standard Time": "America/Los_Angeles", "AUS Eastern Standard Time": "Australia/Sydney", "India Standard Time": "Asia/Kolkata", "Tokyo Standard Time": "Asia/Tokyo", "UTC": "UTC" };
+  function realZone(tz, fallback) {
+    const z = WINZONES[tz] || tz;
+    if (!z) return fallback;
+    try { new Intl.DateTimeFormat("en-GB", { timeZone: z }); return z; } catch (e) { return fallback; }
+  }
+  function icsValue(line) {
+    const at = line.indexOf(":");
+    if (at < 0) return null;
+    const head = line.slice(0, at);
+    const semi = head.indexOf(";");
+    return { name: (semi < 0 ? head : head.slice(0, semi)).toUpperCase(), params: semi < 0 ? "" : head.slice(semi + 1), value: line.slice(at + 1).trim() };
+  }
+  function icsWhen(prop, fallbackTz) {
+    if (!prop) return null;
+    const v = prop.value;
+    let m = v.match(/^(\d{4})(\d{2})(\d{2})$/);
+    if (m) return { allDay: true, y: +m[1], mo: +m[2], d: +m[3], h: 0, mi: 0, tz: fallbackTz };
+    m = v.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})?(Z)?$/);
+    if (!m) return null;
+    if (m[7]) return { y: +m[1], mo: +m[2], d: +m[3], h: +m[4], mi: +m[5], tz: "UTC" };
+    const tzid = (prop.params.match(/TZID=("?)([^;"]+)\1/i) || [])[2];
+    return { y: +m[1], mo: +m[2], d: +m[3], h: +m[4], mi: +m[5], tz: realZone(tzid, fallbackTz) };
+  }
+  function whenMs(w) {
+    return zonedUtc(w.y, w.mo, w.d, w.h, w.mi, w.tz).getTime();
+  }
+  function durationMs(v) {
+    const m = String(v || "").match(/^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);
+    if (!m) return 0;
+    return ((+m[2] || 0) * 7 * 86400 + (+m[3] || 0) * 86400 + (+m[4] || 0) * 3600 + (+m[5] || 0) * 60 + (+m[6] || 0)) * 1000;
+  }
+  function shiftWall(w, days, months) {
+    const dt = new Date(Date.UTC(w.y, w.mo - 1 + (months || 0), w.d + (days || 0)));
+    return Object.assign({}, w, { y: dt.getUTCFullYear(), mo: dt.getUTCMonth() + 1, d: dt.getUTCDate() });
+  }
+  // Busy intervals from an .ics file, for the next `days` days.
+  function parseIcs(text, opts) {
+    opts = opts || {};
+    const now = opts.now ? new Date(opts.now).getTime() : Date.now();
+    const until = now + (opts.days || 60) * 86400000;
+    const from = now - 86400000;
+    const fallbackTz = opts.tz || "UTC";
+    const lines = String(text || "").replace(/\r\n?/g, "\n").replace(/\n[ \t]/g, "").split("\n");
+    const events = [];
+    let cur = null;
+    lines.forEach(line => {
+      if (/^BEGIN:VEVENT/i.test(line)) { cur = { ex: [] }; return; }
+      if (/^END:VEVENT/i.test(line)) { if (cur) events.push(cur); cur = null; return; }
+      if (!cur) return;
+      const p = icsValue(line);
+      if (!p) return;
+      if (p.name === "EXDATE") p.value.split(",").forEach(v => cur.ex.push({ name: "EXDATE", params: p.params, value: v.trim() }));
+      else if (!cur[p.name]) cur[p.name] = p;
+    });
+    const moved = {};
+    events.forEach(ev => {
+      if (ev["RECURRENCE-ID"] && ev.UID) {
+        const w = icsWhen(ev["RECURRENCE-ID"], fallbackTz);
+        if (w) (moved[ev.UID.value] = moved[ev.UID.value] || []).push(whenMs(w));
+      }
+    });
+    const out = [];
+    events.forEach(ev => {
+      if (ev.STATUS && /CANCELLED/i.test(ev.STATUS.value)) return;
+      if (ev.TRANSP && /TRANSPARENT/i.test(ev.TRANSP.value)) return;
+      const start = icsWhen(ev.DTSTART, fallbackTz);
+      if (!start) return;
+      const s0 = whenMs(start);
+      let len = 0;
+      const end = icsWhen(ev.DTEND, fallbackTz);
+      if (end) len = whenMs(end) - s0;
+      else if (ev.DURATION) len = durationMs(ev.DURATION.value);
+      else if (start.allDay) len = 86400000;
+      if (!(len > 0) || len > 14 * 86400000) return;
+      const skip = ev.ex.map(x => icsWhen(x, fallbackTz)).filter(Boolean).map(whenMs).concat(ev.RRULE && ev.UID ? (moved[ev.UID.value] || []) : []);
+      const push = ms => { if (skip.indexOf(ms) >= 0) return; if (ms + len > from && ms < until) out.push({ s: ms, e: ms + len }); };
+      if (!ev.RRULE) { push(s0); return; }
+      const rule = {};
+      ev.RRULE.value.split(";").forEach(kv => { const i = kv.indexOf("="); if (i > 0) rule[kv.slice(0, i).toUpperCase()] = kv.slice(i + 1); });
+      const freq = rule.FREQ;
+      const step = Math.max(1, +rule.INTERVAL || 1);
+      const count = +rule.COUNT || 0;
+      let stop = until;
+      if (rule.UNTIL) { const u = icsWhen({ value: rule.UNTIL, params: "" }, start.tz); if (u) stop = Math.min(stop, whenMs(u) + (u.allDay ? 86400000 : 0)); }
+      const codes = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
+      const byday = freq === "WEEKLY" && rule.BYDAY ? rule.BYDAY.split(",").map(c => codes.indexOf(c.replace(/^[+-]?\d+/, ""))).filter(i => i >= 0) : null;
+      let n = 0;
+      for (let k = 0; k < 800; k++) {
+        let batch = [];
+        if (freq === "DAILY") batch = [shiftWall(start, k * step)];
+        else if (freq === "WEEKLY") {
+          const base = shiftWall(start, k * 7 * step);
+          if (byday && byday.length) {
+            const wd = (new Date(Date.UTC(start.y, start.mo - 1, start.d)).getUTCDay() + 6) % 7;
+            batch = byday.slice().sort((a, b) => a - b).map(i => shiftWall(base, i - wd)).filter(w => whenMs(w) >= s0);
+          } else batch = [base];
+        } else if (freq === "MONTHLY") batch = [shiftWall(start, 0, k * step)].filter(w => w.d === start.d);
+        else if (freq === "YEARLY") batch = [shiftWall(start, 0, k * 12 * step)].filter(w => w.d === start.d);
+        else { push(s0); break; }
+        let done = false;
+        for (const w of batch) {
+          const ms = whenMs(w);
+          if (ms > stop || (count && n >= count)) { done = true; break; }
+          n += 1;
+          push(ms);
+        }
+        if (done) break;
+        if (batch.length && whenMs(batch[batch.length - 1]) > until) break;
+      }
+    });
+    out.sort((a, b) => a.s - b.s);
+    const merged = [];
+    out.forEach(x => {
+      const last = merged[merged.length - 1];
+      if (last && x.s <= last.e) last.e = Math.max(last.e, x.e);
+      else merged.push({ s: x.s, e: x.e });
+    });
+    return merged.slice(0, 600).map(x => ({ s: new Date(x.s).toISOString(), e: new Date(x.e).toISOString() }));
+  }
   function sb() { return (typeof window !== "undefined" && window.faSb) || null; }
   function me() { try { return window.faMe || null; } catch (e) { return null; } }
   function zone() {
@@ -202,10 +376,10 @@
     } catch (e) { return ""; }
   }
   function missing(err) {
-    return /fa_booking|fa_my_availability|fa_save_availability|fa_place_booking|fa_my_booking|schema cache|does not exist|PGRST202/i.test(String(err && err.message || err || ""));
+    return /fa_booking|fa_my_availability|fa_save_availability|fa_save_location_dates|fa_save_busy|fa_calendar_feed|fa_place_booking|fa_my_booking|schema cache|does not exist|PGRST202/i.test(String(err && err.message || err || ""));
   }
   function blank() {
-    return { minutes: 60, gap: 0, view: 0, slots: DAYS.map(() => []), extra: DAYS.map(() => []), tz: zone(), city: "", warn: "" };
+    return { minutes: 60, gap: 0, view: 0, slots: DAYS.map(() => []), extra: DAYS.map(() => []), tz: zone(), city: "", warn: "", locs: [], dates: {}, busy: [], hasRow: false };
   }
   function zoneChoices() {
     let list = ["UTC"];
@@ -257,7 +431,12 @@
     const days = keptDays();
     const n = slotCount(days);
     if (!n) return '<div class="bkSum"><span>Availability</span><button type="button" class="ghost sm" id="bkOpen">Add your availability</button></div>';
-    return '<div class="bkSum"><span>Availability · ' + esc(daySpan(days)) + " · " + n + " slot" + (n === 1 ? "" : "s") + '</span><button type="button" class="ghost sm" id="bkOpen">Edit</button></div>';
+    return '<div class="bkSum"><span>Availability · ' + esc(daySpan(days)) + " · " + n + " slot" + (n === 1 ? "" : "s") + '</span><button type="button" class="ghost sm" id="bkOpen">Edit</button></div>' + toolsHtml();
+  }
+  function toolsHtml() {
+    if (!state.hasRow) return "";
+    const busy = (state.busy || []).length;
+    return '<div class="bkTools"><button type="button" class="bkTool" id="bkDates"><b>Dates &amp; locations</b><small>' + esc(planSummary()) + '</small></button><button type="button" class="bkTool" id="bkSync"><b>Calendar Sync</b><small>' + (busy ? busy + " busy time" + (busy === 1 ? "" : "s") + " blocked" : "Subscribe link · import .ics") + "</small></button></div>";
   }
   function optList(placeholder, count, step) {
     let html = '<option value="">' + placeholder + "</option>";
@@ -303,7 +482,7 @@
     if (!host) return;
     if (!editing) {
       host.innerHTML = summaryHtml();
-      host.onclick = e => { if (e.target.closest("#bkOpen")) openEditor(); };
+      host.onclick = e => { if (e.target.closest("#bkOpen")) openEditor(); else if (e.target.closest("#bkDates")) openPlan(); else if (e.target.closest("#bkSync")) openSync(false); };
       return;
     }
     paintEditor();
@@ -509,6 +688,243 @@
     paintHost();
     if (window.showToast) window.showToast("Availability saved");
   }
+  // ----- Dates & locations (next 4 weeks) -----
+  function weeklyFor(key, src) {
+    src = src || saved || state;
+    const i = weekdayOf(key);
+    return ownPlan(src.slots[i], (src.extra || [])[i], src.minutes, src.gap).kept;
+  }
+  function primaryLoc() { return (state.locs[0] && state.locs[0].label) || ""; }
+  function dayPlan(key) {
+    const d = state.dates[key];
+    if (d && d.off) return { kind: "off", loc: "", mins: [] };
+    if (d) return { kind: "dated", loc: d.loc || primaryLoc(), mins: d.mins.slice() };
+    const mins = weeklyFor(key);
+    return { kind: "weekly", loc: primaryLoc(), mins: mins };
+  }
+  function datesPayload() {
+    const out = [];
+    Object.keys(state.dates).sort().forEach(key => {
+      const d = state.dates[key];
+      if (d.off) out.push({ day: key, start_min: -1, location: "" });
+      else d.mins.forEach(m => out.push({ day: key, start_min: m, location: d.loc || "" }));
+    });
+    return out;
+  }
+  function locIndex(label) {
+    const i = state.locs.findIndex(l => l.label === label);
+    return i < 0 ? 0 : i;
+  }
+  function planToday() { return dayKey(new Date().toISOString(), state.tz || zone()); }
+  function planSummary() {
+    const keys = gridKeys(planToday());
+    const n = keys.filter(k => state.dates[k]).length;
+    const cities = [];
+    keys.forEach(k => { const p = dayPlan(k); if (p.mins.length && p.loc && cities.indexOf(p.loc) < 0) cities.push(p.loc); });
+    return (n ? n + " day" + (n === 1 ? "" : "s") + " set" : "Weekly hours") + (cities.length ? " · " + cities.join(", ") : "");
+  }
+  const plan = { loc: "", picked: [], mins: [], msg: "" };
+  function planTimes() {
+    const grid = startTimes(state.minutes, state.gap);
+    const all = grid.slice();
+    plan.mins.forEach(m => { if (all.indexOf(m) < 0) all.push(m); });
+    return all.sort((a, b) => a - b);
+  }
+  function planHtml() {
+    const keys = gridKeys(planToday());
+    const multi = state.locs.length > 1;
+    const locs = multi ? '<p class="bkLab">Location</p><div class="bkSeg">' + state.locs.map(l => '<button type="button" data-ploc="' + esc(l.label) + '" class="bkL' + locIndex(l.label) + (l.label === plan.loc ? " on" : "") + '">' + esc(l.label) + "</button>").join("") + "</div>" : "";
+    const dow = keys.slice(0, 7).map((k, i) => '<button type="button" data-pdow="' + i + '" aria-label="Pick every ' + esc(DAYFULL[weekdayOf(k)]) + '">' + esc(pillParts(k).wd) + "</button>").join("");
+    const cells = keys.map((k, i) => {
+      const p = dayPlan(k);
+      const day = Number(k.slice(8));
+      const mon = i === 0 || day === 1 ? " " + MONTHS[Number(k.slice(5, 7)) - 1] : "";
+      const tag = p.kind === "off" ? "off" : p.mins.length ? (multi ? esc(p.loc.slice(0, 3)) : String(p.mins.length)) : "";
+      const cls = "bkD" + (plan.picked.indexOf(k) >= 0 ? " pick" : "") + (p.kind === "dated" ? " dated bkL" + locIndex(p.loc) : p.kind === "off" ? " closed" : p.mins.length ? " weekly bkL0" : " empty");
+      return '<button type="button" class="' + cls + '" data-pday="' + k + '" aria-pressed="' + (plan.picked.indexOf(k) >= 0) + '" aria-label="' + esc(shortDay(k)) + '">' + day + "<i>" + (tag || esc(mon.trim())) + "</i></button>";
+    }).join("");
+    const chips = planTimes().map(t => '<button type="button" class="bkChip' + (plan.mins.indexOf(t) >= 0 ? " on" : "") + '" data-ptime="' + t + '">' + clock(t) + "</button>").join("");
+    const zones = state.locs.slice(1).map(l => '<label class="lbl">' + esc(l.label) + ' time zone<select data-ptz="' + esc(l.label) + '">' + zoneChoices().map(z => '<option value="' + esc(z) + '"' + (z === l.tz ? " selected" : "") + ">" + esc(z) + "</option>").join("") + "</select></label>").join("");
+    const n = plan.picked.length;
+    const legend = multi ? state.locs.map(l => '<span class="bkLg bkL' + locIndex(l.label) + '"><b></b>' + esc(l.label) + "</span>").join("") + '<span class="bkLg"><b class="o"></b>Day off</span>' : '<span class="bkLg bkL0"><b></b>Open</span><span class="bkLg"><b class="o"></b>Day off</span>';
+    return '<p class="muted">Tap days, choose times, then apply. Days you leave alone use your weekly hours' + (primaryLoc() ? " in " + esc(primaryLoc()) : "") + ".</p>"
+      + locs
+      + '<div class="bkCalH"><b>4 weeks ahead</b><span>' + esc(rangeText([keys[0], keys[27]])) + '</span></div><div class="bkDow bkDowPick">' + dow + '</div><div class="bkGrid bkPlan">' + cells + '</div><div class="bkLegend">' + legend + "</div>"
+      + '<div class="bkQuick"><button type="button" class="ghost sm" data-pq="weekdays">Weekdays</button><button type="button" class="ghost sm" data-pq="all">All 4 weeks</button><button type="button" class="ghost sm" data-pq="none"' + (n ? "" : " disabled") + ">Clear</button></div>"
+      + '<p class="bkLab">Times' + (n ? " · " + n + " day" + (n === 1 ? "" : "s") + " picked" : "") + '</p><div class="bkChips">' + chips + '</div><div class="bkPick"><select id="bpHour" aria-label="Hour">' + optList("Hour", 24, 1) + '</select><select id="bpMin" aria-label="Minutes">' + optList("Min", 60, 5) + '</select><button type="button" class="ghost" data-padd>Add</button></div>'
+      + '<button type="button" class="gold bkApply" data-papply' + (n ? "" : " disabled") + ">" + (n ? "Apply" + (multi ? " " + esc(plan.loc) : "") + " to " + n + " day" + (n === 1 ? "" : "s") : "Pick days first") + "</button>"
+      + '<div class="bkActs bkPlanActs"><button type="button" class="ghost sm" data-pweekly' + (n ? "" : " disabled") + '>Use weekly hours</button><button type="button" class="ghost sm" data-poff' + (n ? "" : " disabled") + ">Day off</button></div>"
+      + (zones ? '<details class="bkZones"><summary>Time zones</summary>' + zones + "</details>" : "")
+      + '<p class="bkSaved" id="bpSaved" aria-live="polite">' + esc(plan.msg) + "</p>";
+  }
+  async function savePlan() {
+    const client = sb();
+    if (!client) return;
+    const r = await client.rpc("fa_save_location_dates", { p_locations: state.locs.map(l => ({ label: l.label, tz: l.tz })), p_dates: datesPayload() });
+    plan.msg = r.error ? (missing(r.error) ? "Dates aren't on the server yet." : r.error.message) : "Saved";
+    paintPlan();
+    paintHost();
+  }
+  function paintPlan() {
+    const d = document.getElementById("bkPop");
+    const body = d && d.querySelector(".bkPlanBody");
+    if (body) body.innerHTML = planHtml();
+  }
+  function openPlan() {
+    plan.loc = plan.loc && state.locs.some(l => l.label === plan.loc) ? plan.loc : primaryLoc();
+    plan.picked = [];
+    plan.mins = [];
+    plan.msg = "";
+    const d = sheet('<div class="bkPlanBody">' + planHtml() + "</div>", "Dates & locations");
+    d.onclick = e => {
+      if (e.target.closest("[data-bkx]")) { d.remove(); return; }
+      const b = e.target.closest("button");
+      if (!b) return;
+      plan.msg = "";
+      if (b.dataset.ploc != null) plan.loc = b.dataset.ploc;
+      if (b.dataset.pday) {
+        const k = b.dataset.pday;
+        const at = plan.picked.indexOf(k);
+        if (at >= 0) plan.picked.splice(at, 1);
+        else {
+          if (!plan.picked.length) { const p = dayPlan(k); plan.mins = p.mins.slice(); if (p.kind === "dated" && p.loc) plan.loc = p.loc; }
+          plan.picked.push(k);
+        }
+      }
+      if (b.dataset.pdow != null) {
+        const keys = gridKeys(planToday());
+        const col = keys.filter((k, i) => i % 7 === Number(b.dataset.pdow));
+        const allIn = col.every(k => plan.picked.indexOf(k) >= 0);
+        if (!plan.picked.length && !allIn) plan.mins = dayPlan(col[0]).mins.slice();
+        col.forEach(k => { const at = plan.picked.indexOf(k); if (allIn && at >= 0) plan.picked.splice(at, 1); else if (!allIn && at < 0) plan.picked.push(k); });
+      }
+      if (b.dataset.pq) {
+        const keys = gridKeys(planToday());
+        if (b.dataset.pq === "none") plan.picked = [];
+        else {
+          if (!plan.picked.length) plan.mins = weeklyFor(keys.find(k => weekdayOf(k) < 5) || keys[0]).slice();
+          plan.picked = keys.filter(k => b.dataset.pq === "all" || weekdayOf(k) < 5);
+        }
+      }
+      if (b.dataset.ptime != null) {
+        const t = Number(b.dataset.ptime);
+        const at = plan.mins.indexOf(t);
+        if (at >= 0) plan.mins.splice(at, 1);
+        else plan.mins = tidySlots(plan.mins.concat([t]), state.minutes, state.gap).indexOf(t) >= 0 ? plan.mins.concat([t]).sort((x, y) => x - y) : plan.mins;
+        if (at < 0 && plan.mins.indexOf(t) < 0) plan.msg = clock(t) + " overlaps another time.";
+      }
+      if (b.dataset.padd != null) {
+        const h = d.querySelector("#bpHour"), m = d.querySelector("#bpMin");
+        const t = h && m && h.value !== "" && m.value !== "" ? minsOf(h.value + ":" + m.value) : null;
+        if (t == null) plan.msg = "Choose an hour and minutes.";
+        else if (t + Number(state.minutes) > 24 * 60) plan.msg = "That session would run past midnight.";
+        else if (tidySlots(plan.mins.concat([t]), state.minutes, state.gap).indexOf(t) < 0 || plan.mins.indexOf(t) >= 0) plan.msg = clock(t) + " overlaps another time.";
+        else plan.mins = plan.mins.concat([t]).sort((x, y) => x - y);
+      }
+      if (b.dataset.papply != null && plan.picked.length) {
+        if (!plan.mins.length) { plan.msg = "Choose at least one time, or use Day off."; paintPlan(); return; }
+        plan.picked.forEach(k => { state.dates[k] = { loc: state.locs.length > 1 ? plan.loc : primaryLoc(), mins: tidySlots(plan.mins, state.minutes, state.gap) }; });
+        plan.picked = [];
+        paintPlan();
+        savePlan();
+        return;
+      }
+      if (b.dataset.pweekly != null && plan.picked.length) {
+        plan.picked.forEach(k => { delete state.dates[k]; });
+        plan.picked = [];
+        paintPlan();
+        savePlan();
+        return;
+      }
+      if (b.dataset.poff != null && plan.picked.length) {
+        plan.picked.forEach(k => { state.dates[k] = { off: true }; });
+        plan.picked = [];
+        paintPlan();
+        savePlan();
+        return;
+      }
+      paintPlan();
+    };
+    d.onchange = e => {
+      const s = e.target.closest("[data-ptz]");
+      if (!s) return;
+      const loc = state.locs.find(l => l.label === s.dataset.ptz);
+      if (loc) { loc.tz = s.value; savePlan(); }
+    };
+  }
+
+  // ----- Calendar Sync: private subscribe link + import busy times -----
+  function feedUrl(token) {
+    const cfg = (typeof window !== "undefined" && window.FASCIAPP_CONFIG) || {};
+    return token && cfg.SUPABASE_URL ? cfg.SUPABASE_URL.replace(/\/$/, "") + "/functions/v1/calendar-ics?t=" + token : "";
+  }
+  function busyLine() {
+    const n = (state.busy || []).length;
+    return n ? n + " busy time" + (n === 1 ? "" : "s") + " blocked from your imported calendar." : "No busy times imported.";
+  }
+  async function openSync(rotate) {
+    const client = sb();
+    if (!client) return;
+    const r = await client.rpc("fa_calendar_feed", { p_rotate: !!rotate });
+    const url = r.error ? "" : feedUrl(r.data);
+    const linkPart = url
+      ? '<input class="bkFeed" id="bkFeed" readonly value="' + esc(url) + '" aria-label="Your private calendar link"><div class="bkActs"><button type="button" class="gold sm" data-scopy>Copy link</button><button type="button" class="ghost sm" data-sdl>Download .ics</button></div>'
+      : '<p class="msg">' + esc(r.error && !missing(r.error) ? r.error.message : "Calendar Sync isn't on the server yet.") + "</p>";
+    const html = '<p class="muted">See your confirmed FasciApp sessions in your own calendar, and keep clients from booking times you are busy.</p>'
+      + '<p class="bkLab">1 · Subscribe to your sessions</p>' + linkPart
+      + '<ul class="bkHow"><li><b>Google</b> Calendar on the web: Other calendars + → From URL → paste.</li><li><b>Apple</b> Calendar: File → New Calendar Subscription → paste (iPhone: Settings → Calendar → Accounts → Add Subscribed Calendar).</li><li><b>Outlook</b>: Add calendar → Subscribe from web → paste.</li></ul>'
+      + '<p class="bkFine">Your calendar app refreshes the link on its own schedule (often every few hours). Keep the link private. <button type="button" class="bkLinkBtn" data-srot>Make a new link</button></p>'
+      + '<p class="bkLab">2 · Block your busy times</p><p class="muted">Export your Google Calendar as .ics (Settings → Import &amp; export → Export), then import it here. Overlapping booking times are hidden for the next 60 days.</p>'
+      + '<label class="bkFile">Import .ics file<input type="file" id="bkIcsIn" accept=".ics,text/calendar" hidden></label>'
+      + '<p class="bkBusy" id="bkBusy">' + esc(busyLine()) + "</p>" + ((state.busy || []).length ? '<button type="button" class="bkLinkBtn" data-sclear>Clear imported busy times</button>' : "")
+      + '<p class="bkFine">This is a link and a file import, not a live Google connection. Import again when your calendar changes.</p><p class="msg" id="bkSyncMsg"></p>';
+    const d = sheet(html, "Calendar Sync");
+    const say = t => { const m = d.querySelector("#bkSyncMsg"); if (m) m.textContent = t; };
+    d.onclick = async e => {
+      if (e.target.closest("[data-bkx]")) { d.remove(); return; }
+      if (e.target.closest("[data-scopy]")) {
+        try { await navigator.clipboard.writeText(url); say("Link copied."); } catch (err) { const i = d.querySelector("#bkFeed"); if (i) { i.select(); say("Select and copy the link."); } }
+      }
+      if (e.target.closest("[data-sdl]")) {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) throw new Error("x");
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(new Blob([await res.text()], { type: "text/calendar" }));
+          a.download = "fasciapp-sessions.ics";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        } catch (err) { say("Could not download right now. Try again."); }
+      }
+      if (e.target.closest("[data-srot]")) {
+        if (window.confirm("Make a new link? The old link stops working.")) { d.remove(); openSync(true); }
+      }
+      if (e.target.closest("[data-sclear]")) {
+        const c = await client.rpc("fa_save_busy", { p_blocks: [] });
+        if (c.error) { say(c.error.message); return; }
+        state.busy = [];
+        d.remove();
+        openSync(false);
+        paintHost();
+      }
+    };
+    const input = d.querySelector("#bkIcsIn");
+    if (input) input.onchange = async () => {
+      const f = input.files && input.files[0];
+      if (!f) return;
+      if (f.size > 5 * 1024 * 1024) { say("That file is too large (max 5 MB)."); return; }
+      const blocks = parseIcs(await f.text(), { tz: state.tz || zone(), days: 60 });
+      if (!blocks.length) { say("No busy times found in the next 60 days."); return; }
+      const s = await client.rpc("fa_save_busy", { p_blocks: blocks });
+      if (s.error) { say(missing(s.error) ? "Calendar Sync isn't on the server yet." : s.error.message); return; }
+      state.busy = blocks.map(b => ({ starts_at: b.s, ends_at: b.e }));
+      const box = d.querySelector("#bkBusy");
+      if (box) box.textContent = busyLine();
+      say("Imported " + s.data + " busy time" + (s.data === 1 ? "" : "s") + ".");
+      paintHost();
+    };
+  }
   async function mountCal() {
     const cal = document.getElementById("cal");
     if (!cal || !me()) return;
@@ -527,6 +943,17 @@
     calLoading = false;
     if (r.error) { host.innerHTML = missing(r.error) ? "" : '<p class="msg">' + esc(r.error.message) + "</p>"; host.dataset.ready = "1"; return; }
     if (r.data) {
+      state.hasRow = true;
+      state.locs = (r.data.locations || []).filter(l => l && l.label).map(l => ({ label: String(l.label), tz: l.tz || r.data.tz || zone(), country: l.country || "" }));
+      state.dates = {};
+      (r.data.dates || []).forEach(x => {
+        const key = String(x.day || "").slice(0, 10);
+        if (!key) return;
+        if (Number(x.start_min) < 0) { if (!state.dates[key]) state.dates[key] = { off: true }; return; }
+        const cur = state.dates[key] && !state.dates[key].off ? state.dates[key] : (state.dates[key] = { loc: x.location || "", mins: [] });
+        cur.mins.push(Number(x.start_min));
+      });
+      state.busy = r.data.busy || [];
       state.minutes = r.data.session_minutes;
       state.gap = 0;
       state.tz = r.data.tz || state.tz;
@@ -576,8 +1003,8 @@
     d.onclick = e => { if (e.target.closest("[data-bkx]")) d.remove(); };
     return d;
   }
-  function confirmHtml(person, slot, minutes, tz) {
-    return '<p class="plusH">Your request is on its way</p><p>' + esc(person) + " · " + esc(whenLabel(slot, tz)) + " · " + minutes + ' min</p><p class="muted">This is a request. ' + esc(person) + ' will confirm it.</p><a class="gold bkIcs" id="bkIcs" href="#">Add to calendar</a><button type="button" class="ghost" data-bkx>Done</button>';
+  function confirmHtml(person, slot, minutes, tz, where) {
+    return '<p class="plusH">Your request is on its way</p><p>' + esc(person) + " · " + esc(whenLabel(slot, tz)) + " · " + minutes + " min" + (where ? " · " + esc(where) : "") + '</p><p class="muted">This is a request. ' + esc(person) + ' will confirm it.</p><a class="gold bkIcs" id="bkIcs" href="#">Add to calendar</a><button type="button" class="ghost" data-bkx>Done</button>';
   }
   function attachIcs(root, person, slot, minutes) {
     const a = root.querySelector("#bkIcs");
@@ -625,7 +1052,7 @@
     const mod = mods.length ? '<div class="bkSeg">' + mods.map((m, i) => '<button type="button" data-mod="' + esc(m) + '"' + (i ? "" : ' class="on"') + ">" + esc(m) + "</button>").join("") + "</div>" : "";
     const who = have ? "" : '<label class="lbl">Your name<input id="bkName" maxlength="80" autocomplete="name"></label>';
     const fields = mod + who + '<label class="lbl">Note, if you want<textarea id="bkNote" maxlength="500" rows="3" placeholder="Anything they should know"></textarea></label>';
-    const d = sheet('<p><b>' + esc(slotFace(slot, offer.tz, offer.city_label, zone())) + "</b><br>" + offer.session_minutes + " min · " + esc(placeName(offer.tz, offer.city_label)) + ' time</p>' + fields + '<p class="muted">This is a request, not an instant booking.</p><button type="button" class="gold" id="bkSend">Request this session</button><p class="msg" id="bkErr"></p>', "Request this session");
+    const d = sheet('<p><b>' + esc(slotFace(slot, offer.tz, offer.city_label, zone())) + "</b><br>" + offer.session_minutes + " min · " + esc(placeName(offer.tz, offer.city_label)) + ' time' + (offer.location_full ? '<br><span class="bkWhere">📍 ' + esc(offer.location_full) + "</span>" : "") + '</p>' + fields + '<p class="muted">This is a request, not an instant booking.</p><button type="button" class="gold" id="bkSend">Request this session</button><p class="msg" id="bkErr"></p>', "Request this session");
     let modality = mods[0] || "";
     d.querySelectorAll("[data-mod]").forEach(b => b.onclick = () => { modality = b.dataset.mod; d.querySelectorAll("[data-mod]").forEach(x => x.classList.toggle("on", x === b)); });
     const send = d.querySelector("#bkSend");
@@ -644,8 +1071,8 @@
       send.disabled = false;
       if (r.error) { if (err) err.textContent = r.error.message; return; }
       mail(r.data);
-      d.innerHTML = '<div class="ptPopDim" data-bkx></div><div class="ptPopBox bkSheet">' + confirmHtml(p.name || "Your practitioner", slot, offer.session_minutes, offer.tz) + "</div>";
-      attachIcs(d, p.name || "Practitioner", slot, offer.session_minutes);
+      d.innerHTML = '<div class="ptPopDim" data-bkx></div><div class="ptPopBox bkSheet">' + confirmHtml(p.name || "Your practitioner", slot, offer.session_minutes, offer.tz, offer.location_full) + "</div>";
+      attachIcs(d, (p.name || "Practitioner") + (offer.location ? " · " + offer.location : ""), slot, offer.session_minutes);
       d.onclick = e => { if (e.target.closest("[data-bkx]")) d.remove(); };
     };
   }
@@ -654,63 +1081,71 @@
     if (!client || !person || !person.user_id || !slot) return;
     const r = await client.rpc("fa_booking_offer", { p_user: person.user_id });
     if (r.error || !r.data) return;
-    requestSheet(Object.assign({}, person, { user_id: person.user_id }), r.data, slot);
+    requestSheet(Object.assign({}, person, { user_id: person.user_id }), slotOffer(r.data, slot), slot);
+  }
+  function locOffer(offer, loc) {
+    return Object.assign({}, offer, { tz: loc.tz || offer.tz, city_label: loc.label || offer.city_label || "", location: loc.label || "", location_full: placeFull(loc) });
+  }
+  function slotOffer(offer, slot) {
+    const places = offerPlaces(offer);
+    const want = new Date(slot).getTime();
+    const hit = (offer.times || []).find(x => new Date(x.t).getTime() === want);
+    const loc = (hit && places.locs.find(l => l.label === hit.loc)) || places.locs[0];
+    return locOffer(offer, loc);
   }
   function paintOffer(box, p, offer, preview) {
-    const tz = offer.tz || "UTC";
-    const byDay = {};
-    (offer.slots || []).forEach(iso => {
-      const key = dayKey(iso, tz);
-      (byDay[key] = byDay[key] || []).push(iso);
-    });
-    const today = dayKey(new Date().toISOString(), tz);
-    let maxIndex = 3;
-    Object.keys(byDay).forEach(key => {
-      const gap = daysBetween(today, key);
-      if (gap >= 0) maxIndex = Math.max(maxIndex, Math.min(5, Math.floor(gap / 7)));
-    });
-    let index = 0;
+    const places = offerPlaces(offer);
+    const locs = places.locs;
+    const multi = locs.length > 1;
+    const anyOpen = locs.some(l => firstOpen(places.byLoc[l.label]));
+    let current = (locs.find(l => firstOpen(places.byLoc[l.label])) || locs[0]).label;
     let selected = "";
+    let menu = false;
     const note = preview ? '<p class="bkNote">This is how clients see your booking.</p>' : "";
     const paint = () => {
-      if (!(offer.slots || []).length) {
-        box.innerHTML = '<section class="bkCard"><b>Book a session</b>' + note + '<p class="bkMeta">' + offer.session_minutes + ' min</p><p class="muted">No open times in the next four weeks.</p></section>';
+      const loc = locs.find(l => l.label === current) || locs[0];
+      const tz = loc.tz || offer.tz || "UTC";
+      const byDay = places.byLoc[loc.label] || {};
+      const head = '<div class="bkTop"><div><b>Book a session</b><p class="bkMeta">' + offer.session_minutes + " min</p></div>"
+        + (multi ? '<button type="button" class="bkLoc' + (menu ? " open" : "") + '" data-bkloc aria-haspopup="listbox" aria-expanded="' + (menu ? "true" : "false") + '"><span class="bkPin" aria-hidden="true">●</span>' + esc(loc.label) + " " + (menu ? "▴" : "▾") + "</button>" : "") + "</div>";
+      const list = multi && menu ? '<div class="bkMenu" role="listbox" aria-label="Location">' + locs.map(l => {
+        const next = firstOpen(places.byLoc[l.label]);
+        const on = l.label === loc.label;
+        return '<button type="button" role="option" aria-selected="' + on + '" class="bkMi' + (on ? " on" : "") + '" data-bkpick="' + esc(l.label) + '"><span class="bkPin" aria-hidden="true">●</span><span><b>' + esc(placeFull(l)) + "</b><small>" + (next ? "Next available · " + esc(shortDay(next)) : "No dates in the next 4 weeks") + "</small></span>" + (on ? '<span class="bkCk" aria-hidden="true">✓</span>' : "") + "</button>";
+      }).join("") + "</div>" : "";
+      if (!anyOpen) {
+        box.innerHTML = '<section class="bkCard">' + head + list + note + '<p class="muted">No open times in the next four weeks.</p></section>';
+        bind();
         return;
       }
-      const keys = weekKeys(today, index);
-      if (keys.indexOf(selected) < 0) selected = keys.filter(k => byDay[k] && byDay[k].length)[0] || "";
-      const pills = keys.map(k => {
-        const part = pillParts(k);
+      const today = dayKey(new Date().toISOString(), tz);
+      const keys = gridKeys(today);
+      if (!(byDay[selected] && byDay[selected].length) || keys.indexOf(selected) < 0) selected = keys.find(k => byDay[k] && byDay[k].length) || "";
+      const dow = keys.slice(0, 7).map(k => "<span>" + esc(pillParts(k).wd) + "</span>").join("");
+      const cells = keys.map((k, i) => {
         const open = !!(byDay[k] && byDay[k].length);
-        return '<button type="button" class="bkPill' + (k === selected ? " on" : "") + (open ? "" : " off") + '" data-bkday="' + k + '"' + (open ? "" : " disabled") + '><small>' + esc(part.wd) + "</small><b>" + esc(part.day) + "</b></button>";
+        const day = Number(k.slice(8));
+        const mon = i === 0 || day === 1 ? MONTHS[Number(k.slice(5, 7)) - 1] : "";
+        return '<button type="button" class="bkD' + (k === selected ? " on" : "") + (open ? "" : " off") + '" data-bkday="' + k + '"' + (open ? "" : " disabled") + ' aria-label="' + esc(shortDay(k)) + (open ? "" : ", no times") + '">' + day + "<i>" + mon + "</i></button>";
       }).join("");
-      const slots = selected && byDay[selected] ? byDay[selected] : [];
+      const slots = selected ? byDay[selected] || [] : [];
       const chips = slots.map(iso => '<button type="button" class="bkTime" data-slot="' + esc(iso) + '">' + esc(timeLabel(iso, tz)) + "</button>").join("");
-      const sample = slots[0] || (offer.slots || [])[0];
+      const sample = slots[0] || "";
       const shift = sample && zone() !== tz ? tzShiftMin(sample, tz, zone()) : 0;
-      const whenNote = '<p class="bkTzNote">' + esc(shiftLine(offer.city_label, tz, shift)) + "</p>";
-      box.innerHTML = '<section class="bkCard"><b>Book a session</b>' + note + '<p class="bkMeta">' + offer.session_minutes + ' min</p>'
-        + '<div class="bkNav"><button type="button" class="bkStep" data-bkprev aria-label="Previous 7 days"' + (index ? "" : " disabled") + '>‹</button><b>Next 7 days · ' + esc(rangeText(keys)) + '</b><button type="button" class="bkStep" data-bknext aria-label="Next 7 days"' + (index < maxIndex ? "" : " disabled") + ">›</button></div>"
-        + '<div class="bkWeek">' + pills + "</div>"
-        + (chips ? '<div class="bkTimes">' + chips + "</div>" : '<p class="bkEmpty">No open times these days.</p>')
+      const whenNote = '<p class="bkTzNote">' + esc(shiftLine(loc.label || offer.city_label, tz, shift)) + "</p>";
+      box.innerHTML = '<section class="bkCard">' + head + list + note
+        + '<div class="bkCalH"><b>4 weeks ahead</b><span>' + esc(rangeText([keys[0], keys[27]])) + "</span></div>"
+        + '<div class="bkDow">' + dow + '</div><div class="bkGrid">' + cells + "</div>"
+        + (chips ? '<p class="bkTl">Available times · ' + esc(shortDay(selected)) + '</p><div class="bkTimes">' + chips + "</div>" : '<p class="bkEmpty">' + (multi ? "No open dates in " + esc(loc.label) + " in the next 4 weeks." : "No open times in the next four weeks.") + "</p>")
         + whenNote + "</section>";
-      const prev = box.querySelector("[data-bkprev]");
-      const next = box.querySelector("[data-bknext]");
-      if (prev) prev.onclick = () => { if (index < 1) return; index -= 1; selected = ""; paint(); };
-      if (next) next.onclick = () => { if (index >= maxIndex) return; index += 1; selected = ""; paint(); };
+      bind();
+      if (!preview) box.querySelectorAll("[data-slot]").forEach(b => b.onclick = () => requestSheet(p, locOffer(offer, loc), b.dataset.slot));
+    };
+    const bind = () => {
+      const pick = box.querySelector("[data-bkloc]");
+      if (pick) pick.onclick = () => { menu = !menu; paint(); };
+      box.querySelectorAll("[data-bkpick]").forEach(b => b.onclick = () => { current = b.dataset.bkpick; selected = ""; menu = false; paint(); });
       box.querySelectorAll("[data-bkday]").forEach(b => { if (!b.disabled) b.onclick = () => { selected = b.dataset.bkday; paint(); }; });
-      if (!preview) box.querySelectorAll("[data-slot]").forEach(b => b.onclick = () => requestSheet(p, offer, b.dataset.slot));
-      const card = box.querySelector(".bkCard");
-      if (!card) return;
-      let sx = 0, sy = 0;
-      card.addEventListener("touchstart", e => { if (!e.touches[0]) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
-      card.addEventListener("touchend", e => {
-        if (!e.changedTouches[0]) return;
-        const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
-        if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) return;
-        if (dx < 0 && index < maxIndex) { index += 1; selected = ""; paint(); }
-        else if (dx > 0 && index > 0) { index -= 1; selected = ""; paint(); }
-      }, { passive: true });
     };
     paint();
   }
@@ -817,5 +1252,5 @@
       setTimeout(promptProfile, 800);
     };
   }
-  return { slotsFor, startTimes, mapSlots, tidySlots, blockedStarts, ownPlan, slotFace, daySpan, slotCount, guestOk, clock, minsOf, requestWhen, weekKeys, rangeText, shiftLine, tzShiftMin, mountCal, mountProfile, mountInbox, openEditor, resume };
+  return { gridKeys, offerPlaces, parseIcs, zonedUtc, weekdayOf, datesPayload, slotsFor, startTimes, mapSlots, tidySlots, blockedStarts, ownPlan, slotFace, daySpan, slotCount, guestOk, clock, minsOf, requestWhen, weekKeys, rangeText, shiftLine, tzShiftMin, mountCal, mountProfile, mountInbox, openEditor, resume };
 });

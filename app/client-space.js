@@ -107,7 +107,8 @@
       const when = whenLabel(r.starts_at, r.tz);
       const who = r.practitioner_name || "Your practitioner";
       const mod = r.modality ? " · " + r.modality : "";
-      const text = "<b>" + esc(when || "Session") + "</b><small>" + esc(who + mod) + "</small>";
+      const where = r.location ? " · " + r.location : "";
+      const text = "<b>" + esc(when || "Session") + "</b><small>" + esc(who + mod + where) + "</small>";
       if (!r.id) return '<div class="csCalRow">' + text + "</div>";
       return '<button type="button" class="csCalRow" data-sid="' + esc(r.id) + '">' + text + "</button>";
     }).join("") + "</div>";

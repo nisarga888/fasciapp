@@ -3,3 +3,6 @@ verify_jwt = false
 
 [functions.booking-request]
 verify_jwt = false
+
+[functions.calendar-ics]
+verify_jwt = false
