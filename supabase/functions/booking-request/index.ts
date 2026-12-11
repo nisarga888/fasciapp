@@ -138,14 +138,22 @@ Deno.serve(async (req) => {
 
 async function sendRequestMail(admin: ReturnType<typeof createClient>, id: string) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return false;
-  const row = await admin.from("booking_requests").select("practitioner_id,guest_name,guest_email,guest_phone,guest_whatsapp,starts_at,session_minutes,modality,note,client_user_id").eq("id", id).maybeSingle();
+  const row = await admin.from("booking_requests").select("practitioner_id,guest_name,guest_email,guest_phone,guest_whatsapp,starts_at,session_minutes,modality,note,client_user_id,location").eq("id", id).maybeSingle();
   const data = row.data;
   if (!data) return false;
   const who = await admin.auth.admin.getUserById(data.practitioner_id);
   const to = who.data?.user?.email || "";
   const zone = await admin.from("practitioner_availability").select("tz,city_label").eq("user_id", data.practitioner_id).maybeSingle();
   const tz = zone.data?.tz || "UTC";
-  const city = String(zone.data?.city_label || "").trim();
+  let tzUsed = tz;
+  let city = String(zone.data?.city_label || "").trim();
+  const location = clip(data.location, 80);
+  if (location) {
+    city = location;
+    const places = await admin.rpc("fa_booking_locations", { p_user: data.practitioner_id });
+    const hit = (Array.isArray(places.data) ? places.data : []).find((l: { label?: string }) => String(l?.label || "") === location);
+    if (hit?.tz) tzUsed = String(hit.tz);
+  }
   let name = realName(data.guest_name);
   let email = clip(data.guest_email, 120);
   let phone = clip(data.guest_phone, 40);
@@ -165,10 +173,13 @@ async function sendRequestMail(admin: ReturnType<typeof createClient>, id: strin
   const shownWa = whatsapp || phone;
   const link = "https://fasciapp.app/app/?open=inbox&booking=" + id;
   const whoLine = esc(name || "Client") + (data.client_user_id ? "" : " · Guest");
-  const when = esc(whenLine(data.starts_at, tz, city) + " · " + data.session_minutes + " min");
+  const when = esc(whenLine(data.starts_at, tzUsed, city) + " · " + data.session_minutes + " min");
+  const whereHtml = location ? "Location: " + esc(location) : "";
+  const subject = "New session request" + (location ? " · " + location : "");
   const htmlRows = [
     whoLine,
     when,
+    whereHtml,
     data.modality ? esc(String(data.modality)) : "",
     data.note ? esc(String(data.note)) : "",
     email ? "Email: " + mailLink(email) : "",
@@ -177,7 +188,8 @@ async function sendRequestMail(admin: ReturnType<typeof createClient>, id: strin
   ].filter(Boolean);
   const textRows = [
     (name || "Client") + (data.client_user_id ? "" : " · Guest"),
-    whenLine(data.starts_at, tz, city) + " · " + data.session_minutes + " min",
+    whenLine(data.starts_at, tzUsed, city) + " · " + data.session_minutes + " min",
+    location ? "Location: " + location : "",
     data.modality || "",
     data.note || "",
     email ? "Email: " + email : "",
@@ -185,6 +197,6 @@ async function sendRequestMail(admin: ReturnType<typeof createClient>, id: strin
     phone && phone !== shownWa ? "Phone: " + phone : "",
     link,
   ].filter(Boolean);
-  await sendMail(to, "New session request", mailHtml("New session request", htmlRows, link), textRows.join("\n"));
+  await sendMail(to, subject, mailHtml("New session request", htmlRows, link), textRows.join("\n"));
   return true;
 }
