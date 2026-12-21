@@ -70,7 +70,7 @@ test("a client profile is four tiles, with scans only when the account has some"
 
 test("an empty client calendar says there are no sessions yet", () => {
   assert.match(SPACE.calendarHtml([]), /No sessions booked yet/);
-  const html = SPACE.calendarHtml([{ starts_at: "2026-12-01T10:00:00Z", tz: "Europe/Warsaw", practitioner_name: "Nisarga", modality: "MER" }]);
+  const html = SPACE.calendarHtml([{ starts_at: "2027-06-01T10:00:00Z", tz: "Europe/Warsaw", practitioner_name: "Nisarga", modality: "MER" }]);
   assert.match(html, /Nisarga · MER/);
   assert.equal(html.includes("No sessions booked yet"), false);
   const past = SPACE.calendarHtml([{ starts_at: "2026-11-02T10:00:00Z", tz: "Europe/Warsaw", practitioner_name: "Nisarga", modality: "MER" }]);
@@ -178,6 +178,9 @@ test("the admin preview uses the same admin id and the SQL hides the test listin
   assert.match(SPACE.switchButton("dbdb10ef-565e-44da-9e68-f916ca6bdece"), /Switch account/);
   assert.match(SPACE.clientGrid({ canSwitch: true }), /Switch account/);
   assert.equal(SPACE.clientGrid().includes("Switch account"), false);
+  assert.match(SPACE.clientGrid({ listed: true }), /Switch to Practitioner Space/);
+  assert.equal(SPACE.clientGrid().includes("Switch to Practitioner Space"), false);
+  assert.match(SPACE.spaceSwitch("client"), /Switch to Client Space/);
   assert.match(spaceSrc, /canSwitch\(s\.user_id\)/);
   assert.equal(/refresh_token/.test(spaceSrc) && /password:/.test(spaceSrc), false);
   assert.match(SPACE.clientGrid({ switchAdmin: true }), /Switch to practitioner account/);
@@ -242,6 +245,8 @@ test("the admin preview uses the same admin id and the SQL hides the test listin
   assert.match(cal, /"Calendar"/);
   assert.match(cal, /dataset\.space==="client"/);
   assert.match(cal, /switchacc/);
+  assert.match(cal, /spaceSwitch\("client"\)/);
+  assert.match(cal, /toclient/);
   assert.match(cal, /switchadmin/);
   assert.match(cal, /FA_SPACE\.previewing\(\)\)\{FA_SPACE\.act\("journal"\)/);
   assert.match(cal, /FA_SPACE\.previewing\(\)\)\{FA_SPACE\.act\("favs"\)/);

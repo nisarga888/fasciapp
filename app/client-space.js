@@ -55,6 +55,26 @@
     if (!canSwitch(userId)) return "";
     return '<button type="button" class="faSwitch" data-fap="switchacc">Switch account</button>';
   }
+  const SPACE_KEY = "fa_space_client";
+  function choseClient(id) {
+    try {
+      const all = JSON.parse(localStorage.getItem(SPACE_KEY) || "{}") || {};
+      return !!(id && all[id]);
+    } catch (e) { return false; }
+  }
+  function setChoseClient(id, on) {
+    if (!id) return;
+    try {
+      const all = JSON.parse(localStorage.getItem(SPACE_KEY) || "{}") || {};
+      if (on) all[id] = 1; else delete all[id];
+      localStorage.setItem(SPACE_KEY, JSON.stringify(all));
+    } catch (e) {}
+  }
+  function spaceSwitch(to) {
+    const label = to === "client" ? "Switch to Client Space" : "Switch to Practitioner Space";
+    const fap = to === "client" ? "toclient" : "topract";
+    return '<button type="button" class="faSwitch" data-fap="' + fap + '">' + label + "</button>";
+  }
   function authTitle(up) { return up ? "Join " + NAME : "Sign in to " + NAME; }
   function practTitle(up) { return up ? "Join " + PRACT_NAME : "Sign in to " + PRACT_NAME; }
   function decideKind(row, hinted, hasListing) {
@@ -214,7 +234,8 @@
       ? '<button type="button" class="csSwitchLink" data-fap="switchadmin">Switch to practitioner account</button>'
       : "";
     const swap = !model.preview && model.canSwitch ? switchButton(CLIENT_ID) : "";
-    return banner + swap + back + '<div class="faHead"><span class="faHeadTx"><b>' + esc(name) + "</b><small>" + esc(NAME) + '</small></span></div><div class="faGrid">'
+    const spaceBack = !model.preview && model.listed ? spaceSwitch("practitioner") : "";
+    return banner + spaceBack + swap + back + '<div class="faHead"><span class="faHeadTx"><b>' + esc(name) + "</b><small>" + esc(NAME) + '</small></span></div><div class="faGrid">'
       + profileTile({ photo: model.photo, name: name, title: "Profile", sub: "Your name and photo", fap: "cprofile" })
       + iconTile("journal", "#c99e67", "✎", "Journal", "Gratitude, day by day")
       + iconTile("favs", "#3d2c3a", "♥", "Favourites", "Links you saved")
@@ -285,6 +306,13 @@
     const hinted = pack.session && pack.session.account_type === "practitioner" ? "practitioner" : (pack.session && pack.session.account_type === KIND ? KIND : "");
     const listed = await hasListing();
     const decided = decideKind(pack.row, hinted, listed);
+    if (listed && decided === KIND && pack.session && !choseClient(pack.session.user_id)) {
+      if (pack.row && pack.row.kind === KIND && pack.sb && !pack.missing) {
+        const fix = await pack.sb.from("account_kinds").update({ kind: "practitioner", updated_at: new Date().toISOString() }).eq("user_id", pack.session.user_id);
+        if (fix && fix.error && !isMissing(fix.error)) console.warn(fix.error);
+      }
+      return "practitioner";
+    }
     if (!pack.row && !pack.missing && decided === KIND && pack.session && pack.sb) {
       const ins = await pack.sb.from("account_kinds").upsert({ user_id: pack.session.user_id, kind: KIND }, { onConflict: "user_id", ignoreDuplicates: true });
       if (ins && ins.error && !isMissing(ins.error) && !/duplicate|23505/i.test(ins.error.message || "")) console.warn(ins.error);
@@ -531,7 +559,7 @@
         if (r && !r.error) scans = r.count || 0;
       } catch (e) {}
     }
-    model = { name: name, photo: photo, email: session.email || "", scans: scans, preview: false, home: false, live: false, canSwitch: canSwitch(session.user_id), switchAdmin: hasSavedAdmin(session.user_id), journal: [], favourites: [], sessions: [] };
+    model = { name: name, photo: photo, email: session.email || "", scans: scans, preview: false, home: false, live: false, canSwitch: canSwitch(session.user_id), switchAdmin: hasSavedAdmin(session.user_id), listed: await hasListing(), journal: [], favourites: [], sessions: [] };
   }
   function toast(msg) { try { if (window.showToast) window.showToast(msg); } catch (e) {} }
   function shell(html, label) {
@@ -639,9 +667,24 @@
     if (d && d.remove) d.remove();
     if (window.faPanels) window.faPanels();
   }
+  async function switchSpace(toClient) {
+    if (preview) return;
+    const pack = await sessionOf();
+    if (!pack.session || !pack.session.user_id) return;
+    if (!(await hasListing())) return;
+    setChoseClient(pack.session.user_id, !!toClient);
+    if (pack.sb) {
+      const r = await pack.sb.from("account_kinds").upsert({ user_id: pack.session.user_id, kind: toClient ? "client" : "practitioner", updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+      if (r && r.error && !isMissing(r.error)) toast("Could not switch just yet.");
+    }
+    const v = typeof document !== "undefined" ? document.querySelector("#profView") : null;
+    if (v) delete v.dataset.space;
+    if (window.faReloadProf) window.faReloadProf();
+  }
   async function becomePractitioner() {
     if (preview) return;
     const pack = await readRow();
+    if (pack.session && pack.session.user_id) setChoseClient(pack.session.user_id, false);
     if (pack.sb && pack.session && !pack.missing) {
       const r = await pack.sb.from("account_kinds").upsert({ user_id: pack.session.user_id, kind: "practitioner", updated_at: new Date().toISOString() }, { onConflict: "user_id" });
       if (r.error && !isMissing(r.error)) toast("Could not switch just yet. You can still fill in the map form.");
@@ -708,6 +751,8 @@
     if (f === "clientpreview") return startPreview();
     if (f === "switchacc") return switchAccount();
     if (f === "switchadmin") return switchTo(ADMIN_ID);
+    if (f === "topract") return switchSpace(false);
+    if (f === "toclient") return switchSpace(true);
   }
   if (typeof document !== "undefined") {
     const go = () => paintHome(document);
@@ -716,7 +761,7 @@
   }
   return {
     NAME, HOME_SUB, KIND, PRACT_NAME, PRACT_SUB, EMPTY, ADMIN_ID,
-    esc, initials, safePhoto, pickPhoto, isMissing, isAdmin, canSwitch, switchButton, authTitle, practTitle, decideKind,
+    esc, initials, safePhoto, pickPhoto, isMissing, isAdmin, canSwitch, switchButton, spaceSwitch, authTitle, practTitle, decideKind,
     profileTile, clientGrid, adminLink, accountBar, previewFromRpc, resolveProfile, calendarHtml, journalHtml, favHtml, paintHome, previewing, act,
     kind, ensureClient, ensurePractitioner, mount, startPreview, stopPreview, openCalendar, openProfile, rememberCurrent, forgetCurrent, syncStored, photoPatch
   };
