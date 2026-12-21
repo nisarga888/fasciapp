@@ -621,7 +621,7 @@ window.faSession=faSession;
 window.faAuthFor=(up,id)=>{pendingBreath=id||"lab";pendingChat=null;setMode(!!up);show("auth")};
 // ===== Inbox (lazy): inbox.js loads only when Inbox or a Message button is opened =====
 let msgUid=null,lastPull=0,inboxP=null,lastBadge=0;
-function loadInbox(){if(!inboxP)inboxP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="inbox.js?v=0.23.364";s.onload=()=>res(window.FA_INBOX);s.onerror=e=>{inboxP=null;rej(e)};document.head.appendChild(s)});return inboxP}
+function loadInbox(){if(!inboxP)inboxP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="inbox.js?v=0.23.365";s.onload=()=>res(window.FA_INBOX);s.onerror=e=>{inboxP=null;rej(e)};document.head.appendChild(s)});return inboxP}
 async function openChat(id,session){if(!(me||await faSession())){showGate("msg",id);return}pendingChat=null;loadInbox().then(I=>I.openChat(id,session)).catch(()=>showToast("Could not open messages"))}
 function closeChat(){if(window.FA_INBOX)FA_INBOX.closeChat()}
 function msgDir(on){["msgFindWrap","msgDir","msgAz"].forEach(id=>{const n=document.getElementById(id);if(n)n.hidden=!on});if(!on){const c=$("#convs");if(c)c.hidden=false}}
@@ -660,7 +660,7 @@ function faLabLink(row){closeVideo();const d=document.createElement("div");d.id=
 function faLabPlay(row){if(!row)return;if(row.kind==="breath"&&window.FasciBreath){FasciBreath.openIntro(row.id);return}if(row.kind==="video"&&row.id){openVideo(ytId(row.id)||row.id,row.title);return}if(row.kind==="course"){const c=LAB_COURSES.find(q=>q.k===row.id);if(c)labCourse(c);return}if(row.href)faLabLink(row)}
 function faCopyText(text){const fb=()=>{const ta=document.createElement("textarea");ta.value=text;ta.readOnly=true;ta.style.position="fixed";ta.style.left="-999px";document.body.appendChild(ta);ta.select();try{document.execCommand("copy")}catch(e){}ta.remove()};if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(text).catch(fb);fb();return Promise.resolve()}
 let shareAppP=null;
-function loadShareApp(){if(!shareAppP)shareAppP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="share-app.js?v=0.23.364";s.onload=()=>res(window.FA_SHARE_APP);s.onerror=e=>{shareAppP=null;rej(e)};document.head.appendChild(s)});return shareAppP}
+function loadShareApp(){if(!shareAppP)shareAppP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="share-app.js?v=0.23.365";s.onload=()=>res(window.FA_SHARE_APP);s.onerror=e=>{shareAppP=null;rej(e)};document.head.appendChild(s)});return shareAppP}
 async function faShareInApp(model){if(!model||!model.url)return;if(!(me&&me.user_id)&&!(await faSession())){if(window.faOpenLogin)faOpenLogin("Log in to share this in FasciApp.");return}loadShareApp().then(M=>M.open(model)).catch(()=>showToast("Could not open sharing"))}
 window.faShareInApp=faShareInApp;
 async function faNativeShare(model,pract){const data={title:model.title,text:model.title+" on FasciApp",url:model.url};if(navigator.share){try{await navigator.share(data);return}catch(e){if(e&&e.name==="AbortError")return}}await faCopyText(model.url);showToast("Link copied")}
@@ -874,9 +874,12 @@ window.faNeedClient=function(job){pendingBook=job||null;pendingContact=null;pend
  if($("#gateP"))$("#gateP").textContent="It's free. Your request opens next.";
  g.hidden=false;if(window.FaCaptcha)FaCaptcha.mount("gate");try{$("#gateName").focus()}catch(e){}};
 async function saveClientDetails(name,phone,whatsapp,news){const sb=window.faSb;if(!sb||!me)return;
- const row={user_id:me.user_id,kind:"client",display_name:String(name||"").slice(0,80),phone:phone?String(phone).slice(0,40):null,whatsapp:whatsapp?String(whatsapp).slice(0,40):null,newsletter_opt_in:!!news,newsletter_opt_in_at:news?new Date().toISOString():null,updated_at:new Date().toISOString()};
+ let listed=false;try{const mine=window.DB&&DB.mine?await DB.mine():null;listed=!!(mine&&(mine.name||mine.address||mine.city))}catch(e){}
+ const row={user_id:me.user_id,display_name:String(name||"").slice(0,80),phone:phone?String(phone).slice(0,40):null,whatsapp:whatsapp?String(whatsapp).slice(0,40):null,newsletter_opt_in:!!news,newsletter_opt_in_at:news?new Date().toISOString():null,updated_at:new Date().toISOString()};
+ if(!listed)row.kind="client";
+ else{const cur=await sb.from("account_kinds").select("kind").eq("user_id",me.user_id).maybeSingle();if(!cur.data)row.kind="practitioner"}
  const r=await sb.from("account_kinds").upsert(row,{onConflict:"user_id"});
- if(r.error&&/newsletter_opt_in|phone|whatsapp/.test(r.error.message||""))await sb.from("account_kinds").upsert({user_id:me.user_id,kind:"client",display_name:row.display_name,updated_at:row.updated_at},{onConflict:"user_id"});
+ if(r.error&&/newsletter_opt_in|phone|whatsapp/.test(r.error.message||"")){const slim={user_id:me.user_id,display_name:row.display_name,updated_at:row.updated_at};if(row.kind)slim.kind=row.kind;await sb.from("account_kinds").upsert(slim,{onConflict:"user_id"})}
  try{await sb.auth.updateUser({data:{name:name||"",phone:phone||null,whatsapp:whatsapp||null}})}catch(e){}}
 async function addNewsList(name){const cfg=window.FASCIAPP_CONFIG||{},sb=window.faSb;if(!sb||!cfg.SUPABASE_URL)return;let token="";try{const s=await sb.auth.getSession();token=s.data&&s.data.session&&s.data.session.access_token||""}catch(e){}if(!token)return;
  try{await fetch(cfg.SUPABASE_URL+"/functions/v1/booking-request",{method:"POST",headers:{"content-type":"application/json",apikey:cfg.SUPABASE_ANON_KEY||"",authorization:"Bearer "+token},body:JSON.stringify({action:"news",news:true,name:name||""})})}catch(e){}}
