@@ -158,7 +158,7 @@ test("the app opens a public slug, keeps share and reviews off the main list, an
   const build = cal.match(/const BUILD="([^"]+)"/);
   const ver = sw.match(/const VERSION="fasciapp-v([^"]+)"/);
   assert.equal(build[1], ver[1]);
-  assert.equal(ver[1], "0.23.367");
+  assert.equal(ver[1], "0.23.368");
   assert.match(app, /faOpenScanPlans/);
   assert.match(app, /get\("forms"\)==="1"/);
   assert.match(index, /The reminder email goes to the address you use to log in/);
@@ -188,6 +188,11 @@ test("the app opens a public slug, keeps share and reviews off the main list, an
   assert.match(data, /from\("practitioner_rating_agg"\)\.select\("practitioner_id,avg_stars,review_count"\)/);
   assert.equal(/from\("practitioner_reviews"\)\.select\("\*"\)/.test(data), false);
   assert.match(app, /listed\(\)\.filter\(p=>!!faRateOf\(p\)\)/);
+  assert.match(data, /async reviewQuotes/);
+  assert.match(data, /select\("practitioner_id,stars,body,reviewer_label,created_at"\)/);
+  assert.match(app, /function faReviewWho/);
+  assert.match(app, /faLovedQuotesHtml/);
+  assert.match(app, /data-lovedmore/);
   assert.equal(app.includes("No reviewed favourites yet."), false);
   assert.equal(app.includes("No favourites yet. Tap the heart"), false);
   assert.match(cal, /Send assessment to client/);
