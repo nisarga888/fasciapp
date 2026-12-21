@@ -778,6 +778,7 @@ body.peOpen{overflow:hidden}
 .lshare{position:absolute;top:8px;left:8px;z-index:6;width:32px;height:32px;border-radius:50%;border:1px solid #C99E67;background:#02191eee;color:#C99E67;display:grid;place-items:center;padding:0;cursor:pointer}
 .lshare svg{display:block;pointer-events:none}
 .labSecHead{display:flex;align-items:center;gap:8px;width:100%}
+#bbtrs .labSecHead{margin:0 0 8px}#bbtrs .labSecHead h2{flex:1;margin:0}
 .labSecHead .lsec{flex:1}
 .labSecShare{position:static;flex:none;margin-top:10px}
 .labShared{margin:2px 0 8px;color:#C99E67;font-size:12px;letter-spacing:.3px}

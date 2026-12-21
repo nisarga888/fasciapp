@@ -86,6 +86,7 @@ test("the share sheet has the Lab actions and the real account line", () => {
 test("GitHub Pages sends /lab paths into the app", () => {
   assert.equal(SHARE.redirectTarget("/lab"), "/app/?tab=lab");
   assert.equal(SHARE.redirectTarget("/lab/books"), "/app/?lab=books");
+  assert.equal(SHARE.redirectTarget("/lab/bbtrs-training"), "/app/?lab=bbtrs-training");
   assert.equal(SHARE.redirectTarget("/lab/breathing/coherent"), "/app/?lab=breathing&item=coherent");
   assert.equal(SHARE.redirectTarget("/lab/books/feel-to-heal"), "/app/?lab=books&item=feel-to-heal");
   assert.equal(SHARE.redirectTarget("/lab/nope"), null);
@@ -136,6 +137,10 @@ test("link previews stay on the Lab path and do not expose a PDF", () => {
   assert.equal(/\.pdf|spotify\.com|youtube\.com/i.test(book), false);
   assert.match(breath, /Coherent breathing/);
   assert.match(breath, /\/app\/\?lab=breathing&amp;item=coherent|\/app\/\?lab=breathing&item=coherent/);
+  const training = fs.readFileSync(path.join(__dirname, "../lab/bbtrs-training/index.html"), "utf8");
+  assert.match(training, /BBTRS online practitioners in training – FasciApp/);
+  assert.match(training, /Free or highly discounted online practice sessions with BBTRS practitioners in training/);
+  assert.match(training, /\/app\/\?lab=bbtrs-training/);
 });
 
 test("the app opens the real account form for a members Lab link", () => {

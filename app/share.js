@@ -106,6 +106,7 @@ function redirectTarget(pathname){
       if(parts.length===2) return "/app/?lab=quote";
       return null;
     }
+    if(parts.length===2 && parts[1]==="bbtrs-training") return "/app/?lab=bbtrs-training";
     if(parts.length===2 && LAB_SECTIONS[parts[1]]) return "/app/?lab="+parts[1];
     if(parts.length===3 && LAB_SECTIONS[parts[1]] && slugPart(parts[2])) return "/app/?lab="+parts[1]+"&item="+parts[2];
     return null;
