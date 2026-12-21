@@ -175,6 +175,12 @@ function formatAvg(n){
   return Math.round(r)===r ? String(Math.round(r)) : r.toFixed(1);
 }
 
+function formatAvg1(n){
+  const x = Number(n);
+  if(!isFinite(x)) return "";
+  return (Math.round(x*10)/10).toFixed(1);
+}
+
 function starRow(n){
   let k = Math.round(Number(n)||0);
   if(k<0) k=0;
@@ -201,7 +207,7 @@ function starChipHtml(avg, count){
   const n = Number(count)||0;
   if(!n) return "";
   const top = n>=3 && Number(avg)>=4.5 ? '<em class="faTop">Top rated</em>' : "";
-  return '<span class="faStarChip">★ '+esc(formatAvg(avg))+" ("+n+")</span>"+top;
+  return '<span class="faStarChip">★ '+esc(formatAvg1(avg))+" ("+n+")</span>"+top;
 }
 
 function ratingRowHtml(o){
@@ -311,7 +317,7 @@ function reviewError(err){
 return {
   RESERVED, slugify, cityKey, allocSlug, isProfileSlug, redirectTarget, profileUrl, profileLabel,
   regionSlug, regionBySlug, locationUrl, locationLabel, locShareButton,
-  shareTargets, publicName, relativeDate, formatAvg, starRow, shareIconHtml, shareButtonHtml,
+  shareTargets, publicName, relativeDate, formatAvg, formatAvg1, starRow, shareIconHtml, shareButtonHtml,
   heartButtonHtml, starChipHtml,
   ratingRowHtml, reviewsSectionHtml, shareSheetHtml, rateSheetHtml, reviewError, esc
 };

@@ -374,7 +374,7 @@ $("#qPlace")&&($("#qPlace").onchange=()=>{renderList();renderMarkers()});$("#qNa
  n.addEventListener("blur",()=>{t=setTimeout(()=>B.classList.remove("kbd"),120)});
  const fit=()=>{if(vv)B.style.setProperty("--kbd-h",Math.round(vv.height)+"px")};if(vv)vv.addEventListener("resize",()=>{if(document.activeElement===n){B.classList.add("kbd");fit()}else if(vv.height>innerHeight*.9)B.classList.remove("kbd")})})();
 document.addEventListener("click",e=>{const c=$("#placeCombo");if(c&&!c.contains(e.target))closePlaceMenu()});
-$("#listClear")&&($("#listClear").onclick=()=>{if(nearScope){nearScope=null;const nb=$("#nearAll");if(nb)nb.hidden=true}const q=$("#qPlace");if(q)q.value="";{const nm=$("#qName");if(nm)nm.value=""};const had=($("#listFilter")&&$("#listFilter").value)||"";if(had&&window.faSetModality){window.faSetModality("");closePlaceMenu();return}{const el=$("#listFilter");if(el)el.value=""}clearGeo();closePlaceMenu();renderMarkers();renderList()});
+$("#listClear")&&($("#listClear").onclick=()=>{if(nearScope){nearScope=null;const nb=$("#nearAll");if(nb)nb.hidden=true}topRatedOn=false;const q=$("#qPlace");if(q)q.value="";{const nm=$("#qName");if(nm)nm.value=""};const had=($("#listFilter")&&$("#listFilter").value)||"";if(had&&window.faSetModality){window.faSetModality("");closePlaceMenu();return}{const el=$("#listFilter");if(el)el.value=""}clearGeo();closePlaceMenu();renderMarkers();renderList()});
 $("#qCountry")&&($("#qCountry").onchange=()=>{const ci=$("#qCity");if(ci)ci.value="";renderList();renderMarkers()});
 $("#qCity")&&($("#qCity").onchange=()=>{renderList();renderMarkers()});
 $("#listToMap")&&($("#listToMap").onclick=()=>{syncModFilter("listFilter");show("map");didFit=false;setTimeout(()=>{fitPins(true);map&&map.invalidateSize()},100)});
@@ -385,9 +385,11 @@ function faFavHas(id){return faFavIds().indexOf(String(id))>=0}
 function faFavToggle(id){id=String(id||"");const a=faFavIds().filter(x=>x!==id);let on=false;if(!faFavHas(id)){a.unshift(id);on=true}try{localStorage.setItem(FA_FAV,JSON.stringify(a.slice(0,200)))}catch(e){}return on}
 // A removed Nearest sort could still be sitting in storage. Treat it as A–Z.
 (function(){const bad=v=>v==="near"||v==="nearest";const keys=["fa_sort","listSort","fa_list_sort","fa_listsort","faSort"];[localStorage,sessionStorage].forEach(store=>{keys.forEach(k=>{try{const v=store.getItem(k);if(v&&bad(String(v).trim().toLowerCase()))store.removeItem(k)}catch(e){}})})})();
-let favOn=false,listSort="az",faRates=new Map();
+let favOn=false,listSort="az",topRatedOn=false,faRates=new Map();
 function faRateOf(p){const r=p&&faRates.get(p.id);return r&&r.n?r:null}
 function faCardMarks(p){const r=faRateOf(p);return r&&window.FA_SHARE?FA_SHARE.starChipHtml(r.avg,r.n):""}
+function faTopRatedCmp(a,b){const ra=faRateOf(a.p),rb=faRateOf(b.p);if(!ra&&!rb)return 0;if(!ra)return 1;if(!rb)return -1;if(rb.avg!==ra.avg)return rb.avg-ra.avg;if(rb.n!==ra.n)return rb.n-ra.n;return azKey(a.p).localeCompare(azKey(b.p),undefined,{sensitivity:"base"})}
+function faPaintTopChip(){const b=$("#topRatedChip");if(!b)return;b.classList.toggle("on",!!topRatedOn);b.setAttribute("aria-pressed",topRatedOn?"true":"false")}
 async function loadRates(){if(!DB||!DB.ratingAgg)return;const rows=await DB.ratingAgg();faRates=new Map((rows||[]).map(r=>[r.practitioner_id,{avg:Number(r.avg_stars),n:Number(r.review_count)||0}]))}
 function faDevice(){const k="fa_device";let id="";try{id=localStorage.getItem(k)||""}catch(e){}if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)){id=(crypto.randomUUID&&crypto.randomUUID())||"00000000-0000-4000-8000-000000000000";try{localStorage.setItem(k,id)}catch(e){}}return id.toLowerCase()}
 function faReviewedMap(){try{const o=JSON.parse(localStorage.getItem("fa_reviewed")||"{}");return o&&typeof o==="object"?o:{}}catch(e){return {}}}
@@ -621,7 +623,7 @@ window.faSession=faSession;
 window.faAuthFor=(up,id)=>{pendingBreath=id||"lab";pendingChat=null;setMode(!!up);show("auth")};
 // ===== Inbox (lazy): inbox.js loads only when Inbox or a Message button is opened =====
 let msgUid=null,lastPull=0,inboxP=null,lastBadge=0;
-function loadInbox(){if(!inboxP)inboxP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="inbox.js?v=0.23.365";s.onload=()=>res(window.FA_INBOX);s.onerror=e=>{inboxP=null;rej(e)};document.head.appendChild(s)});return inboxP}
+function loadInbox(){if(!inboxP)inboxP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="inbox.js?v=0.23.366";s.onload=()=>res(window.FA_INBOX);s.onerror=e=>{inboxP=null;rej(e)};document.head.appendChild(s)});return inboxP}
 async function openChat(id,session){if(!(me||await faSession())){showGate("msg",id);return}pendingChat=null;loadInbox().then(I=>I.openChat(id,session)).catch(()=>showToast("Could not open messages"))}
 function closeChat(){if(window.FA_INBOX)FA_INBOX.closeChat()}
 function msgDir(on){["msgFindWrap","msgDir","msgAz"].forEach(id=>{const n=document.getElementById(id);if(n)n.hidden=!on});if(!on){const c=$("#convs");if(c)c.hidden=false}}
@@ -660,7 +662,7 @@ function faLabLink(row){closeVideo();const d=document.createElement("div");d.id=
 function faLabPlay(row){if(!row)return;if(row.kind==="breath"&&window.FasciBreath){FasciBreath.openIntro(row.id);return}if(row.kind==="video"&&row.id){openVideo(ytId(row.id)||row.id,row.title);return}if(row.kind==="course"){const c=LAB_COURSES.find(q=>q.k===row.id);if(c)labCourse(c);return}if(row.href)faLabLink(row)}
 function faCopyText(text){const fb=()=>{const ta=document.createElement("textarea");ta.value=text;ta.readOnly=true;ta.style.position="fixed";ta.style.left="-999px";document.body.appendChild(ta);ta.select();try{document.execCommand("copy")}catch(e){}ta.remove()};if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(text).catch(fb);fb();return Promise.resolve()}
 let shareAppP=null;
-function loadShareApp(){if(!shareAppP)shareAppP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="share-app.js?v=0.23.365";s.onload=()=>res(window.FA_SHARE_APP);s.onerror=e=>{shareAppP=null;rej(e)};document.head.appendChild(s)});return shareAppP}
+function loadShareApp(){if(!shareAppP)shareAppP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="share-app.js?v=0.23.366";s.onload=()=>res(window.FA_SHARE_APP);s.onerror=e=>{shareAppP=null;rej(e)};document.head.appendChild(s)});return shareAppP}
 async function faShareInApp(model){if(!model||!model.url)return;if(!(me&&me.user_id)&&!(await faSession())){if(window.faOpenLogin)faOpenLogin("Log in to share this in FasciApp.");return}loadShareApp().then(M=>M.open(model)).catch(()=>showToast("Could not open sharing"))}
 window.faShareInApp=faShareInApp;
 async function faNativeShare(model,pract){const data={title:model.title,text:model.title+" on FasciApp",url:model.url};if(navigator.share){try{await navigator.share(data);return}catch(e){if(e&&e.name==="AbortError")return}}await faCopyText(model.url);showToast("Link copied")}
@@ -990,7 +992,7 @@ function faCityKey(name){const n=faCity(name);if(!n)return "";if(window.FA_SHARE
   return `<p class="brTot">${tot.size} practitioners in ${nc} countries</p><div class="brRegs">${REGS.filter(r=>by.has(r)).map((r,i)=>{const o=by.get(r),ps=[...o.ids.values()].sort((a,b)=>(!!b.photo)-(!!a.photo)),sh=Math.min(6,ps.filter(p=>p.photo).length);
    return `<button type="button" class="brReg r${i}" data-reg="${esc(r)}"><span class="brRegT"><b>${esc(r)}</b><small>${r==="Online & other"?"":`${o.n} countr${o.n===1?"y":"ies"} · `}${ps.length} practitioner${ps.length===1?"":"s"}</small></span>${bub(ps,6,ps.length-sh)}<em>›</em></button>`}).join("")}</div>`}
  function goPlace(v,co){const m=document.querySelector("main");const el=qp();fillPlaces();if(el&&v&&![...el.options].some(x=>x.value===v)){const o=document.createElement("option");o.value=v;o.textContent=v.replace(/^c[io]:/,"").replace("|",", ");el.appendChild(o);el.value=v}if(!el||![...el.options].some(x=>x.value===v))return false;BR=regionOf(co);savedTop=m?m.scrollTop:0;seeAll=true;hpush("seeall");setPlaceV(v);if(m)m.scrollTop=0;return true}
- window.faListHome=()=>{BR=null;BC=null;seeAll=false;favOn=false;listSort="az";const nb=$("#qName");if(nb)nb.value="";const lf=$("#listFilter");if(lf)lf.value="";const el=qp();if(el)el.value="";clearGeo();const w=$("#qWhere");if(w){w.value="";const sg=$("#qSug");if(sg)sg.hidden=true}if(nearScope){nearScope=null;const b=$("#nearAll");if(b)b.hidden=true}while(HS.length&&HS[HS.length-1]!=="sheet"&&HS[HS.length-1]!=="pe")HS.pop();try{fillPlaces()}catch(e){}renderMarkers();renderList();const m=document.querySelector("main");if(m)m.scrollTop=0};
+ window.faListHome=()=>{BR=null;BC=null;seeAll=false;favOn=false;listSort="az";topRatedOn=false;const nb=$("#qName");if(nb)nb.value="";const lf=$("#listFilter");if(lf)lf.value="";const el=qp();if(el)el.value="";clearGeo();const w=$("#qWhere");if(w){w.value="";const sg=$("#qSug");if(sg)sg.hidden=true}if(nearScope){nearScope=null;const b=$("#nearAll");if(b)b.hidden=true}while(HS.length&&HS[HS.length-1]!=="sheet"&&HS[HS.length-1]!=="pe")HS.pop();try{fillPlaces()}catch(e){}renderMarkers();renderList();const m=document.querySelector("main");if(m)m.scrollTop=0};
  window.faMatchCountry=matchCountry;
  window.faOpenLocation=function(slug,citySlug){slug=String(slug||"").trim().toLowerCase();citySlug=String(citySlug||"").trim().toLowerCase();if(!window.FA_SHARE)return false;const reg=FA_SHARE.regionBySlug(slug);
   const wipe=()=>{seeAll=false;const lf=$("#listFilter");if(lf)lf.value="";const w=$("#qWhere");if(w){w.value="";const sg=$("#qSug");if(sg)sg.hidden=true}const nm=$("#qName");if(nm)nm.value="";clearGeo();const el=qp();if(el)el.value="";if(nearScope){nearScope=null;const b=$("#nearAll");if(b)b.hidden=true}};
@@ -1037,14 +1039,15 @@ function faCityKey(name){const n=faCity(name);if(!n)return "";if(window.FA_SHARE
   box.hidden=true;box.innerHTML=""}
  function setPlaceV(v){const el=qp();if(!el)return;fillPlaces();if(v&&![...el.options].some(o=>o.value===v))return;el.value=v;el.dispatchEvent(new Event("change"))}
  function leaveSeeAll(){const top=savedTop,was=seeAll;seeAll=false;listSort="az";if(BR){const lf=$("#listFilter");if(lf)lf.value=""}const el=qp();if(el&&el.value){el.value="";el.dispatchEvent(new Event("change"))}else renderList();if(was)requestAnimationFrame(()=>{const m=document.querySelector("main");if(m)m.scrollTop=top})}
- renderList=function(){if(listSort!=="az"&&listSort!=="top")listSort="az";try{fillGeo()}catch(e){}renderNewJ();faHLPaint();faLiveCount();const ps=filtered().filter(p=>!nearScope||nearScope.ok(p)).map(p=>({p,d:dist(p)}));
+ renderList=function(){if(listSort!=="az"&&listSort!=="top")listSort="az";try{fillGeo()}catch(e){}renderNewJ();faHLPaint();faLiveCount();faPaintTopChip();let ps=filtered().filter(p=>!nearScope||nearScope.ok(p)).map(p=>({p,d:dist(p)}));
+  if(topRatedOn)ps=ps.filter(x=>!!faRateOf(x.p));
   const _pe=qp(),n=ps.length,q=placeV(),mod=($("#listFilter")&&$("#listFilter").value)||"",nameQ=(($("#qName")||{}).value||"").trim(),geo=geoPick();
-  const active=!!(nearScope||q||mod||nameQ||geo.co||geo.ci);
+  const active=!!(nearScope||q||mod||nameQ||geo.co||geo.ci||topRatedOn);
   // MER & BBTRS always first, then the usual order
-  if(here&&active)ps.sort((a,b)=>faHLCmp(a.p,b.p)||a.d-b.d);else ps.sort((a,b)=>faHLCmp(a.p,b.p)||azKey(a.p).localeCompare(azKey(b.p),undefined,{sensitivity:"base"}));
+  if(topRatedOn)ps.sort(faTopRatedCmp);else if(here&&active)ps.sort((a,b)=>faHLCmp(a.p,b.p)||a.d-b.d);else ps.sort((a,b)=>faHLCmp(a.p,b.p)||azKey(a.p).localeCompare(azKey(b.p),undefined,{sensitivity:"base"}));
   const pp0=placeParts();
-  if(pp0&&listSort==="top")ps.sort((a,b)=>{const ra=faRateOf(a.p),rb=faRateOf(b.p),ha=!!ra,hb=!!rb;if(ha!==hb)return ha?-1:1;if(ha&&rb.avg!==ra.avg)return rb.avg-ra.avg;if(ha&&rb.n!==ra.n)return rb.n-ra.n;return azKey(a.p).localeCompare(azKey(b.p),undefined,{sensitivity:"base"})});
-  else if(pp0&&listSort==="near"&&here)ps.sort((a,b)=>(a.d==null)-(b.d==null)||((a.d||0)-(b.d||0))||azKey(a.p).localeCompare(azKey(b.p),undefined,{sensitivity:"base"}));
+  if(!topRatedOn&&pp0&&listSort==="top")ps.sort((a,b)=>{const ra=faRateOf(a.p),rb=faRateOf(b.p),ha=!!ra,hb=!!rb;if(ha!==hb)return ha?-1:1;if(ha&&rb.avg!==ra.avg)return rb.avg-ra.avg;if(ha&&rb.n!==ra.n)return rb.n-ra.n;return azKey(a.p).localeCompare(azKey(b.p),undefined,{sensitivity:"base"})});
+  else if(!topRatedOn&&pp0&&listSort==="near"&&here)ps.sort((a,b)=>(a.d==null)-(b.d==null)||((a.d||0)-(b.d||0))||azKey(a.p).localeCompare(azKey(b.p),undefined,{sensitivity:"base"}));
   const pp=placeParts();
   const lstEl=$("#list");if(lstEl)lstEl.dataset.modon=mod?"1":"";const qw=$("#qWhere");if(qw&&document.activeElement!==qw)qw.value=mod?faModLabel(mod):"";
   const where=pp?(pp.ci||pp.co):(geo.ci&&geo.co?geo.ci+", "+geo.co:geo.co||"");
@@ -1054,7 +1057,7 @@ function faCityKey(name){const n=faCity(name);if(!n)return "";if(window.FA_SHARE
   if(seeAll&&!pp){seeAll=false;hpop("seeall")}
   nav();
   const box=$("#items");if(!box)return;
-  if(favOn){const nb=$("#listNav");if(nb){nb.hidden=false;nb.innerHTML=`<button type="button" class="brBack" data-favback="1"><b>←</b> Back</button>`}$("#list").dataset.br="co";const saved=faFavIds().map(id=>all().find(x=>x.id===id&&x.consent!==false&&!x.admin_hidden)).filter(Boolean);model={groups:[],grid:saved,gridLabel:"Favourites"};const note=`<p class="faFavNote">Saved on this phone · no sign-in needed</p>`;box.innerHTML=saved.length?note+`<div class="ptGrid">${saved.map((p,i)=>tile(p,(p.locations&&p.locations[0])||p,-1,i,2,null)).join("")}</div>`:note+`<p class="faFavEmpty">No favourites yet. Tap the heart on a profile to save them here.</p>`;return}
+  if(favOn){const nb=$("#listNav");if(nb){nb.hidden=false;nb.innerHTML=`<button type="button" class="brBack" data-favback="1"><b>←</b> Back</button>`}$("#list").dataset.br="co";let saved=faFavIds().map(id=>all().find(x=>x.id===id&&x.consent!==false&&!x.admin_hidden)).filter(Boolean);if(topRatedOn)saved=saved.filter(p=>!!faRateOf(p)).sort((a,b)=>faTopRatedCmp({p:a},{p:b}));model={groups:[],grid:saved,gridLabel:"Favourites"};const note=`<p class="faFavNote">Saved on this phone · no sign-in needed</p>`;box.innerHTML=saved.length?note+`<div class="ptGrid">${saved.map((p,i)=>tile(p,(p.locations&&p.locations[0])||p,-1,i,2,null)).join("")}</div>`:note+`<p class="faFavEmpty">${topRatedOn?"No reviewed favourites yet.":"No favourites yet. Tap the heart on a profile to save them here."}</p>`;return}
   const keep={};box.querySelectorAll(".ptRow[data-c]").forEach(r=>{if(r.scrollLeft)keep[r.dataset.c]=r.scrollLeft});
   let top="";
   if(active){const fc=[];
@@ -1070,7 +1073,7 @@ function faCityKey(name){const n=faCity(name);if(!n)return "";if(window.FA_SHARE
     if(ms.length)top+=`<div class="brMods"><button type="button" class="cChip${mod?"":" on"}" data-mod="">All</button>${ms.map(([m,c])=>`<button type="button" class="cChip${mod===m?" on":""}" data-mod="${esc(m)}">${esc(faModLabel(m))} <i>${c}</i></button>`).join("")}</div>`}
    if(pp){const allIn=filteredNoPlace().filter(p=>L0(p).some(l=>fold(l.country||"")===fold(pp.co)));const cs=cityList(pp.co,allIn.map(p=>({p})));
     if(cs.length>1)top+=`<div class="ptCities">${`<button type="button" class="cChip${pp.ci?"":" on"}" data-pl="co:${esc(pp.co)}">All ${esc(pp.co)} <i>${allIn.length}</i></button>`}${cs.map(c=>`<button type="button" class="cChip${pp.ci&&faCityKey(pp.ci)===c.k?" on":""}" data-pl="ci:${esc(c.n)}|${esc(pp.co)}">${esc(c.n)} <i>${c.c}</i></button>`).join("")}</div>`}}
-  if(!n){if(!active)$("#list").dataset.br="home";model={groups:[],grid:[],gridLabel:""};box.innerHTML=top+"<p class=muted>No practitioners match your search.</p>";return}
+  if(!n){if(!active)$("#list").dataset.br="home";model={groups:[],grid:[],gridLabel:""};box.innerHTML=top+"<p class=muted>"+(topRatedOn?"No reviewed practitioners match.":"No practitioners match your search.")+"</p>";return}
   if(active){model={groups:[],grid:ps.map(x=>x.p),gridLabel:pp?(pp.ci||pp.co):nearScope?"Near me":"Results"};
    const T=({p,d},i)=>tile(p,placeLoc(p)||L0(p)[0],-1,i,2,here?d:null);const k=ps.filter(x=>faIsHL(x.p)).length;
    if(listSort==="az"&&pp&&pp.ci&&k&&k<n){box.innerHTML=top+`<div class="hlFeat"><div class="hlSecH feat">${faSeal(22)} MER &amp; BBTRS in ${esc(pp.ci)} <small>· ${k}</small></div><div class="ptRow featRow">${ps.slice(0,k).map(T).join("")}</div></div><div class="hlSecH hlOther">Other practitioners <small>· ${n-k}</small></div><div class="ptGrid">${ps.slice(k).map((x,j)=>T(x,j+k)).join("")}</div>`;return}
@@ -1157,6 +1160,7 @@ function faCityKey(name){const n=faCity(name);if(!n)return "";if(window.FA_SHARE
  function openLocShare(btn){if(!window.FA_SHARE||!window.faOpenLocShare)return;const kind=btn.dataset.kind||"",name=btn.dataset.name||"",n=Number(btn.dataset.n)||0,country=btn.dataset.country||"";let path="";if(kind==="region")path=FA_SHARE.regionSlug(name);else if(kind==="country")path=FA_SHARE.slugify(name);else if(kind==="city")path=FA_SHARE.slugify(country)+"/"+FA_SHARE.slugify(name);if(!path||path.endsWith("/"))return;const what=name+" · "+n+" "+noun(n);const url=FA_SHARE.locationUrl(path);faOpenLocShare({url,title:what,label:FA_SHARE.locationLabel(path),targets:FA_SHARE.shareTargets(url,what),sheetTitle:"Share "+what})}
  const lst=$("#list");if(lst)lst.addEventListener("click",e=>{const t=e.target;
   if(t.closest("#favChip")){faOpenFav();return}
+  if(t.closest("#topRatedChip")){topRatedOn=!topRatedOn;renderList();const mTop=document.querySelector("main");if(mTop)mTop.scrollTop=0;return}
   if(t.closest("[data-favback]")){favOn=false;renderList();const m0=document.querySelector("main");if(m0)m0.scrollTop=0;return}
   const srt=t.closest("[data-sort]");if(srt){listSort=srt.dataset.sort==="top"?"top":"az";renderList();return}
   const shb=t.closest("[data-locshare]");if(shb){e.preventDefault();e.stopPropagation();openLocShare(shb);return}

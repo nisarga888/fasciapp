@@ -98,6 +98,8 @@ test("reviewers are first name and last initial, with a relative date", () => {
   assert.equal(S.relativeDate("2026-09-25T12:00:00Z", now), "2 months ago");
   assert.equal(S.formatAvg(4.76), "4.8");
   assert.equal(S.formatAvg(5), "5");
+  assert.equal(S.formatAvg1(5), "5.0");
+  assert.equal(S.formatAvg1(4.76), "4.8");
 });
 
 test("the profile shows stars, a report button, and no rate button on your own listing", () => {
@@ -133,6 +135,7 @@ test("the profile shows stars, a report button, and no rate button on your own l
   assert.match(S.heartButtonHtml(true), /data-fav/);
   assert.match(S.heartButtonHtml(true), /ptHeart on/);
   assert.match(S.starChipHtml(4.8, 12), /★ 4\.8 \(12\)/);
+  assert.match(S.starChipHtml(5, 3), /★ 5\.0 \(3\)/);
   assert.match(S.starChipHtml(4.6, 3), /Top rated/);
   assert.equal(S.starChipHtml(4.8, 0), "");
   assert.equal(S.starChipHtml(4.9, 2).includes("Top rated"), false);
@@ -155,7 +158,7 @@ test("the app opens a public slug, keeps share and reviews off the main list, an
   const build = cal.match(/const BUILD="([^"]+)"/);
   const ver = sw.match(/const VERSION="fasciapp-v([^"]+)"/);
   assert.equal(build[1], ver[1]);
-  assert.equal(ver[1], "0.23.365");
+  assert.equal(ver[1], "0.23.366");
   assert.match(app, /faOpenScanPlans/);
   assert.match(app, /get\("forms"\)==="1"/);
   assert.match(index, /The reminder email goes to the address you use to log in/);
@@ -174,8 +177,14 @@ test("the app opens a public slug, keeps share and reviews off the main list, an
   assert.equal(app.includes("Use my exact location"), false);
   assert.equal(index.includes('id="near"'), false);
   assert.equal(index.includes("Nearest"), false);
-  assert.match(app, /let favOn=false,listSort="az"/);
+  assert.match(app, /let favOn=false,listSort="az",topRatedOn=false/);
   assert.match(app, /function faCardMarks/);
+  assert.match(app, /function faTopRatedCmp/);
+  assert.match(app, /id="topRatedChip"|topRatedChip/);
+  assert.match(index, /★ Top rated/);
+  assert.match(app, /practitioner_rating_agg|ratingAgg|loadRates/);
+  assert.match(data, /from\("practitioner_rating_agg"\)\.select\("practitioner_id,avg_stars,review_count"\)/);
+  assert.equal(/from\("practitioner_reviews"\)\.select\("\*"\)/.test(data), false);
   assert.match(app, /function faOpenFav/);
   assert.match(cal, /Send assessment to client/);
   assert.match(cal, /personIni/);
