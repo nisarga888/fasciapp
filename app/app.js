@@ -389,14 +389,13 @@ let favOn=false,listSort="az",topRatedOn=false,faRates=new Map();
 function faRateOf(p){const r=p&&faRates.get(p.id);return r&&r.n?r:null}
 function faCardMarks(p){const r=faRateOf(p);return r&&window.FA_SHARE?FA_SHARE.starChipHtml(r.avg,r.n):""}
 function faTopRatedCmp(a,b){const ra=faRateOf(a.p),rb=faRateOf(b.p);if(!ra&&!rb)return 0;if(!ra)return 1;if(!rb)return -1;if(rb.avg!==ra.avg)return rb.avg-ra.avg;if(rb.n!==ra.n)return rb.n-ra.n;return azKey(a.p).localeCompare(azKey(b.p),undefined,{sensitivity:"base"})}
-function faPaintTopChip(){const b=$("#topRatedChip");if(!b)return;b.classList.toggle("on",!!topRatedOn);b.setAttribute("aria-pressed",topRatedOn?"true":"false")}
+function faLovedCount(){return all().filter(p=>p.consent!==false&&!p.admin_hidden&&pins(p).length&&faRateOf(p)).length}
+function faPaintTopChip(){favOn=false;const b=$("#topRatedChip");if(!b)return;b.classList.toggle("on",!!topRatedOn);b.setAttribute("aria-pressed",topRatedOn?"true":"false");const n=b.querySelector(".faLovedN");if(!n)return;const c=faLovedCount();n.hidden=!c;n.textContent=c?String(c):""}
 async function loadRates(){if(!DB||!DB.ratingAgg)return;const rows=await DB.ratingAgg();faRates=new Map((rows||[]).map(r=>[r.practitioner_id,{avg:Number(r.avg_stars),n:Number(r.review_count)||0}]))}
 function faDevice(){const k="fa_device";let id="";try{id=localStorage.getItem(k)||""}catch(e){}if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)){id=(crypto.randomUUID&&crypto.randomUUID())||"00000000-0000-4000-8000-000000000000";try{localStorage.setItem(k,id)}catch(e){}}return id.toLowerCase()}
 function faReviewedMap(){try{const o=JSON.parse(localStorage.getItem("fa_reviewed")||"{}");return o&&typeof o==="object"?o:{}}catch(e){return {}}}
 function faReviewed(id){return !!faReviewedMap()[id]}
 function faMarkReviewed(id){const o=faReviewedMap();o[id]=1;try{localStorage.setItem("fa_reviewed",JSON.stringify(o))}catch(e){}}
-function faOpenFav(){favOn=true;show("list")}
-document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("#profFav")){e.preventDefault();faOpenFav()}});
 function clearNear(){nearScope=null;renderMarkers();renderList()}
 const isAdmin=()=>!!(me&&String(me.email||"").toLowerCase()==="nisarga8@gmail.com");
 // ===== Newly joined strip (List): latest published practitioners with a photo =====
@@ -623,7 +622,7 @@ window.faSession=faSession;
 window.faAuthFor=(up,id)=>{pendingBreath=id||"lab";pendingChat=null;setMode(!!up);show("auth")};
 // ===== Inbox (lazy): inbox.js loads only when Inbox or a Message button is opened =====
 let msgUid=null,lastPull=0,inboxP=null,lastBadge=0;
-function loadInbox(){if(!inboxP)inboxP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="inbox.js?v=0.23.366";s.onload=()=>res(window.FA_INBOX);s.onerror=e=>{inboxP=null;rej(e)};document.head.appendChild(s)});return inboxP}
+function loadInbox(){if(!inboxP)inboxP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="inbox.js?v=0.23.367";s.onload=()=>res(window.FA_INBOX);s.onerror=e=>{inboxP=null;rej(e)};document.head.appendChild(s)});return inboxP}
 async function openChat(id,session){if(!(me||await faSession())){showGate("msg",id);return}pendingChat=null;loadInbox().then(I=>I.openChat(id,session)).catch(()=>showToast("Could not open messages"))}
 function closeChat(){if(window.FA_INBOX)FA_INBOX.closeChat()}
 function msgDir(on){["msgFindWrap","msgDir","msgAz"].forEach(id=>{const n=document.getElementById(id);if(n)n.hidden=!on});if(!on){const c=$("#convs");if(c)c.hidden=false}}
@@ -662,7 +661,7 @@ function faLabLink(row){closeVideo();const d=document.createElement("div");d.id=
 function faLabPlay(row){if(!row)return;if(row.kind==="breath"&&window.FasciBreath){FasciBreath.openIntro(row.id);return}if(row.kind==="video"&&row.id){openVideo(ytId(row.id)||row.id,row.title);return}if(row.kind==="course"){const c=LAB_COURSES.find(q=>q.k===row.id);if(c)labCourse(c);return}if(row.href)faLabLink(row)}
 function faCopyText(text){const fb=()=>{const ta=document.createElement("textarea");ta.value=text;ta.readOnly=true;ta.style.position="fixed";ta.style.left="-999px";document.body.appendChild(ta);ta.select();try{document.execCommand("copy")}catch(e){}ta.remove()};if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(text).catch(fb);fb();return Promise.resolve()}
 let shareAppP=null;
-function loadShareApp(){if(!shareAppP)shareAppP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="share-app.js?v=0.23.366";s.onload=()=>res(window.FA_SHARE_APP);s.onerror=e=>{shareAppP=null;rej(e)};document.head.appendChild(s)});return shareAppP}
+function loadShareApp(){if(!shareAppP)shareAppP=new Promise((res,rej)=>{const s=document.createElement("script");s.src="share-app.js?v=0.23.367";s.onload=()=>res(window.FA_SHARE_APP);s.onerror=e=>{shareAppP=null;rej(e)};document.head.appendChild(s)});return shareAppP}
 async function faShareInApp(model){if(!model||!model.url)return;if(!(me&&me.user_id)&&!(await faSession())){if(window.faOpenLogin)faOpenLogin("Log in to share this in FasciApp.");return}loadShareApp().then(M=>M.open(model)).catch(()=>showToast("Could not open sharing"))}
 window.faShareInApp=faShareInApp;
 async function faNativeShare(model,pract){const data={title:model.title,text:model.title+" on FasciApp",url:model.url};if(navigator.share){try{await navigator.share(data);return}catch(e){if(e&&e.name==="AbortError")return}}await faCopyText(model.url);showToast("Link copied")}
@@ -1033,31 +1032,29 @@ function faCityKey(name){const n=faCity(name);if(!n)return "";if(window.FA_SHARE
   return `<button type="button" class="ptT${hl?" hlA":""}" data-tid="${esc(p.id||"")}" data-g="${g}" data-i="${i}" aria-label="${esc(practiceTitle(p))}${city?", "+esc(city):""}">${pic(p)}${d!=null?`<span class="ptKm">${Math.round(d)} km</span>`:""}<span class="ptOv"><b>${esc(nm(p))}</b><small>📍 ${fl?fl+" ":""}${esc(city)}</small>${faCardMarks(p)}<span class="chs">${chips(p,nCh)}</span></span>${hl?`<span class="aSeal">${faSeal(32)}<span class="hlTag">${faHLTag(p)}</span></span>`:""}</button>`}
  function rowHtml(gi){const g=model.groups[gi];const list=inCity(g,sel[g.c]);return list.map(({p,l},i)=>tile(p,l,gi,i,1,null)).join("")}
  function chipLabel(g){const k=sel[g.c];if(!k)return"All cities";const o=g.cities.find(x=>x.k===k);return o?o.n:"All cities"}
- function nav(){const box=$("#listNav"),pp=placeParts(),lst=$("#list");const on=!!pp;const mod=($("#listFilter")&&$("#listFilter").value)||"";if(lst)lst.classList.toggle("ptPlace",on);if(!box)return;
+ function nav(){const box=$("#listNav"),pp=topRatedOn?null:placeParts(),lst=$("#list");const on=!!pp;const mod=topRatedOn?"":(($("#listFilter")&&$("#listFilter").value)||"");if(lst)lst.classList.toggle("ptPlace",on);if(!box)return;
   if(on){const back=pp.ci?"Back to "+pp.co:(BC?"Back to cities":(BR&&BR!=="Online & other"?"Back to "+BR:"Back to regions"));box.hidden=false;box.innerHTML=`<button type="button" class="ptBack brBack" data-nav="back"><b>←</b> ${esc(back)}</button><span class="ptCrumb">${pp.ci?`<button type="button" data-nav="co">${flagOf(pp.co)} ${esc(pp.co)}</button><em>›</em><b>${esc(pp.ci)}</b>`:`<b>${flagOf(pp.co)} ${esc(pp.co)}</b>`}</span>`;return}
   if(mod){box.hidden=false;box.innerHTML=`<button type="button" class="brBack allMod" data-nav="allmod"><b>←</b> All modalities</button>`;return}
   box.hidden=true;box.innerHTML=""}
  function setPlaceV(v){const el=qp();if(!el)return;fillPlaces();if(v&&![...el.options].some(o=>o.value===v))return;el.value=v;el.dispatchEvent(new Event("change"))}
  function leaveSeeAll(){const top=savedTop,was=seeAll;seeAll=false;listSort="az";if(BR){const lf=$("#listFilter");if(lf)lf.value=""}const el=qp();if(el&&el.value){el.value="";el.dispatchEvent(new Event("change"))}else renderList();if(was)requestAnimationFrame(()=>{const m=document.querySelector("main");if(m)m.scrollTop=top})}
- renderList=function(){if(listSort!=="az"&&listSort!=="top")listSort="az";try{fillGeo()}catch(e){}renderNewJ();faHLPaint();faLiveCount();faPaintTopChip();let ps=filtered().filter(p=>!nearScope||nearScope.ok(p)).map(p=>({p,d:dist(p)}));
-  if(topRatedOn)ps=ps.filter(x=>!!faRateOf(x.p));
-  const _pe=qp(),n=ps.length,q=placeV(),mod=($("#listFilter")&&$("#listFilter").value)||"",nameQ=(($("#qName")||{}).value||"").trim(),geo=geoPick();
+ renderList=function(){if(listSort!=="az"&&listSort!=="top")listSort="az";try{fillGeo()}catch(e){}renderNewJ();faHLPaint();faLiveCount();faPaintTopChip();let ps=topRatedOn?listed().filter(p=>!!faRateOf(p)).map(p=>({p,d:dist(p)})):filtered().filter(p=>!nearScope||nearScope.ok(p)).map(p=>({p,d:dist(p)}));
+  const _pe=qp(),n=ps.length,q=topRatedOn?"":placeV(),mod=topRatedOn?"":(($("#listFilter")&&$("#listFilter").value)||""),nameQ=topRatedOn?"":((($("#qName")||{}).value||"").trim()),geo=topRatedOn?{co:"",ci:""}:geoPick();
   const active=!!(nearScope||q||mod||nameQ||geo.co||geo.ci||topRatedOn);
   // MER & BBTRS always first, then the usual order
   if(topRatedOn)ps.sort(faTopRatedCmp);else if(here&&active)ps.sort((a,b)=>faHLCmp(a.p,b.p)||a.d-b.d);else ps.sort((a,b)=>faHLCmp(a.p,b.p)||azKey(a.p).localeCompare(azKey(b.p),undefined,{sensitivity:"base"}));
-  const pp0=placeParts();
+  const pp0=topRatedOn?null:placeParts();
   if(!topRatedOn&&pp0&&listSort==="top")ps.sort((a,b)=>{const ra=faRateOf(a.p),rb=faRateOf(b.p),ha=!!ra,hb=!!rb;if(ha!==hb)return ha?-1:1;if(ha&&rb.avg!==ra.avg)return rb.avg-ra.avg;if(ha&&rb.n!==ra.n)return rb.n-ra.n;return azKey(a.p).localeCompare(azKey(b.p),undefined,{sensitivity:"base"})});
   else if(!topRatedOn&&pp0&&listSort==="near"&&here)ps.sort((a,b)=>(a.d==null)-(b.d==null)||((a.d||0)-(b.d||0))||azKey(a.p).localeCompare(azKey(b.p),undefined,{sensitivity:"base"}));
-  const pp=placeParts();
+  const pp=topRatedOn?null:placeParts();
   const lstEl=$("#list");if(lstEl)lstEl.dataset.modon=mod?"1":"";const qw=$("#qWhere");if(qw&&document.activeElement!==qw)qw.value=mod?faModLabel(mod):"";
   const where=pp?(pp.ci||pp.co):(geo.ci&&geo.co?geo.ci+", "+geo.co:geo.co||"");
-  const lc=$("#listCount");if(lc)lc.textContent=!faFresh?"":(n?`${n} practitioner${n===1?"":"s"}`:"No practitioners")+(nearScope?` ${nearScope.label}`:where?` in ${where}`:"");
+  const lc=$("#listCount");if(lc)lc.textContent=!faFresh?"":(n?`${n} practitioner${n===1?"":"s"}`:"No practitioners")+(!topRatedOn&&nearScope?` ${nearScope.label}`:where?` in ${where}`:"");
   const clr=$("#listClear");if(clr){clr.hidden=!active;clr.textContent=nearScope?"Show all":"Clear"}
   $("#from").textContent=here&&active?"Sorted by distance from you":"";
   if(seeAll&&!pp){seeAll=false;hpop("seeall")}
   nav();
   const box=$("#items");if(!box)return;
-  if(favOn){const nb=$("#listNav");if(nb){nb.hidden=false;nb.innerHTML=`<button type="button" class="brBack" data-favback="1"><b>←</b> Back</button>`}$("#list").dataset.br="co";let saved=faFavIds().map(id=>all().find(x=>x.id===id&&x.consent!==false&&!x.admin_hidden)).filter(Boolean);if(topRatedOn)saved=saved.filter(p=>!!faRateOf(p)).sort((a,b)=>faTopRatedCmp({p:a},{p:b}));model={groups:[],grid:saved,gridLabel:"Favourites"};const note=`<p class="faFavNote">Saved on this phone · no sign-in needed</p>`;box.innerHTML=saved.length?note+`<div class="ptGrid">${saved.map((p,i)=>tile(p,(p.locations&&p.locations[0])||p,-1,i,2,null)).join("")}</div>`:note+`<p class="faFavEmpty">${topRatedOn?"No reviewed favourites yet.":"No favourites yet. Tap the heart on a profile to save them here."}</p>`;return}
   const keep={};box.querySelectorAll(".ptRow[data-c]").forEach(r=>{if(r.scrollLeft)keep[r.dataset.c]=r.scrollLeft});
   let top="";
   if(active){const fc=[];
@@ -1159,9 +1156,7 @@ function faCityKey(name){const n=faCity(name);if(!n)return "";if(window.FA_SHARE
  // ---- list clicks
  function openLocShare(btn){if(!window.FA_SHARE||!window.faOpenLocShare)return;const kind=btn.dataset.kind||"",name=btn.dataset.name||"",n=Number(btn.dataset.n)||0,country=btn.dataset.country||"";let path="";if(kind==="region")path=FA_SHARE.regionSlug(name);else if(kind==="country")path=FA_SHARE.slugify(name);else if(kind==="city")path=FA_SHARE.slugify(country)+"/"+FA_SHARE.slugify(name);if(!path||path.endsWith("/"))return;const what=name+" · "+n+" "+noun(n);const url=FA_SHARE.locationUrl(path);faOpenLocShare({url,title:what,label:FA_SHARE.locationLabel(path),targets:FA_SHARE.shareTargets(url,what),sheetTitle:"Share "+what})}
  const lst=$("#list");if(lst)lst.addEventListener("click",e=>{const t=e.target;
-  if(t.closest("#favChip")){faOpenFav();return}
-  if(t.closest("#topRatedChip")){topRatedOn=!topRatedOn;renderList();const mTop=document.querySelector("main");if(mTop)mTop.scrollTop=0;return}
-  if(t.closest("[data-favback]")){favOn=false;renderList();const m0=document.querySelector("main");if(m0)m0.scrollTop=0;return}
+  if(t.closest("#topRatedChip")){topRatedOn=!topRatedOn;favOn=false;renderList();const mTop=document.querySelector("main");if(mTop)mTop.scrollTop=0;return}
   const srt=t.closest("[data-sort]");if(srt){listSort=srt.dataset.sort==="top"?"top":"az";renderList();return}
   const shb=t.closest("[data-locshare]");if(shb){e.preventDefault();e.stopPropagation();openLocShare(shb);return}
   const nb=t.closest("[data-nav]");if(nb){if(nb.dataset.nav==="allmod"){window.faSetModality("");return}if(nb.dataset.nav==="back"){if(HS[HS.length-1]==="seeall"){hpop("seeall");leaveSeeAll()}else leaveSeeAll()}else{const pp=placeParts();if(pp)setPlaceV("co:"+pp.co)}return}
@@ -1238,7 +1233,7 @@ function profViewB(p,v,f){const h2=document.querySelector("#profile h2");if(h2)h
  <button type="button" class="bAv" data-pe="photo" data-pick="1" aria-label="Change photo">${p.photo?`<img src="${esc(p.photo)}" alt="">`:`<span class="bFb">${esc(initials(nm))}</span>`}<span class="bCam">📷</span>${faIsHL(p)?`<span class="bHlSeal">${faSeal(40)}<span class="hlTag">${faHLTag(p)}</span></span>`:""}</button>
  <h3>${esc(nm)}</h3>${pn?`<div class="bPn">${esc(pn)}</div>`:""}${where?`<div class="bWhere">📍 ${isOnline(l0)?"🌐 ":co0?flagOf(co0)+" ":""}${esc(where)}</div>`:""}
  ${mods.length?`<div class="bChs">${mods.map(m=>`<span${faHLChip(m)?` class="hlCh"`:""}>${esc(faModLabel(m))}</span>`).join("")}</div>`:""}
- <div class="bBtns"><button type="button" class="ghost" data-bact="fav">♥ Favourites</button><button type="button" class="ghost" data-bact="preview">👁 Preview</button><button type="button" class="gold" data-pe="photo">✏️ Photo & name</button></div></div>
+ <div class="bBtns"><button type="button" class="ghost" data-bact="preview">👁 Preview</button><button type="button" class="gold" data-pe="photo">✏️ Photo & name</button></div></div>
  <p id="bMsg" class="msg"></p>
  <button type="button" class="bMeter"${nx?` data-pe="${nx[3]}"`:""}><span class="mt"><b>Profile ${pct}% complete</b>${nx?`<em>${nx[2]} ›</em>`:`<em class="ok">✓ All set</em>`}</span><span class="bar"><i style="width:${pct}%"></i></span></button>
  <button type="button" class="bCard" data-bact="login"><span class="ic">🔐</span><span class="sb"><b>Login &amp; security</b><p>${(me&&me.email)?esc(me.email):"The email and password you use to sign in."}</p></span><span class="ed">Edit</span></button>
@@ -1251,7 +1246,7 @@ function profViewB(p,v,f){const h2=document.querySelector("#profile h2");if(h2)h
  <div class="bOut"><button type="button" class="ghost" id="pOut2">Log out</button></div>`;
  v.hidden=false;f.hidden=true;try{window.faPanels&&faPanels().catch(()=>{})}catch(e){}
  v.onclick=e=>{const t=e.target;
-  const a=t.closest("[data-bact]");if(a){const k=a.dataset.bact;if(k==="fav"){faOpenFav();return}if(k==="preview"){if(window.faPreviewMe)faPreviewMe(p)}else if(k==="settings"||k==="login")bSetOpen(p);else show("log");return}
+  const a=t.closest("[data-bact]");if(a){const k=a.dataset.bact;if(k==="preview"){if(window.faPreviewMe)faPreviewMe(p)}else if(k==="settings"||k==="login")bSetOpen(p);else show("log");return}
   if(t.closest("#pOut2")){logout();return}
   const s=t.closest("[data-pe]");if(s)peOpen(s.dataset.pe,!!s.dataset.pick)};
  if(!bSet.hidden)bSetPaint(p)}
