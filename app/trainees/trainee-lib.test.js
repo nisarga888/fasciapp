@@ -71,6 +71,9 @@ test("pages use the dedicated trainee route and do not add a booking flow", () =
   assert.match(dir, /href="join\.html\?list=1"/);
   const appHtml = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
   assert.match(appHtml, /href="\?trainees=1"/);
+  assert.match(appHtml, /id="bbtrsShare"/);
+  assert.match(app, /lab==="bbtrs-training"/);
+  assert.match(app, /fasciapp\.app\/lab\/bbtrs-training/);
   assert.match(appHtml, /id="bbtrs"/);
   assert.match(appHtml, /class="bbtrsEntry" hidden/);
   assert.match(appHtml, /My BBTRS online profile/);

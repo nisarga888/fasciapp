@@ -31,7 +31,7 @@
   }
   function writeQuery(next, mode) {
     const u = new URL(location.href);
-    if (shell()) u.searchParams.set("trainees", "1");
+    if (shell() && u.searchParams.get("lab") !== "bbtrs-training") u.searchParams.set("trainees", "1");
     ["id", "cohort", "lang"].forEach(k => { if (next[k]) u.searchParams.set(k, next[k]); else u.searchParams.delete(k); });
     u.searchParams.delete("country");
     const url = u.pathname + u.search + u.hash;
